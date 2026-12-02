@@ -119,6 +119,11 @@ def crossed_above(previous_close, previous_top, close, top):
     return previous_close <= previous_top and close > top
 
 
+def crossed_below(previous_close, previous_bottom, close, bottom):
+    """전일 경계 이상에서 당일 경계 미만으로 마감한 최초 봉."""
+    return previous_close >= previous_bottom and close < bottom
+
+
 def held_retest(bar, bottom, top):
     """돌파 후 별도 봉이 경계와 교차하고 상단 이상에서 마감했는지 본다."""
     return bar.low <= top and bar.high >= bottom and bar.close >= top
@@ -209,7 +214,7 @@ def _version_days(rows, bars, dates, markets, version, sources):
         today = Close(rows[i], bar, version, current, markets[i], sources[i].get(key, {}))
         previous_close = bars[i-1].close if previous is not None else None
         up = previous is not None and crossed_above(previous_close, previous[1], bar.close, current[1])
-        down = previous is not None and previous_close >= previous[0] and bar.close < current[0]
+        down = previous is not None and crossed_below(previous_close, previous[0], bar.close, current[0])
         if attempt and attempt.expired(i):
             label = "후보 표시 만료" if attempt.candidate else "재시험 대기 만료"
             today.emit("expired", label, attempt, parents=[attempt.latest()], ended=True)

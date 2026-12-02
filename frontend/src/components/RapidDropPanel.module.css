@@ -18,6 +18,7 @@
 .signalTitle:not([data-direction]) { color: var(--muted-color); }
 .summaryTitle[data-direction="long"],
 .signalTitle[data-direction="long"] { color: #70d9b5; }
+.signalTitle[data-direction="short"] { color: #ff929b; }
 .summaryTitle[data-direction="warning"],
 .signalTitle[data-direction="warning"],
 .market > .warning { color: #f6c56f; }

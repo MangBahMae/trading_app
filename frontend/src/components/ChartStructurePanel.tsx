@@ -10,6 +10,16 @@ const emaNames = { bullish: "정배열", bearish: "역배열", convergence: "수
 const dropNames = { sharp_drop: "급락 중", post_drop: "급락 후 관찰", normal: "일반", insufficient: "속도 자료 부족" };
 const statusNames = { new: "신규", maintained: "유지", ended: "종료" };
 
+export function StructureMarketEvidence({ context, phase }: { context: StructureContext; phase: string }) {
+  return <>
+    <div className={styles.note}>선택일 시장 · {context.market}</div>
+    <div>EMA9·20·50 {context.ema_regime ? emaNames[context.ema_regime] : "미확인"} · {phase}</div>
+    <div>캔들 모양 · {context.candle_shape ?? "해당 없음"}</div>
+    <div>거래량 · 직전 {context.volume_bars}봉 평균 대비 {context.volume_ratio === null
+      ? "미확인" : `${number.format(context.volume_ratio)}배`}</div>
+  </>;
+}
+
 function StructureDetails({ signal, context }: { signal: StructureSignal; context: StructureContext }) {
   const { first_low: first, neckline, retry_low: retry } = signal;
   return (
@@ -22,11 +32,7 @@ function StructureDetails({ signal, context }: { signal: StructureSignal; contex
       <div>사건 발생 {signal.occurred_on} · 당시 종가 {number.format(signal.close)}</div>
       <div>무효 기준 · 종가 {number.format(signal.invalid_below)} 미만</div>
       {signal.valid_through && <div>유효 기한 {signal.valid_through} 마감까지</div>}
-      <div className={styles.note}>선택일 시장 · {context.market}</div>
-      <div>EMA9·20·50 {context.ema_regime ? emaNames[context.ema_regime] : "미확인"} · {dropNames[context.drop_phase]}</div>
-      <div>캔들 모양 · {context.candle_shape ?? "해당 없음"}</div>
-      <div>거래량 · 직전 {context.volume_bars}봉 평균 대비 {context.volume_ratio === null
-        ? "미확인" : `${number.format(context.volume_ratio)}배`}</div>
+      <StructureMarketEvidence context={context} phase={dropNames[context.drop_phase]} />
       <div className={styles.meta}>사건 {signal.id}</div>
       {signal.linked_event_id && <div className={styles.meta}>연결 사건 {signal.linked_event_id}</div>}
     </details>

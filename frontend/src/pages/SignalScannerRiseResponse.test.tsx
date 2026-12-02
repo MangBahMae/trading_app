@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDashboard } from "../api/dashboard";
 import { breakoutTitle, type BreakoutEvent, type BreakoutResponse } from "../api/breakoutRetest";
 import { chartStructureTitle, type ChartStructureResponse, type StructureSignal } from "../api/chartStructure";
+import { doubleTopTitle, type DoubleTopResponse, type DoubleTopSignal } from "../api/doubleTop";
 import type { RiseResponse } from "../api/riseResponse";
 import type { DashboardResponse } from "../types";
 import SignalScanner from "./SignalScanner";
@@ -201,6 +202,112 @@ function breakoutResult(date: string, fields: Partial<BreakoutResponse> = {}): B
     remaining_long_exits: [], warnings: [], events: [], active: [], ...fields,
   };
 }
+
+function doubleTopResult(date: string, updates: Partial<DoubleTopSignal> = {}): DoubleTopResponse {
+  const signal: DoubleTopSignal = {
+    id: "top-watch", structure_id: "top-1", kind: "high_retry", label: "숏 관찰 · 첫 고점 재시도",
+    occurred_on: date, close: 109, reference_price: 110, valid_through: null,
+    first_high: { date: "2021-12-29", price: 110, confirmed_on: "2021-12-31" },
+    neckline: { date: "2022-01-02", price: 100 }, retry_high: { date: "2022-01-05", price: 109 },
+    after_surge: true, peak_failure: null, breakdown_on: null, retest_on: null, long_exit: null,
+    invalidation: { price: 111.1, comparison: "gt" }, previous_id: null, linked_event_id: null,
+    publication: "independent", status: "new", ...updates,
+  };
+  return {
+    enabled: true, date, interval: "1d", symbol: "BTCUSDT", data_source: "synthetic_demo", signal,
+    events: signal.publication === "independent" ? [signal] : [], warnings: [],
+    context: { market: "롱 우세 · 정배열 유지", price_phase: "상승 추세 유지", ema_regime: "bullish", price_direction: "up",
+      surge_context: true, surge_sources: ["장대양봉"], drop_phase: "normal", accelerating: false,
+      candle_shape: "도지", volume_ratio: 2.3, volume_bars: 3 },
+  };
+}
+
+describe("일봉의 고점 재시도와 더블탑", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", fetchApi.mockReset());
+    dashboardApi.mockReset().mockImplementation(async () => ({ ...dashboard }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("토글과 선택일을 따라 관찰, 구조 확인, 기존 롱 주의를 구분하고 주봉에서는 조회를 멈춘다", async () => {
+    fetchApi.mockImplementation(async (url) => {
+      const day = new URL(String(url), "http://localhost").searchParams.get("date")!;
+      return Response.json(doubleTopResult(day, day === "2022-01-06" ? {
+        kind: "double_top_confirmed", label: "더블탑 구조 확인 · 넥라인 종가 이탈", breakdown_on: day,
+        long_exit: { id: "top-exit", label: "기존 롱 종료 주의 · 넥라인 이탈", occurred_on: day, linked_event_id: null },
+      } : {}));
+    });
+    const user = await load();
+    const toggle = screen.getByRole("checkbox", { name: doubleTopTitle });
+    expect(toggle).not.toBeChecked();
+    expect(fetchApi).not.toHaveBeenCalled();
+    await user.click(toggle);
+    const region = within(screen.getByRole("region", { name: doubleTopTitle }));
+    await region.findByText("더블탑 구조 확인 · 넥라인 종가 이탈");
+    expect(region.getByText("기존 롱 종료 주의 · 넥라인 이탈")).toBeVisible();
+    expect(region.queryByText(/숏 후보/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "5일 봉 선택" }));
+    await region.findByText("숏 관찰 · 첫 고점 재시도");
+    expect(region.getByText(/넥라인 100 종가 이탈 전 · 상승 추세 유지/)).toBeVisible();
+    expect(region.queryByText(/기존 롱 종료 주의/)).toBeNull();
+    await user.click(region.getByText("구조와 선택일 근거"));
+    expect(region.getByText("급등 근거 · 장대양봉")).toBeVisible();
+    expect(region.getByText("가격 구조 · 고점·저점 상승")).toBeVisible();
+    expect(region.getByText(/거래량 · 직전 3봉 평균 대비 2.3배/)).toBeVisible();
+    expect(fetchApi.mock.calls.map(([url]) => new URL(String(url), "http://localhost").pathname))
+      .toEqual(["/api/double-top", "/api/double-top"]);
+    await user.click(screen.getByRole("radio", { name: "1W" }));
+    await waitFor(() => expect(screen.queryByRole("checkbox", { name: doubleTopTitle })).toBeNull());
+    expect(screen.queryByRole("region", { name: doubleTopTitle })).toBeNull();
+    expect(fetchApi).toHaveBeenCalledTimes(2);
+  });
+
+  it("연결된 숏 후보를 한 패널에서만 보여주고 기존 상승 대응의 숏 근거 없음 안내를 조정한다", async () => {
+    const day = "2022-01-06";
+    const candidate = breakoutEvent(day, { id: "short-1", type: "short_candidate", label: "숏 후보 · 지지 재시험 실패" });
+    fetchApi.mockImplementation(async (url) => {
+      if (String(url).includes("/breakout-retest")) return Response.json(breakoutResult(day, { active: [candidate] }));
+      if (String(url).includes("/rise-response")) return Response.json(result(day, {
+        market: "롱 우세 · 정배열 유지", short_signal: "해당 없음", long_exit: "해당 없음",
+      }));
+      return Response.json(doubleTopResult(day, { kind: "neckline_retest_short", label: "숏 후보 · 넥라인 재시험 저항",
+        linked_event_id: candidate.id, publication: "linked" }));
+    });
+    const user = await load();
+    await user.click(screen.getByRole("checkbox", { name: toggleName }));
+    await within(panel()).findByText("숏 진입 주의");
+    await user.click(screen.getByRole("checkbox", { name: doubleTopTitle }));
+    const region = within(screen.getByRole("region", { name: doubleTopTitle }));
+    await region.findByText("숏 후보 · 넥라인 재시험 저항");
+    expect(region.getByText("연결")).toBeVisible();
+    expect(within(panel()).queryByText("숏 진입 주의")).toBeNull();
+    const breakout = screen.getByRole("checkbox", { name: breakoutTitle });
+    await user.click(breakout);
+    await region.findByText("같은 판단은 돌파·재시험 패널에 표시했습니다.");
+    expect(region.queryByText("숏 후보 · 넥라인 재시험 저항")).toBeNull();
+    await user.click(breakout);
+    expect(await region.findByText("숏 후보 · 넥라인 재시험 저항")).toBeVisible();
+  });
+
+  it("서버 OFF, 이력 조회 보류, 잘못된 선택일을 구분한다", async () => {
+    const current = "2022-01-06";
+    fetchApi.mockResolvedValueOnce(Response.json({ ...doubleTopResult(current), enabled: false }));
+    fetchApi.mockResolvedValueOnce(Response.json(doubleTopResult("2022-01-05", {
+      kind: "neckline_retest_short", label: "숏 후보 · 넥라인 재시험 저항", publication: "pending",
+    })));
+    fetchApi.mockResolvedValueOnce(Response.json(doubleTopResult(current)));
+    const user = await load();
+    const toggle = screen.getByRole("checkbox", { name: doubleTopTitle });
+    await user.click(toggle);
+    await screen.findByText("서버에서 고점 구조 실험이 꺼져 있습니다.");
+    await user.click(screen.getByRole("button", { name: "5일 봉 선택" }));
+    await screen.findByText("숏 후보 연결 확인 보류");
+    expect(screen.queryByText("숏 후보 · 넥라인 재시험 저항")).toBeNull();
+    await user.click(toggle);
+    await user.click(toggle);
+    expect(await screen.findByRole("alert")).toHaveTextContent("선택한 BTCUSDT 일봉과 고점 구조");
+  });
+});
 
 function structureResult(date: string, updates: Partial<StructureSignal> = {}): ChartStructureResponse {
   const signal: StructureSignal = {

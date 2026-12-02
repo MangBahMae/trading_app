@@ -1,5 +1,7 @@
 # BTCUSDT 일봉 더블바텀·저점 재시도
 
+이 브랜치에서 이어진 고점 구조의 판정과 검증 결과는 별도 문서에 기록했다. [더블탑 인수인계](../double_top/HANDOFF.md)
+
 PR #3의 `feat/breakout-retest-signals` 커밋 `82a0cc3`에서 분기했다. 일봉 신호 패널에 저점 방어 관찰, 바닥 구조 확인, 넥라인 재시험 롱 후보를 순서대로 표시한다. 서버 플래그 `CCX_ENABLE_CHART_STRUCTURE_SIGNALS`와 차트의 **저점 재시도·더블바텀 · 실험** 토글은 기본 OFF다. 서버를 시작할 때 플래그를 `1`로 지정하고 일봉 토글을 켜면 선택일의 `GET /api/chart-structure?date=YYYY-MM-DD`를 조회한다.
 
 ## 마감봉 판정

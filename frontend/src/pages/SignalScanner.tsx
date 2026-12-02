@@ -6,6 +6,7 @@ import {
 import { getMarketState } from "../api/marketState";
 import { breakoutTitle, getBreakoutRetest } from "../api/breakoutRetest";
 import { chartStructureTitle } from "../api/chartStructure";
+import { doubleTopTitle, getDoubleTop } from "../api/doubleTop";
 import { getRiseResponse } from "../api/riseResponse";
 import { useDayExperiment } from "../hooks/useDayExperiment";
 import { useRapidDrop } from "../hooks/useRapidDrop";
@@ -22,6 +23,7 @@ import SignalPanel from "../components/SignalPanel";
 import RiseResponsePanel from "../components/RiseResponsePanel";
 import BreakoutRetestPanel from "../components/BreakoutRetestPanel";
 import ChartStructurePanel from "../components/ChartStructurePanel";
+import DoubleTopPanel from "../components/DoubleTopPanel";
 import ToolRail from "../components/ToolRail";
 import type { DashboardResponse, DrawMode, MarketStateBlock, MarketStateResponse, Timeframe } from "../types";
 import styles from "./SignalScanner.module.css";
@@ -79,8 +81,12 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
   const [showRiseResponse, setShowRiseResponse] = useState(false);
   const [showBreakout, setShowBreakout] = useState(false);
   const [showChartStructure, setShowChartStructure] = useState(false);
+  const [showDoubleTop, setShowDoubleTop] = useState(false);
   const rise = useDayExperiment(getRiseResponse, showRiseResponse && timeframe === "1D" ? selectedDate : null, dailyData);
   const breakout = useDayExperiment(getBreakoutRetest, showBreakout && timeframe === "1D" ? selectedDate : null, dailyData);
+  const top = useDayExperiment(getDoubleTop, showDoubleTop && timeframe === "1D" ? selectedDate : null, dailyData);
+  const topSignal = top.data?.enabled ? top.data.signal : null;
+  const topShortCandidate = topSignal?.kind === "neckline_retest_short" && topSignal.publication !== "pending";
   const rapidDrop = useRapidDrop(showRapidDrop, timeframe === "1D", selectedDate, dailyData);
 
   // 시장 상태 - 신호가 아니라 차트 배경 음영 전용(횡보 구간 표시).
@@ -302,7 +308,9 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
         { key: "breakout-retest", label: breakoutTitle, color: "#70d9b5", active: showBreakout,
           onToggle: () => setShowBreakout((value) => !value) },
         { key: "chart-structure", label: chartStructureTitle, color: THEME.up, active: showChartStructure,
-          onToggle: () => setShowChartStructure((value) => !value) }]
+          onToggle: () => setShowChartStructure((value) => !value) },
+        { key: "double-top", label: doubleTopTitle, color: THEME.down, active: showDoubleTop,
+          onToggle: () => setShowDoubleTop((value) => !value) }]
       : []),
   ];
 
@@ -388,8 +396,11 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
               ? <BreakoutRetestPanel {...breakout} /> : null}
             {timeframe === "1D" && showChartStructure && selectedDate
               ? <ChartStructurePanel date={selectedDate} revision={dailyData} breakout={breakout.data} rise={rise.data} /> : null}
+            {timeframe === "1D" && showDoubleTop && selectedDate
+              ? <DoubleTopPanel {...top} breakout={breakout.data} rise={rise.data} /> : null}
             {timeframe === "1D" && showRiseResponse && selectedDate
-              ? <RiseResponsePanel {...rise} breakout={breakout.data} breakoutPending={breakout.loading} /> : null}
+              ? <RiseResponsePanel {...rise} breakout={breakout.data} breakoutPending={breakout.loading}
+                  topShortCandidate={topShortCandidate} /> : null}
           </SignalPanel>
           <LineManager lines={data.manual_lines} onDelete={handleDeleteLine} readOnly={timeframe === "1W"} />
         </aside>
