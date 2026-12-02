@@ -4,16 +4,36 @@
 
 ## 다음 기기에서 시작
 
-아래 PowerShell 명령의 시작 위치는 저장소 루트다. 기존 기기에서는 먼저 `git status --short --branch`를 확인한다. 미커밋 작업이 있는 체크아웃은 그대로 두고 별도 디렉터리에 복제할 수 있다.
+기준 브랜치는 `main`이다. 아래 PowerShell 명령의 시작 위치는 기존 저장소 루트다. 먼저 로컬 작업과 다른 worktree의 브랜치 사용 여부를 확인한다.
 
 ```powershell
 git fetch origin
-git switch chore/mvp-stabilization
-git pull --ff-only
 git status --short --branch
+git worktree list
+git rev-list --left-right --count main...origin/main
+git diff --quiet HEAD main -- data/merged/manual_lines.db
+$LASTEXITCODE
+git diff --quiet main origin/main -- data/merged/manual_lines.db
+$LASTEXITCODE
 ```
 
-새 기기에서는 `git clone --branch chore/mvp-stabilization https://github.com/MangBahMae/trading_app.git CoinCloudX` 후 `Set-Location CoinCloudX`로 이동한다. 기존 로컬 브랜치와 원격이 서로 앞서 있으면 `--ff-only`가 중단한다. `git log --left-right --oneline HEAD...origin/chore/mvp-stabilization`으로 양쪽 커밋을 확인할 수 있다.
+로컬 `main`이 있고, 작업 트리가 깨끗하고, 다른 worktree가 `main`을 사용하지 않아야 현재 폴더에서 아래 명령을 쓸 수 있다. 커밋 수의 왼쪽 값과 DB 비교 두 줄의 종료 코드가 모두 0인지 확인한다. 이미 현재 브랜치가 `main`이면 첫 줄을 건너뛴다.
+
+```powershell
+git switch main
+if ($LASTEXITCODE -ne 0) { throw 'main 전환이 중단됐습니다. 기존 폴더를 보존하고 새 폴더를 사용하세요.' }
+git pull --ff-only origin main
+if ($LASTEXITCODE -ne 0) { throw '로컬과 원격 커밋을 확인하세요.' }
+git status --short --branch
+git rev-parse HEAD origin/main
+```
+
+로컬 변경·분기·DB 차이가 있거나 새 기기라면 기존 폴더를 보존하고 새 이름으로 복제한다. 아래 예시는 아직 없는 폴더를 사용한다. 복제본은 Git에 저장된 도형 DB로 시작한다. 개인 매매 DB와 기기별 도형 버전은 별도로 이전해야 한다.
+
+```powershell
+git clone --branch main https://github.com/MangBahMae/trading_app.git ../CoinCloudX-main
+Set-Location ../CoinCloudX-main
+```
 
 **처음 한 번** Python 3.13과 Node.js를 준비한다. 검증 버전은 Python 3.13.7, Node 24.15.0이다. `backend\.venv`가 이미 있으면 가상환경 생성 줄은 건너뛴다. Windows Python Launcher가 없으면 설치된 Python 3.13의 `python.exe -m venv backend\.venv`를 사용한다.
 
@@ -29,6 +49,7 @@ Pop-Location
 
 ```powershell
 $env:CCX_ENABLE_UNIFIED_SIGNALS = '1'
+$env:CCX_ENABLE_BREAKOUT_RETEST = '1'
 .\backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
@@ -39,7 +60,7 @@ Set-Location frontend
 npm.cmd exec --yes --package=node@24.15.0 -- node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-[로컬 차트](http://127.0.0.1:5173)에서 **1D → 통합 롱·숏 요약**을 켠다. **판정 근거와 원본 사건**을 펼치면 발생일·가격·무효 조건을 확인할 수 있다. [백엔드 상태](http://127.0.0.1:8000/health)와 `GET /api/unified-signals?date=YYYY-MM-DD`도 이용할 수 있다. 종료할 때는 두 터미널에서 각각 `Ctrl+C`를 누른다. 다음 실행부터 서버 실험을 끄려면 터미널 1에서 `$env:CCX_ENABLE_UNIFIED_SIGNALS = '0'`으로 설정하고 서버를 다시 시작한다.
+[로컬 차트](http://127.0.0.1:5173)에서 **1D → 통합 롱·숏 요약**을 켠다. **판정 근거와 원본 사건**을 펼치면 발생일·가격·무효 조건을 확인할 수 있다. [백엔드 상태](http://127.0.0.1:8000/health)와 `GET /api/unified-signals?date=YYYY-MM-DD`도 이용할 수 있다. 종료할 때는 두 터미널에서 각각 `Ctrl+C`를 누른다. 다음 실행에서 두 실험을 끄려면 백엔드 터미널에서 `CCX_ENABLE_UNIFIED_SIGNALS`와 `CCX_ENABLE_BREAKOUT_RETEST`를 모두 `0`으로 설정한 뒤 서버를 다시 시작한다.
 
 ## 확인한 데이터
 
@@ -93,18 +114,25 @@ npm.cmd exec --yes --package=node@24.15.0 -- node node_modules/vitest/vitest.mjs
 npm.cmd exec --yes --package=node@24.15.0 -- node node_modules/vite/bin/vite.js build
 ```
 
-## PR 의존관계와 병합 상태
+## main 통합 기록
 
-| PR | 브랜치 | 대상 |
-|---|---|---|
-| #2 | `feat/rise-response-experiment` | `main` |
-| #3 | `feat/breakout-retest-signals` | #2 |
-| #4 | `feat/chart-structure-signals` | #3 |
-| #5 | `feat/double-top-signals` | #4 |
-| #6 | `feat/triple-structure-signals` | #5 |
-| #7 | `feat/unified-signals` | #6 |
-| 이번 안정화 | `chore/mvp-stabilization` | #7 |
+병합 전 `main`은 `226b98972654c739469532e9e1d90e43f0ec8cad`였다. 아래 원본 HEAD를 보존해 차례로 `main`에 병합했다. 각 병합 SHA의 GitHub Actions에서 백엔드 테스트와 프런트 빌드는 성공했고 EC2 배포는 건너뛰었다.
 
-확인 시점에 #2~#7은 모두 열린 Draft이고 각 대상 브랜치와 GitHub상 충돌이 없었다. 제출된 리뷰와 해당 HEAD의 PR 트리거 Actions 실행은 각각 0건이었다. 이번 브랜치는 로컬 검증을 마친 Draft이며 전체 체인은 리뷰를 기다린다. 선행 PR 병합 뒤에는 다음 PR의 대상과 검사를 다시 확인해야 한다.
+| PR | 병합 전 대상 | 원본 HEAD | 병합 후 main과 검사 |
+|---|---|---|---|
+| [#9](https://github.com/MangBahMae/trading_app/pull/9) | `main` | `31d013400eedfe51b004c2691c77723dc4b0c90f` | [e72d508](https://github.com/MangBahMae/trading_app/commit/e72d508c9956c9b0908b1d826c186ef0c28ae837) · [검사](https://github.com/MangBahMae/trading_app/actions/runs/46888879852) |
+| [#2](https://github.com/MangBahMae/trading_app/pull/2) | `main` | `5caf1b344701ee42b238d7ff6baa75c277cc5f92` | [950ae8f](https://github.com/MangBahMae/trading_app/commit/950ae8fce5d9454c99455d52a91f05dc6784e7ef) · [검사](https://github.com/MangBahMae/trading_app/actions/runs/46889149083) |
+| [#3](https://github.com/MangBahMae/trading_app/pull/3) | `feat/rise-response-experiment` | `82a0cc3db8f747279dc2e15fde45240448206209` | [31b6cb5](https://github.com/MangBahMae/trading_app/commit/31b6cb5869f82debe0cc15df136dad9b6ec90e47) · [검사](https://github.com/MangBahMae/trading_app/actions/runs/46889457471) |
+| [#4](https://github.com/MangBahMae/trading_app/pull/4) | `feat/breakout-retest-signals` | `1b8c2ef0faf3944ae90d15675e038c607a31b084` | [2dc753e](https://github.com/MangBahMae/trading_app/commit/2dc753e109c332beb58556dfea46241b2c126083) · [검사](https://github.com/MangBahMae/trading_app/actions/runs/46889701089) |
+| [#5](https://github.com/MangBahMae/trading_app/pull/5) | `feat/chart-structure-signals` | `2eac631bc66e76fc6f547be2eb698d881c30d01e` | [ac0be80](https://github.com/MangBahMae/trading_app/commit/ac0be809869ab958b7e14ed22b46e83e27be5446) · [검사](https://github.com/MangBahMae/trading_app/actions/runs/46890038062) |
+| [#6](https://github.com/MangBahMae/trading_app/pull/6) | `feat/double-top-signals` | `98f72436549c9ecaeb85399392319f373392ae83` | [c6080cd](https://github.com/MangBahMae/trading_app/commit/c6080cd85c7af1a9feb7822b0c2a25499a1256ef) · [검사](https://github.com/MangBahMae/trading_app/actions/runs/46890314896) |
+| [#7](https://github.com/MangBahMae/trading_app/pull/7) | `feat/triple-structure-signals` | `bfbaec6b03d3c742e9c3887d6998fa18f06a73f2` | [21f275b](https://github.com/MangBahMae/trading_app/commit/21f275b9701bc758d930ec44884a64e0b52b79b0) · [검사](https://github.com/MangBahMae/trading_app/actions/runs/46890564460) |
+| [#8](https://github.com/MangBahMae/trading_app/pull/8) | `feat/unified-signals` | `fe9aa6e649dfa7576e5384dea4bdadc0eb1c608d` | [066412a](https://github.com/MangBahMae/trading_app/commit/066412a6552a3457865a19abafc49571fcfab8b6) · [검사](https://github.com/MangBahMae/trading_app/actions/runs/46890842328) |
 
-통합 조회는 수동 스냅샷을 새로 쓰지 않는다. 이후 실제로 관찰·기록된 도형 버전 파일이 확보되면 `replay --history <이력파일>`로 안전 사본을 만들어 A를 재검사할 수 있다. 기존 상승 대응·돌파 실험이 설정된 환경에서 도형 편집을 저장하면 그 시점부터 기록된다. 수익성·실전 매매 효과는 검증 범위 밖이다.
+안정화 병합 직후 `066412a6552a3457865a19abafc49571fcfab8b6`과 `fe9aa6e`의 파일 차이는 #9의 배포 워크플로와 운영 안내 두 개였다. 이 인계 문서는 후속 문서 커밋으로 갱신했다.
+
+## 도형 이력 기록
+
+기본 이력 경로는 `data/rapid_drop_support_versions.jsonl`이다. 다른 경로를 사용할 때는 백엔드를 시작하기 전에 `CCX_RAPID_DROP_SUPPORT_HISTORY`를 해당 도형 DB와 짝이 맞는 이력 파일의 절대 경로로 설정한다. 통합 조회만 켜면 이력은 읽기 전용이다. 위 실행 예처럼 돌파·재시험 서버 플래그도 켜면, 일봉 도형을 저장·수정·삭제할 때 그 시점의 상태가 UTC로 기록된다. 도형 편집 기록에는 돌파·재시험 화면 토글이 필요하지 않다. 상승 대응 또는 급락 대응 서버 플래그도 같은 기록 기능을 켠다.
+
+임시 DB의 실제 도형 API 15건에서 생성 전 미확인, 생성일 최초 버전, 수정일 새 버전, 삭제일 활성 종료를 확인했다. 같은 UTC 날짜의 편집도 개별 기록되며 일봉 조회는 마감 시점의 상태를 사용한다. 실제 과거 도형 이력이 없는 기간은 검증 자료 부족으로 남는다.
