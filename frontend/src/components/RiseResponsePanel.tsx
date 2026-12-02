@@ -1,6 +1,5 @@
-import { getRiseResponse, type RiseResponse } from "../api/riseResponse";
+import type { RiseResponse } from "../api/riseResponse";
 import type { BreakoutResponse } from "../api/breakoutRetest";
-import { useDayExperiment } from "../hooks/useDayExperiment";
 import styles from "./RapidDropPanel.module.css";
 import layout from "./RiseResponsePanel.module.css";
 
@@ -138,14 +137,14 @@ function Evidence({ data }: { data: RiseResponse }) {
 }
 
 interface Props {
-  date: string;
-  revision: unknown;
+  data: RiseResponse | null;
+  loading: boolean;
+  error: string | null;
   breakout: BreakoutResponse | null;
   breakoutPending: boolean;
 }
 
-export default function RiseResponsePanel({ date, revision, breakout, breakoutPending }: Props) {
-  const { data, loading, error } = useDayExperiment(getRiseResponse, date, revision);
+export default function RiseResponsePanel({ data, loading, error, breakout, breakoutPending }: Props) {
   const breakoutRows = breakout?.enabled ? [...breakout.events, ...breakout.active] : [];
   const sharedIds = new Set(breakoutRows.filter((item) => item.origin === "rise_response").map((item) => item.id));
   // 무효 사건은 자체 ID가 있지만 상승 패널의 종료 상태는 원래 후보 ID에 달려 있다.

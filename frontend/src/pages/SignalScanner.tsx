@@ -5,6 +5,8 @@ import {
 } from "../api/dashboard";
 import { getMarketState } from "../api/marketState";
 import { breakoutTitle, getBreakoutRetest } from "../api/breakoutRetest";
+import { chartStructureTitle } from "../api/chartStructure";
+import { getRiseResponse } from "../api/riseResponse";
 import { useDayExperiment } from "../hooks/useDayExperiment";
 import { useRapidDrop } from "../hooks/useRapidDrop";
 import NumberInput from "../components/NumberInput";
@@ -19,6 +21,7 @@ import PeriodBar from "../components/PeriodBar";
 import SignalPanel from "../components/SignalPanel";
 import RiseResponsePanel from "../components/RiseResponsePanel";
 import BreakoutRetestPanel from "../components/BreakoutRetestPanel";
+import ChartStructurePanel from "../components/ChartStructurePanel";
 import ToolRail from "../components/ToolRail";
 import type { DashboardResponse, DrawMode, MarketStateBlock, MarketStateResponse, Timeframe } from "../types";
 import styles from "./SignalScanner.module.css";
@@ -75,6 +78,8 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
   const [showRapidDrop, setShowRapidDrop] = useState(false);
   const [showRiseResponse, setShowRiseResponse] = useState(false);
   const [showBreakout, setShowBreakout] = useState(false);
+  const [showChartStructure, setShowChartStructure] = useState(false);
+  const rise = useDayExperiment(getRiseResponse, showRiseResponse && timeframe === "1D" ? selectedDate : null, dailyData);
   const breakout = useDayExperiment(getBreakoutRetest, showBreakout && timeframe === "1D" ? selectedDate : null, dailyData);
   const rapidDrop = useRapidDrop(showRapidDrop, timeframe === "1D", selectedDate, dailyData);
 
@@ -295,7 +300,9 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
         { key: "rise-response", label: "상승·급등 대응 · 실험", color: THEME.up, active: showRiseResponse,
           onToggle: () => setShowRiseResponse((value) => !value) },
         { key: "breakout-retest", label: breakoutTitle, color: "#70d9b5", active: showBreakout,
-          onToggle: () => setShowBreakout((value) => !value) }]
+          onToggle: () => setShowBreakout((value) => !value) },
+        { key: "chart-structure", label: chartStructureTitle, color: THEME.up, active: showChartStructure,
+          onToggle: () => setShowChartStructure((value) => !value) }]
       : []),
   ];
 
@@ -379,9 +386,10 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
           >
             {timeframe === "1D" && showBreakout && selectedDate
               ? <BreakoutRetestPanel {...breakout} /> : null}
+            {timeframe === "1D" && showChartStructure && selectedDate
+              ? <ChartStructurePanel date={selectedDate} revision={dailyData} breakout={breakout.data} rise={rise.data} /> : null}
             {timeframe === "1D" && showRiseResponse && selectedDate
-              ? <RiseResponsePanel date={selectedDate} revision={dailyData}
-                  breakout={breakout.data} breakoutPending={breakout.loading} /> : null}
+              ? <RiseResponsePanel {...rise} breakout={breakout.data} breakoutPending={breakout.loading} /> : null}
           </SignalPanel>
           <LineManager lines={data.manual_lines} onDelete={handleDeleteLine} readOnly={timeframe === "1W"} />
         </aside>

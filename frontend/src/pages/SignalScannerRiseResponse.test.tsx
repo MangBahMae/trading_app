@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDashboard } from "../api/dashboard";
 import { breakoutTitle, type BreakoutEvent, type BreakoutResponse } from "../api/breakoutRetest";
+import { chartStructureTitle, type ChartStructureResponse, type StructureSignal } from "../api/chartStructure";
 import type { RiseResponse } from "../api/riseResponse";
 import type { DashboardResponse } from "../types";
 import SignalScanner from "./SignalScanner";
@@ -200,6 +201,108 @@ function breakoutResult(date: string, fields: Partial<BreakoutResponse> = {}): B
     remaining_long_exits: [], warnings: [], events: [], active: [], ...fields,
   };
 }
+
+function structureResult(date: string, updates: Partial<StructureSignal> = {}): ChartStructureResponse {
+  const signal: StructureSignal = {
+    id: "structure-watch", structure_id: "bottom-1", kind: "low_retry", label: "롱 관찰 · 첫 저점 방어",
+    occurred_on: date, close: 102, reference_price: 100, invalid_below: 100, valid_through: null,
+    first_low: { date: "2021-12-30", price: 100, confirmed_on: "2022-01-01" },
+    neckline: { date: "2022-01-03", price: 110 }, retry_low: { date: "2022-01-05", price: 100.5 },
+    after_drop: true, breakout_on: null, previous_id: null, linked_event_id: null,
+    publication: "independent", status: "new", ...updates,
+  };
+  return {
+    date, enabled: true, symbol: "BTCUSDT", interval: "1d", data_source: "synthetic_demo",
+    signal, events: signal.publication === "independent" ? [signal] : [], warnings: [],
+    context: { market: "하락 우세 · 역배열", ema_regime: "bearish", price_direction: "down",
+      drop_phase: "post_drop", accelerating: false, candle_shape: "망치형", volume_ratio: 2.4, volume_bars: 3 },
+  };
+}
+
+describe("일봉의 저점 재시도와 더블바텀", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", fetchApi.mockReset());
+    dashboardApi.mockReset().mockImplementation(async () => ({ ...dashboard }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("기본 OFF이며 선택한 일봉에 관찰과 구조 확인을 따로 표시한다", async () => {
+    fetchApi.mockImplementation(async (url) => {
+      const day = new URL(String(url), "http://localhost").searchParams.get("date")!;
+      return Response.json(structureResult(day, day === "2022-01-06" ? {
+        kind: "double_bottom_confirmed", label: "더블바텀 구조 확인 · 넥라인 종가 돌파",
+        id: "structure-confirmed", previous_id: "structure-watch", breakout_on: day, close: 112, invalid_below: 110,
+      } : {}));
+    });
+    const user = await load();
+    const toggle = screen.getByRole("checkbox", { name: chartStructureTitle });
+    expect(toggle).not.toBeChecked();
+    expect(fetchApi).not.toHaveBeenCalled();
+    await user.click(toggle);
+    const region = screen.getByRole("region", { name: chartStructureTitle });
+    await within(region).findByText("더블바텀 구조 확인 · 넥라인 종가 돌파");
+    await user.click(screen.getByRole("button", { name: "5일 봉 선택" }));
+    await within(region).findByText("롱 관찰 · 첫 저점 방어");
+    expect(region).toHaveTextContent("넥라인 110 종가 돌파 전 · 하락 추세 주의");
+    expect(region).not.toHaveTextContent("더블바텀 구조 확인");
+    await user.click(within(region).getByText("구조와 선택일 근거"));
+    expect(within(region).getByText("첫 저점 100 · 2021-12-30 발생 · 2022-01-01 확인")).toBeVisible();
+    expect(within(region).getByText("거래량 · 직전 3봉 평균 대비 2.4배")).toBeVisible();
+    expect(within(region).getByText("캔들 모양 · 망치형")).toBeVisible();
+    expect(within(region).getByText("EMA9·20·50 역배열 · 급락 후 관찰")).toBeVisible();
+    expect(fetchApi.mock.calls.map(([url]) => new URL(String(url), "http://localhost").search))
+      .toEqual(["?date=2022-01-06", "?date=2022-01-05"]);
+    await user.click(screen.getByRole("radio", { name: "1W" }));
+    await waitFor(() => expect(screen.queryByRole("checkbox", { name: chartStructureTitle })).toBeNull());
+    expect(screen.queryByRole("region", { name: chartStructureTitle })).toBeNull();
+    expect(fetchApi).toHaveBeenCalledTimes(2);
+  });
+
+  it("같은 넥라인 후보는 두 패널에서 한 번만 강조하고 돌파 패널을 닫으면 연결된 후보를 보여준다", async () => {
+    const day = "2022-01-06";
+    const canonical = breakoutEvent(day);
+    fetchApi.mockImplementation(async (url) => Response.json(String(url).includes("/breakout-retest")
+      ? breakoutResult(day, { events: [canonical] })
+      : structureResult(day, { kind: "neckline_retest", label: "롱 후보 · 넥라인 재시험 지지",
+          linked_event_id: canonical.id, publication: "linked" })));
+    const user = await load();
+    await user.click(screen.getByRole("checkbox", { name: chartStructureTitle }));
+    const region = within(screen.getByRole("region", { name: chartStructureTitle }));
+    await region.findByText("롱 후보 · 넥라인 재시험 지지");
+    const breakout = screen.getByRole("checkbox", { name: breakoutTitle });
+    await user.click(breakout);
+    await region.findByText("같은 넥라인 판단은 돌파·재시험 패널에 표시했습니다.");
+    expect(region.queryByText("롱 후보 · 넥라인 재시험 지지")).toBeNull();
+    expect(within(screen.getByRole("list", { name: "선택일 돌파·재시험" })).getByText(canonical.label)).toBeVisible();
+    await user.click(breakout);
+    expect(await region.findByText("롱 후보 · 넥라인 재시험 지지")).toBeVisible();
+  });
+
+  it("서버 OFF와 잘못된 날짜 응답을 구분한다", async () => {
+    fetchApi.mockResolvedValueOnce(Response.json({ ...structureResult("2022-01-06"), enabled: false }));
+    fetchApi.mockResolvedValueOnce(Response.json(structureResult("2022-01-06")));
+    const user = await load();
+    await user.click(screen.getByRole("checkbox", { name: chartStructureTitle }));
+    await screen.findByText("서버에서 저점 구조 실험이 꺼져 있습니다.");
+    await user.click(screen.getByRole("button", { name: "5일 봉 선택" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("선택한 BTCUSDT 일봉");
+  });
+
+  it("기존 상승 대응이 같은 첫 저점 이탈을 발행하면 구조 실패에 연결한다", async () => {
+    const day = "2022-01-06";
+    const id = "rise:swing-low:support_break";
+    fetchApi.mockImplementation(async (url) => Response.json(String(url).includes("/rise-response")
+      ? result(day, { long_exit: "확정 스윙 저점 100 이탈", events: [{ id, date: day, kind: "support_break", label: "지지 이탈" }] })
+      : structureResult(day, { kind: "low_broken", label: "구조 실패 · 첫 저점 종가 이탈",
+          linked_event_id: id, publication: "linked", status: "ended" })));
+    const user = await load();
+    await user.click(screen.getByRole("checkbox", { name: toggleName }));
+    await user.click(screen.getByRole("checkbox", { name: chartStructureTitle }));
+    await screen.findByText("구조 실패 · 같은 저점 이탈은 상승 대응 패널에 표시했습니다.");
+    expect(within(panel()).getByText("확정 스윙 저점 100 이탈")).toBeVisible();
+    expect(screen.queryByText("구조 실패 · 첫 저점 종가 이탈")).toBeNull();
+  });
+});
 
 describe("일봉 돌파·재시험 실험", () => {
   beforeEach(() => {
