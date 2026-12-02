@@ -58,10 +58,12 @@ export interface StructureDayResponse<S, C = StructureContext> {
 
 export type ChartStructureResponse = StructureDayResponse<StructureSignal>;
 
-export async function fetchStructureDay<S, C = StructureContext>(path: string, name: string, date: string, signal: AbortSignal) {
+export async function fetchStructureDay<T extends Pick<ChartStructureResponse, "date" | "symbol" | "interval">>(
+  path: string, name: string, date: string, signal: AbortSignal,
+) {
   const response = await fetch(`${API_BASE_URL}/api/${path}?date=${encodeURIComponent(date)}`, { signal });
   if (!response.ok) throw new Error(`${name} 조회 실패 (${response.status})`);
-  const data: StructureDayResponse<S, C> = await response.json();
+  const data: T = await response.json();
   if (data.date !== date || data.symbol !== "BTCUSDT" || data.interval !== "1d") {
     throw new Error(`선택한 BTCUSDT 일봉과 ${name} 응답이 일치하지 않습니다.`);
   }
@@ -69,5 +71,5 @@ export async function fetchStructureDay<S, C = StructureContext>(path: string, n
 }
 
 export function getChartStructure(date: string, signal: AbortSignal) {
-  return fetchStructureDay<StructureSignal>("chart-structure", "저점 구조", date, signal);
+  return fetchStructureDay<ChartStructureResponse>("chart-structure", "저점 구조", date, signal);
 }

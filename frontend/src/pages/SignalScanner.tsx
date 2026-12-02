@@ -5,8 +5,9 @@ import {
 } from "../api/dashboard";
 import { getMarketState } from "../api/marketState";
 import { breakoutTitle, getBreakoutRetest } from "../api/breakoutRetest";
-import { chartStructureTitle } from "../api/chartStructure";
+import { chartStructureTitle, getChartStructure } from "../api/chartStructure";
 import { doubleTopTitle, getDoubleTop } from "../api/doubleTop";
+import { getTripleStructure, tripleStructureTitle } from "../api/tripleStructure";
 import { getRiseResponse } from "../api/riseResponse";
 import { useDayExperiment } from "../hooks/useDayExperiment";
 import { useRapidDrop } from "../hooks/useRapidDrop";
@@ -24,6 +25,7 @@ import RiseResponsePanel from "../components/RiseResponsePanel";
 import BreakoutRetestPanel from "../components/BreakoutRetestPanel";
 import ChartStructurePanel from "../components/ChartStructurePanel";
 import DoubleTopPanel from "../components/DoubleTopPanel";
+import TripleStructurePanel from "../components/TripleStructurePanel";
 import ToolRail from "../components/ToolRail";
 import type { DashboardResponse, DrawMode, MarketStateBlock, MarketStateResponse, Timeframe } from "../types";
 import styles from "./SignalScanner.module.css";
@@ -82,11 +84,16 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
   const [showBreakout, setShowBreakout] = useState(false);
   const [showChartStructure, setShowChartStructure] = useState(false);
   const [showDoubleTop, setShowDoubleTop] = useState(false);
+  const [showTriple, setShowTriple] = useState(false);
   const rise = useDayExperiment(getRiseResponse, showRiseResponse && timeframe === "1D" ? selectedDate : null, dailyData);
   const breakout = useDayExperiment(getBreakoutRetest, showBreakout && timeframe === "1D" ? selectedDate : null, dailyData);
   const top = useDayExperiment(getDoubleTop, showDoubleTop && timeframe === "1D" ? selectedDate : null, dailyData);
+  const bottom = useDayExperiment(getChartStructure, showChartStructure && timeframe === "1D" ? selectedDate : null, dailyData);
+  const triple = useDayExperiment(getTripleStructure, showTriple && timeframe === "1D" ? selectedDate : null, dailyData);
   const topSignal = top.data?.enabled ? top.data.signal : null;
-  const topShortCandidate = topSignal?.kind === "neckline_retest_short" && topSignal.publication !== "pending";
+  const topShortCandidate = (topSignal?.kind === "neckline_retest_short" && topSignal.publication !== "pending")
+    || Boolean(triple.data?.enabled && triple.data.signals.some((signal) =>
+      signal.pattern === "triple_top" && signal.kind === "candidate" && signal.publication !== "pending"));
   const rapidDrop = useRapidDrop(showRapidDrop, timeframe === "1D", selectedDate, dailyData);
 
   // 시장 상태 - 신호가 아니라 차트 배경 음영 전용(횡보 구간 표시).
@@ -310,7 +317,9 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
         { key: "chart-structure", label: chartStructureTitle, color: THEME.up, active: showChartStructure,
           onToggle: () => setShowChartStructure((value) => !value) },
         { key: "double-top", label: doubleTopTitle, color: THEME.down, active: showDoubleTop,
-          onToggle: () => setShowDoubleTop((value) => !value) }]
+          onToggle: () => setShowDoubleTop((value) => !value) },
+        { key: "triple-structure", label: tripleStructureTitle, color: THEME.trendLine, active: showTriple,
+          onToggle: () => setShowTriple((value) => !value) }]
       : []),
   ];
 
@@ -395,9 +404,11 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
             {timeframe === "1D" && showBreakout && selectedDate
               ? <BreakoutRetestPanel {...breakout} /> : null}
             {timeframe === "1D" && showChartStructure && selectedDate
-              ? <ChartStructurePanel date={selectedDate} revision={dailyData} breakout={breakout.data} rise={rise.data} /> : null}
+              ? <ChartStructurePanel {...bottom} breakout={breakout.data} rise={rise.data} /> : null}
             {timeframe === "1D" && showDoubleTop && selectedDate
               ? <DoubleTopPanel {...top} breakout={breakout.data} rise={rise.data} /> : null}
+            {timeframe === "1D" && showTriple && selectedDate
+              ? <TripleStructurePanel {...triple} bottom={bottom.data} top={top.data} breakout={breakout.data} rise={rise.data} /> : null}
             {timeframe === "1D" && showRiseResponse && selectedDate
               ? <RiseResponsePanel {...rise} breakout={breakout.data} breakoutPending={breakout.loading}
                   topShortCandidate={topShortCandidate} /> : null}

@@ -139,10 +139,11 @@ def _observe(index, bars, first, start, eligible_from, rows):
                         after_drop=any(r['context']['drop_phase'] in DROP_PHASES for r in rows[start:index]))
 
 
-def structure_days(frame, versions, history_available, *, swing_key, observe, market_fields=()):
-    """확정 스윙부터 한 구조를 추적한다. 같은 사건은 연결만 남기고 독립 발행은 한 번만 한다."""
+def iter_structure_inputs(frame, versions, *, market_fields=('price_phase', 'surge_context', 'surge_sources'),
+                          include_slope=True):
+    """같은 마감봉의 시장·도형·거래량·종가 기울기를 한 번 계산해 각 구조가 공유한다."""
     if frame.empty:
-        return []
+        return
     cfg = rapid_drop_signals.config()
     # 거래량 결측은 가격 구조를 막지 않는다. 급락 엔진의 가격 국면만 계산할 때 결측을 0으로
     # 채우고, 분자나 직전 평균에 결측이 있으면 표시할 거래량 배수는 미확인으로 둔다.
@@ -158,51 +159,76 @@ def structure_days(frame, versions, history_available, *, swing_key, observe, ma
     versions = tuple(versions)
     rise = rise_response.build_timeline(frame, versions)
     breakouts = breakout_retest.build_days(frame, versions, rise)
-    bars = list(frame.itertuples(index=False))
-    indices = {}
-    pattern = None
-    eligible_from = 0
-    rows = []
+    bars = frame.itertuples(index=False)
     for index, (bar, market, drop, breakout) in enumerate(zip(bars, rise, drops, breakouts, strict=True)):
-        day = market['date']
-        indices[day] = index
         facts = market['details']['market']
-        if pattern is None and facts[swing_key]:
-            first = facts[swing_key][-1]
-            pattern = observe(index, bars, first, indices[first['date']], eligible_from, rows)
-        stage = pattern.next_stage(index, bar, bars[index - 1].close, market['events']) if pattern else None
-
-        signal = None
-        events = []
-        if stage:
-            signal = pattern.issue(stage, index, bar, market['events'], breakout['events'], history_available)
-            # 수동 후보와 동일하면 구조에는 연결만 남긴다. 이력 조회 실패 시 독립 후보 발행도 보류한다.
-            if signal['publication'] == 'independent':
-                events.append(signal)
-            if signal['status'] == 'ended':
-                pattern = None
-                eligible_from = index + 1
-        elif pattern is not None:
-            signal = dict(pattern.last, status='maintained')
-
         context = dict(market=market['market'], ema_regime=facts['ema_regime'],
                        price_direction=facts['price_direction'], drop_phase=drop.regime_phase,
                        accelerating=drop.accelerating_down, candle_shape=facts['candle_shape'],
                        volume_ratio=drop.volume_ratio_recent if known_volume[index] else None,
                        volume_bars=cfg.volume_bars)
         context.update((key, facts[key]) for key in market_fields)
-        rows.append(dict(date=day, signal=signal, events=events, context=context))
-    return rows
+        if include_slope:
+            context.update(slope_recent=drop.recent_speed, slope_previous=drop.previous_speed, slope_bars=cfg.slope_bars)
+        yield index, bar, market, breakout, context
+
+
+class StructureTracker:
+    """같은 마감봉을 따라 더블 패턴을 원래 순서로 전진시키고 그날의 원본 ID를 제공한다."""
+
+    def __init__(self, swing_key, observe):
+        self.swing_key = swing_key
+        self.observe = observe
+        self.indices = {}
+        self.rows = []
+        self.pattern = None
+        self.eligible_from = 0
+
+    def advance(self, index, bars, market, breakout, context, history_available):
+        day = market['date']
+        self.indices[day] = index
+        swings = market['details']['market'][self.swing_key]
+        if self.pattern is None and swings:
+            first = swings[-1]
+            self.pattern = self.observe(index, bars, first, self.indices[first['date']], self.eligible_from, self.rows)
+        signal = None
+        events = []
+        if self.pattern is not None:
+            bar = bars[index]
+            stage = self.pattern.next_stage(index, bar, bars[index - 1].close, market['events'])
+            if stage:
+                signal = self.pattern.issue(stage, index, bar, market['events'], breakout['events'], history_available)
+                if signal['publication'] == 'independent':
+                    events.append(signal)
+                if signal['status'] == 'ended':
+                    self.pattern = None
+                    self.eligible_from = index + 1
+            else:
+                signal = dict(self.pattern.last, status='maintained')
+        row = dict(date=day, signal=signal, events=events, context=context)
+        self.rows.append(row)
+        return row
+
+
+def structure_days(frame, versions, history_available, *, swing_key, observe, market_fields=()):
+    tracker = StructureTracker(swing_key, observe)
+    bars = []
+    for index, bar, market, breakout, context in iter_structure_inputs(
+            frame, versions, market_fields=market_fields, include_slope=False):
+        bars.append(bar)
+        tracker.advance(index, bars, market, breakout, context, history_available)
+    return tracker.rows
 
 
 def build_timeline(frame, versions=(), *, history_available=True):
     return structure_days(frame, versions, history_available, swing_key='swing_lows', observe=_observe)
 
 
-def structure_response(day, now, enabled, timeline):
+def structure_response(day, now, enabled, timeline, *, multiple=False):
+    empty = {'signals': []} if multiple else {'signal': None}
     result = dict(enabled=enabled,
                   symbol='BTCUSDT', interval='1d', date=day.isoformat(),
-                  data_source=rapid_drop_signals.DATA_SOURCE, signal=None, events=[], context=None, warnings=[])
+                  data_source=rapid_drop_signals.DATA_SOURCE, **empty, events=[], context=None, warnings=[])
     if not result['enabled']:
         return result
     frame = rapid_drop_signals.closed_daily_through(day, now)

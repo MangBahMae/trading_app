@@ -2,19 +2,11 @@ import type { BreakoutResponse } from "../api/breakoutRetest";
 import { doubleTopTitle, type DoubleTopContext, type DoubleTopResponse, type DoubleTopSignal } from "../api/doubleTop";
 import { priceDirections, type RiseResponse } from "../api/riseResponse";
 import { StructureMarketEvidence } from "./ChartStructurePanel";
+import { visibleStructureSources } from "./structureSources";
 import styles from "./RapidDropPanel.module.css";
 
 const number = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 6 });
 const statuses = { new: "신규", maintained: "유지", ended: "종료" };
-
-function visibleSource(id: string | null, date: string, rise: RiseResponse | null, breakout: BreakoutResponse | null) {
-  if (!id) return null;
-  if (breakout?.enabled && breakout.date === date
-    && (breakout.events.some((e) => e.id === id) || breakout.active.some((e) => e.id === id))) return "돌파·재시험";
-  if (rise?.enabled && rise.date === date
-    && (rise.events.some((e) => e.id === id) || rise.details.lifecycle?.some((e) => e.id === id))) return "상승 대응";
-  return null;
-}
 
 function TopDay({ signal, context, date, rise, breakout }: {
   signal: DoubleTopSignal; context: DoubleTopContext; date: string; rise: RiseResponse | null; breakout: BreakoutResponse | null;
@@ -22,8 +14,9 @@ function TopDay({ signal, context, date, rise, breakout }: {
   const { first_high: first, neckline, retry_high: retry, peak_failure: failure, long_exit: exit } = signal;
   const watch = signal.kind === "high_retry" || signal.kind === "high_retry_failed";
   const candidate = signal.kind === "neckline_retest_short";
-  const source = visibleSource(signal.linked_event_id, date, rise, breakout);
-  const exitSource = exit && visibleSource(exit.linked_event_id, date, rise, breakout);
+  const sources = visibleStructureSources(date, { rise, breakout });
+  const source = signal.linked_event_id && sources.get(signal.linked_event_id);
+  const exitSource = exit?.linked_event_id && sources.get(exit.linked_event_id);
   const cautions: string[] = [];
   if (watch) cautions.push(`넥라인 ${number.format(neckline.price)} 종가 이탈 전`);
   if (signal.kind === "double_top_confirmed") cautions.push(signal.retest_on ? "아래쪽 접촉 후 재하락 대기" : "아래쪽 저항 재시험 대기");
