@@ -51,30 +51,30 @@ def snapshot():
     print(json.dumps(result))
 
 
-def run(root):
-    raw = subprocess.check_output([sys.executable, '-B', str(Path(__file__).resolve()), '--snapshot'], cwd=root)
+def run(root, script=Path(__file__).resolve(), options=()):
+    raw = subprocess.check_output([sys.executable, '-B', str(script), '--snapshot', *options], cwd=root)
     return json.loads(raw)
 
 
-def compare():
+def compare(*, base=BASE, routes=ROUTES, script=Path(__file__).resolve(), after_options=()):
     root = Path(__file__).resolve().parents[2]
     paths = ['backend/app', 'backend/tests', 'research/rise_response/validation.py',
              'research/ccx_rapid_drop/rapid_drop.py', 'research/ccx_rapid_drop/example_config.json']
-    archive = subprocess.check_output(['git', 'archive', BASE, *paths], cwd=root)
-    with TemporaryDirectory(prefix='ccx-triple-baseline-') as checkout:
+    archive = subprocess.check_output(['git', 'archive', base, *paths], cwd=root)
+    with TemporaryDirectory(prefix='ccx-regression-baseline-') as checkout:
         with tarfile.open(fileobj=BytesIO(archive)) as files:
             files.extractall(checkout, filter='data')
-        before = run(checkout)
-    after = run(root)
+        before = run(checkout, script)
+    after = run(root, script, after_options)
     assert set(before) == set(after)
     changed = [key for key in before if before[key] != after[key]]
     counts = defaultdict(lambda: [0, 0])
     for key, (_, count) in before.items():
-        total = counts[key.rsplit('/', 1)[-1]]
+        total = counts[key.split('/', 2)[-1]]
         total[0] += count
         total[1] += after[key][1]
     print(f'기존 API 응답 {len(after)}건, 변경 {len(changed)}건')
-    for route in ROUTES:
+    for route in routes:
         print(f'{route}  {counts[route][0]} → {counts[route][1]}')
     if changed:
         raise SystemExit('\n'.join(changed))
