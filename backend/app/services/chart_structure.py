@@ -44,7 +44,9 @@ class DoubleBottom:
     issued_index: int = 0
     breakout_on: str | None = None
 
-    def next_stage(self, index, bar, previous_close):
+    def next_stage(self, index, bar, previous_close, rise_events=()):
+        if self.last is None:
+            return 'low_broken' if bar.close < self.first['price'] else 'low_retry'
         stage = self.last['kind']
         if index - self.issued_index > STAGE_LIMITS[stage]:
             return 'expired'
@@ -106,10 +108,17 @@ class DoubleBottom:
         return event
 
 
-def _observe(index, bars, first, indices, eligible_from, drops):
+def between_pivots(bars, start, index, eligible_from, min_gap, max_gap):
+    """첫 스윙과 재시도 사이에서 이미 마감된 봉만 시간순으로 돌려준다."""
+    if start < eligible_from or not min_gap <= index - start <= max_gap:
+        return []
+    return bars[start + 1:index]
+
+
+def _observe(index, bars, first, start, eligible_from, rows):
     """첫 저점은 우측 봉 마감 뒤에만 사용하고 중간 고점에서는 양 끝 봉을 뺀다."""
-    start = indices[first['date']]
-    if start < eligible_from or not MIN_LOW_GAP_BARS <= index - start <= MAX_LOW_GAP_BARS:
+    between = between_pivots(bars, start, index, eligible_from, MIN_LOW_GAP_BARS, MAX_LOW_GAP_BARS)
+    if not between:
         return None
     bar = bars[index]
     price = first['price']
@@ -119,7 +128,6 @@ def _observe(index, bars, first, indices, eligible_from, drops):
     # 허용 폭보다 깊은 꼬리만 남긴 회복은 두 저점의 유사성을 충족하지 않는다.
     if bar.close >= price and bar.low < lower:
         return None
-    between = bars[start + 1:index]
     if any(b.close < price or b.low < lower for b in between):
         return None
     peak = max(between, key=lambda b: b.high)
@@ -128,11 +136,11 @@ def _observe(index, bars, first, indices, eligible_from, drops):
     return DoubleBottom(first=dict(date=first['date'], price=price, confirmed_on=first['confirmed_on']),
                         neckline=dict(date=peak.open_time.date().isoformat(), price=float(peak.high)),
                         retry=dict(date=bar.open_time.date().isoformat(), price=float(bar.low)),
-                        after_drop=any(d.regime_phase in DROP_PHASES for d in drops[start:index]))
+                        after_drop=any(r['context']['drop_phase'] in DROP_PHASES for r in rows[start:index]))
 
 
-def build_timeline(frame, versions=(), *, history_available=True):
-    """한 구조를 종료까지 추적한다. signal은 선택일 상태, events는 그날 독립 발행한 사건이다."""
+def structure_days(frame, versions, history_available, *, swing_key, observe, market_fields=()):
+    """확정 스윙부터 한 구조를 추적한다. 같은 사건은 연결만 남기고 독립 발행은 한 번만 한다."""
     if frame.empty:
         return []
     cfg = rapid_drop_signals.config()
@@ -159,13 +167,10 @@ def build_timeline(frame, versions=(), *, history_available=True):
         day = market['date']
         indices[day] = index
         facts = market['details']['market']
-        stage = None
-        if pattern is not None:
-            stage = pattern.next_stage(index, bar, bars[index - 1].close)
-        elif facts['swing_lows']:
-            pattern = _observe(index, bars, facts['swing_lows'][-1], indices, eligible_from, drops)
-            if pattern is not None:
-                stage = 'low_broken' if bar.close < pattern.first['price'] else 'low_retry'
+        if pattern is None and facts[swing_key]:
+            first = facts[swing_key][-1]
+            pattern = observe(index, bars, first, indices[first['date']], eligible_from, rows)
+        stage = pattern.next_stage(index, bar, bars[index - 1].close, market['events']) if pattern else None
 
         signal = None
         events = []
@@ -185,12 +190,17 @@ def build_timeline(frame, versions=(), *, history_available=True):
                        accelerating=drop.accelerating_down, candle_shape=facts['candle_shape'],
                        volume_ratio=drop.volume_ratio_recent if known_volume[index] else None,
                        volume_bars=cfg.volume_bars)
+        context.update((key, facts[key]) for key in market_fields)
         rows.append(dict(date=day, signal=signal, events=events, context=context))
     return rows
 
 
-def response_for_date(day: date, now=None):
-    result = dict(enabled=dashboard.feature_flags.ENABLE_CHART_STRUCTURE_SIGNALS,
+def build_timeline(frame, versions=(), *, history_available=True):
+    return structure_days(frame, versions, history_available, swing_key='swing_lows', observe=_observe)
+
+
+def structure_response(day, now, enabled, timeline):
+    result = dict(enabled=enabled,
                   symbol='BTCUSDT', interval='1d', date=day.isoformat(),
                   data_source=rapid_drop_signals.DATA_SOURCE, signal=None, events=[], context=None, warnings=[])
     if not result['enabled']:
@@ -202,5 +212,9 @@ def response_for_date(day: date, now=None):
     except (OSError, ValueError):
         versions = []
         result['warnings'].append('도형 이력 조회 실패 · 기존 후보 연결과 독립 후보 발행 보류')
-    row = build_timeline(frame, versions, history_available=not result['warnings'])[-1]
+    row = timeline(frame, versions, history_available=not result['warnings'])[-1]
     return {**result, **row}
+
+
+def response_for_date(day: date, now=None):
+    return structure_response(day, now, dashboard.feature_flags.ENABLE_CHART_STRUCTURE_SIGNALS, build_timeline)

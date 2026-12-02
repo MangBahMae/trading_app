@@ -1,9 +1,9 @@
-"""선택한 UTC 마감 일봉의 더블바텀·저점 재시도 실험 API."""
+"""선택한 UTC 마감 일봉의 고점·저점 재시도 구조 실험 API."""
 from datetime import date
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.services import chart_structure
+from app.services import chart_structure, double_top
 
 router = APIRouter(prefix='/api', tags=['chart-structure-experiment'])
 
@@ -12,5 +12,13 @@ router = APIRouter(prefix='/api', tags=['chart-structure-experiment'])
 def get_chart_structure(day: date = Query(..., alias='date')) -> dict:
     try:
         return chart_structure.response_for_date(day)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get('/double-top')
+def get_double_top(day: date = Query(..., alias='date')) -> dict:
+    try:
+        return double_top.response_for_date(day)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
