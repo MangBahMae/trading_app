@@ -36,6 +36,14 @@ class DailyPriceError(ValueError):
     """거래소 마감 일봉이 비었거나 연속성·최신성을 확인하지 못한 경우."""
 
 
+def daily_ohlc(frame):
+    """종가가 포함된 실제 가격 범위와 유한한 양수 여부를 마감봉별로 확인한다."""
+    prices = frame[['open', 'high', 'low', 'close']].apply(pd.to_numeric, errors='coerce').astype(float)
+    valid = np.isfinite(prices).all(axis=1) & prices.gt(0).all(axis=1)
+    valid &= prices.low.le(prices[['open', 'close']].min(axis=1)) & prices.high.ge(prices[['open', 'close']].max(axis=1))
+    return prices, valid
+
+
 def fetch_klines(symbol: str, interval: str, start_time_ms: int | None = None, limit: int = 1000) -> pd.DataFrame:
     params = {"symbol": symbol, "interval": interval, "limit": limit}
     if start_time_ms is not None:
@@ -48,11 +56,16 @@ def fetch_klines(symbol: str, interval: str, start_time_ms: int | None = None, l
     if not rows:
         return pd.DataFrame(columns=COLUMNS)
 
-    df = pd.DataFrame(rows, columns=COLUMNS)
-    df["open_time"] = pd.to_datetime(df["open_time"].astype(np.int64), unit="ms", utc=True)
-    df["close_time"] = pd.to_datetime(df["close_time"].astype(np.int64), unit="ms", utc=True)
-    for col in NUMERIC_COLS:
-        df[col] = df[col].astype(float)
+    try:
+        df = pd.DataFrame(rows, columns=COLUMNS)
+        df["open_time"] = pd.to_datetime(df["open_time"].astype(np.int64), unit="ms", utc=True)
+        df["close_time"] = pd.to_datetime(df["close_time"].astype(np.int64), unit="ms", utc=True)
+        for col in NUMERIC_COLS:
+            df[col] = df[col].astype(float)
+    except (TypeError, ValueError, OverflowError) as exc:
+        if interval != '1d':
+            raise
+        raise DailyPriceError('거래소 일봉의 시각 또는 가격·거래량 형식을 읽을 수 없습니다.') from exc
     return df[KEEP_COLS]
 
 
@@ -91,7 +104,11 @@ def _closed_days(frame, today):
             or not closes.eq(opens + DAY - pd.Timedelta(milliseconds=1)).all()
             or not opens.diff().iloc[1:].eq(DAY).all()):
         raise DailyPriceError("거래소 일봉 시각 또는 연속성 오류 (중복·누락·역순)")
-    return frame.assign(open_time=opens, close_time=closes).loc[opens < today].reset_index(drop=True)
+    closed = frame.loc[opens < today]
+    prices, valid = daily_ohlc(closed)
+    if not valid.all():
+        raise DailyPriceError('거래소 마감 일봉의 시가·고가·저가·종가 범위를 확인할 수 없습니다.')
+    return closed.assign(open_time=opens, close_time=closes, **{k: prices[k] for k in prices}).reset_index(drop=True)
 
 
 def _save_daily_cache(frame):
