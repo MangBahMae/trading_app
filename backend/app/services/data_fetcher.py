@@ -8,6 +8,8 @@ Binance 공개 REST API에서 캔들을 가져와 로컬 캐시를 관리한다.
 - 하루 한 번, 새 봉이 마감된 뒤 갱신되는 정도면 충분 (요청 스펙)
 """
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+from threading import Lock
 
 import numpy as np
 import pandas as pd
@@ -26,6 +28,12 @@ COLUMNS = [
 # 소스마다 달라서(zip=int, API=str) 합칠 때 충돌하므로 애초에 버림)
 KEEP_COLS = ["open_time", "open", "high", "low", "close", "volume", "close_time"]
 NUMERIC_COLS = ["open", "high", "low", "close", "volume"]
+DAY = pd.Timedelta(days=1)
+_DAILY_CACHE_LOCK = Lock()
+
+
+class DailyPriceError(ValueError):
+    """거래소 마감 일봉이 비었거나 연속성·최신성을 확인하지 못한 경우."""
 
 
 def fetch_klines(symbol: str, interval: str, start_time_ms: int | None = None, limit: int = 1000) -> pd.DataFrame:
@@ -58,6 +66,8 @@ def fetch_full_history(symbol: str, interval: str, start_date: str) -> pd.DataFr
         batch = fetch_klines(symbol, interval, start_time_ms=start_ms, limit=1000)
         if batch.empty:
             break
+        if interval == "1d" and batch["open_time"].iloc[0] < pd.to_datetime(start_ms, unit="ms", utc=True):
+            raise DailyPriceError("거래소가 이미 받은 일봉을 반환했습니다.")
         frames.append(batch)
         if len(batch) < 1000:
             break
@@ -66,57 +76,70 @@ def fetch_full_history(symbol: str, interval: str, start_date: str) -> pd.DataFr
     if not frames:
         return pd.DataFrame(columns=KEEP_COLS)
     df = pd.concat(frames, ignore_index=True)
+    if interval == "1d":
+        return df  # 중복·역순은 일봉 캐시를 기록하기 전에 검사한다.
     return df.drop_duplicates(subset="open_time").sort_values("open_time").reset_index(drop=True)
 
 
+def _closed_days(frame, today):
+    """UTC 마감 시각과 순서를 확인한다. 현재 진행 봉만 제외한다."""
+    if frame.empty:
+        return frame
+    opens = pd.to_datetime(frame["open_time"], utc=True)
+    closes = pd.to_datetime(frame["close_time"], utc=True)
+    if (not opens.eq(opens.dt.normalize()).all()
+            or not closes.eq(opens + DAY - pd.Timedelta(milliseconds=1)).all()
+            or not opens.diff().iloc[1:].eq(DAY).all()):
+        raise DailyPriceError("거래소 일봉 시각 또는 연속성 오류 (중복·누락·역순)")
+    return frame.assign(open_time=opens, close_time=closes).loc[opens < today].reset_index(drop=True)
+
+
+def _save_daily_cache(frame):
+    # 읽는 요청에는 기존 파일 또는 완성된 새 파일만 보인다.
+    path = DASHBOARD_CACHE_PATH
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=path.parent, prefix=path.stem, suffix=".tmp", delete=False) as tmp:
+        staged = Path(tmp.name)
+    try:
+        frame.to_parquet(staged, index=False)
+        staged.replace(path)
+    finally:
+        staged.unlink(missing_ok=True)
+
+
 def ensure_fresh_data(force: bool = False) -> pd.DataFrame:
-    """
-    캐시가 있으면 그걸 기준으로 증분 갱신, 없으면 HISTORY_START부터 전체를
-    Binance API로 받아와서 새로 캐시를 만든다.
+    """마지막 UTC 마감일까지 빠짐없이 수집한 뒤 시세 캐시를 갱신한다."""
+    with _DAILY_CACHE_LOCK:
+        today = pd.Timestamp.now(tz="UTC").normalize()
+        first = pd.Timestamp(HISTORY_START, tz="UTC")
+        last = today - DAY
+        cached = None
+        if DASHBOARD_CACHE_PATH.exists():
+            try:
+                cached = _closed_days(pd.read_parquet(DASHBOARD_CACHE_PATH), today)
+                if cached.empty or cached.open_time.iloc[0] != first:
+                    cached = None
+            except (DailyPriceError, ValueError, KeyError, OSError):
+                # 시세 캐시에 문제가 있으면 전체를 다시 확인한다. 수집 실패 시 기존 파일을 보존한다.
+                cached = None
+        if cached is not None and cached.open_time.iloc[-1] == last and not force:
+            return cached
 
-    [버그 수정, 2026-09] 예전 버전은 캐시가 없을 때 fetch_full_history()로 받은
-    직후 "이미 최신" 체크에 걸려 df.to_parquet() 저장 코드보다 먼저 return 해버려서,
-    캐시 파일이 "한 번도" 디스크에 안 써지고 매번 Binance에서 2022년부터 전체를
-    다시 받아오고 있었다(2단계 이식 작업의 회귀 테스트 중 발견). cache_existed를
-    별도로 기억해뒀다가, 캐시가 없었으면(최초 적재) 무조건 한 번은 저장하도록
-    수정. 겸사겸사 룩어헤드 필터(아래 주석)도 모든 경로에 일관되게 적용되도록
-    같이 손봤다 - 이 버그 때문에 "이미 최신이라 그대로 반환"하는 경로에서는
-    그 필터 자체가 아예 안 걸려서, 최초 적재 시 진행 중인(미마감) 캔들이 새어
-    나갈 수 있었던 것도 같은 원인이었다.
-    """
-    cache_existed = DASHBOARD_CACHE_PATH.exists()
-    if cache_existed:
-        df = pd.read_parquet(DASHBOARD_CACHE_PATH)
-    else:
-        df = fetch_full_history(SYMBOL, INTERVAL, HISTORY_START)
-
-    last_open_time = df["open_time"].max()
-    now_utc = pd.Timestamp.now(tz="UTC")
-    # 일봉 기준: 마지막으로 "마감된" 캔들의 open_time은 오늘 UTC 자정보다 하루 전이어야 함
-    latest_closed_open = now_utc.floor("D") - pd.Timedelta(days=1)
-
-    needs_incremental_fetch = force or last_open_time < latest_closed_open
-
-    if needs_incremental_fetch:
-        start_ms = int((last_open_time + pd.Timedelta(milliseconds=1)).timestamp() * 1000)
-        new_rows = fetch_klines(SYMBOL, INTERVAL, start_time_ms=start_ms)
-
-        if not new_rows.empty:
-            df = pd.concat([df, new_rows], ignore_index=True)
-            df = df.drop_duplicates(subset="open_time", keep="last").sort_values("open_time").reset_index(drop=True)
-
-    # 룩어헤드 금지 원칙: 아직 마감되지 않은(진행 중인) 캔들은 절대 포함하지 않는다.
-    # Binance API는 오늘 자정부터 지금까지의 미완성 캔들도 함께 돌려주므로 걸러낸다.
-    # (예전엔 이 필터가 needs_incremental_fetch 분기 안에서만 걸려서, 캐시가
-    # 없어 방금 fetch_full_history()로 받아온 경우나 "이미 최신" 조기 반환 경로에는
-    # 안 걸렸다 - 모든 경로에서 매번 적용하도록 밖으로 뺌)
-    df = df[df["close_time"] <= pd.Timestamp.now(tz="UTC")].reset_index(drop=True)
-
-    if not cache_existed or needs_incremental_fetch:
-        DASHBOARD_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
-        df.to_parquet(DASHBOARD_CACHE_PATH, index=False)
-
-    return df
+        start = first if cached is None else cached.open_time.iloc[-1] + DAY
+        fresh = _closed_days(fetch_full_history(SYMBOL, INTERVAL, start.date().isoformat()), today)
+        if not fresh.empty and fresh.open_time.iloc[0] != start:
+            raise DailyPriceError("요청한 첫 일봉이 거래소 응답에 없습니다.")
+        if cached is None:
+            frame = fresh
+        elif fresh.empty:
+            frame = cached
+        else:
+            frame = pd.concat([cached, fresh], ignore_index=True)
+        if frame.empty or frame.open_time.iloc[-1] != last:
+            raise DailyPriceError(f"거래소에서 {last.date()} UTC 마감 일봉까지 확인할 수 없습니다.")
+        if cached is None or not fresh.empty:
+            _save_daily_cache(frame)
+        return frame
 
 
 if __name__ == "__main__":

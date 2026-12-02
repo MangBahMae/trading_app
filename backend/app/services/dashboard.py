@@ -51,7 +51,9 @@ def _nan_to_none(value):
 
 def _get_base_data(force_refresh: bool = False):
     now = time.time()
-    if not force_refresh and _cache["data"] is not None and now - _cache["computed_at"] < _CACHE_TTL_SECONDS:
+    computed_at = _cache["computed_at"]
+    if (not force_refresh and _cache["data"] is not None and now - computed_at < _CACHE_TTL_SECONDS
+            and pd.Timestamp(now, unit="s", tz="UTC").date() == pd.Timestamp(computed_at, unit="s", tz="UTC").date()):
         return _cache["data"]
 
     df, signals, divergence_markers = pipeline.load_dashboard_data()
@@ -63,7 +65,7 @@ def _get_base_data(force_refresh: bool = False):
 def get_dashboard_data(force_refresh: bool = False) -> dict:
     df, signals, divergence_markers = _get_base_data(force_refresh)
 
-    lines = lines_store.list_lines(SYMBOL, INTERVAL)
+    lines = lines_store.list_lines(SYMBOL, INTERVAL, read_only=True)
     for line in lines:
         line["label"] = manual_lines.line_label(line)
 

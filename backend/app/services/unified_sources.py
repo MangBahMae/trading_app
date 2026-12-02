@@ -99,11 +99,13 @@ def _rise_conditions(kind, event, level, watch):
     if kind == 'support_retest_short':
         return _boundary(level.get('top'), '이상')
     if kind == 'resistance_rejected':
+        if level.get('source') in ('EMA50', 'EMA200'):
+            return _boundary(level['current_price'], '초과')
         return _boundary(event.get('top', level.get('top')), '초과')
     return None
 
 
-def rising(row):
+def rising(row, high_retry_origins=None):
     if not row:
         return
     details = row.get('details', {})
@@ -131,8 +133,12 @@ def rising(row):
         evidence.extend(_fact_values(e, [('pivot_date', '첫 저점일'), ('first_peak_day', '첫 고점일'),
                                          ('retry_day', '재시도일'), ('break_date', '이탈일'), ('touch_date', '재시험일'),
                                          ('confirmation_below', '밀림 확인 가격'), ('watch_breakout', '관찰 해제 가격')]))
+        price = e.get('price', e.get('first_peak'))
+        if kind == 'high_watch_released':
+            price = e['watch_breakout']
+            evidence.extend(_fact_values(e, [('started_on', '최초 관찰일'), ('confirmation_close', '돌파 종가')]))
         yield Fact(e['id'], 'rise', stage, side, rise_response.long_exit_label(e) or e['label'],
-                   'ended' if terminal else 'new', e['date'], price=e.get('price', e.get('first_peak')),
+                   'ended' if terminal else 'new', e['date'], price=price,
                    invalidation=_rise_conditions(kind, e, level, watches.get(e['id'], {})),
                    related=(ref,), ends=(ref,) if terminal or kind == 'support_reclaimed' else (),
                    retired=(ref,) if terminal and kind in ('support_reclaimed', 'support_candidate_ended') else (),
@@ -143,13 +149,16 @@ def rising(row):
             continue
         stage, side = RISE_STAGES[kind]
         snapshot = active.get(identity, {})
+        origin = (high_retry_origins or {}).get(identity, {})
+        evidence = _fact_values(state, [('source', '판정 기준'), ('started_on', '최초 발행일')])
+        evidence.extend(_fact_values(origin, [('first_peak_day', '첫 고점일'), ('retry_day', '재시도일')]))
         level = (resistances if kind == 'resistance_rejected' else supports).get(snapshot.get('version'), {})
         terminal = state['status'] in ('released', 'invalidated')
         yield Fact(identity, 'rise', 'invalidated' if terminal else stage, side, state.get('reason') or state['label'],
                    'ended' if terminal else state['status'], state.get('ended_on') or state['started_on'],
-                   price=snapshot.get('price'), invalidation=_rise_conditions(kind, {}, level, watches.get(identity, {})),
+                   price=snapshot.get('price', origin.get('first_peak')), invalidation=_rise_conditions(kind, {}, level, watches.get(identity, {})),
                    retired=(identity,) if terminal and kind == 'support_retest_short' else (),
-                   evidence=_fact_values(state, [('source', '판정 기준'), ('started_on', '최초 발행일')]))
+                   evidence=evidence)
 
 
 BREAKOUT_STAGES = {
@@ -243,6 +252,8 @@ def falling(row, day):
             ref = e.get('reference', {})
             price = ref.get('price') if ref.get('price') is not None else ref.get('bottom')
             evidence = list(e.get('evidence', ()))
+            if price is None:
+                evidence.append('고정 기준 가격 없음 · 속도 변화' if kind == 'acceleration_warning' else '당시 가격 지지대 미확인')
             evidence.extend(_fact_values(e, [('anchor_day', '기준일'), ('reaction_low', '반응 봉 저가')]))
             evidence.extend(_fact_values(ref, [('bottom', '기준 하단'), ('top', '기준 상단')]))
             original = tuple(e.get('event_ids', ()))

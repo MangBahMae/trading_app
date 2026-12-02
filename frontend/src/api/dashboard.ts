@@ -9,6 +9,10 @@ export async function getDashboard(refresh = false, timeframe: Timeframe = "1D")
   const path = timeframe === "1W" ? "/api/dashboard/weekly" : "/api/dashboard";
   const resp = await fetch(`${API_BASE_URL}${path}?refresh=${refresh}`);
   if (!resp.ok) {
+    if (resp.status === 503) {
+      const body = await resp.json().catch(() => null);
+      if (typeof body?.detail === "string") throw new Error(body.detail);
+    }
     throw new Error(`대시보드 조회 실패: ${resp.status}`);
   }
   return resp.json();

@@ -58,7 +58,7 @@ def _compute_base(force_refresh: bool = False):
 def get_weekly_dashboard_data(force_refresh: bool = False) -> dict:
     df, signals = _compute_base(force_refresh)
 
-    lines = lines_store.list_lines(SYMBOL, INTERVAL)   # 일봉에서 그린 선/존 - 표시 전용
+    lines = lines_store.list_lines(SYMBOL, INTERVAL, read_only=True)   # 일봉에서 그린 선/존 - 표시 전용
     for line in lines:
         line["label"] = manual_lines.line_label(line)
 
