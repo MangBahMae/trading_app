@@ -19,6 +19,7 @@ REPO = Path(__file__).resolve().parents[3]
 POLICY_SOURCE = 'rapid-drop-v03-draft/2026-11-22 · research/ccx_rapid_drop/example_config.json'
 DATA_SOURCE = 'market'
 _SNAPSHOT_LOCK = Lock()
+_ENGINE_LOCK = Lock()
 SHAPES = {'doji': '도지', 'hammer': '망치형', 'inverted_hammer': '역망치형'}
 CAUTIONS = ['급락 대응 v0.3 검증용 초안 · 체결·포지션·수익성이 아닙니다.', '기존 독립 신호의 근거 개수에 합산하지 않습니다.']
 
@@ -27,14 +28,21 @@ CAUTIONS = ['급락 대응 v0.3 검증용 초안 · 체결·포지션·수익성
 def engine():
     """연구 폴더의 실제 단일 파일을 재사용한다. 운영용 사본은 없다."""
     name = 'ccx_rapid_drop_engine'
-    if name not in sys.modules:
+    # 급락·차트 구조 API의 동시 첫 요청도 초기화가 끝난 모듈만 읽는다.
+    with _ENGINE_LOCK:
+        if name in sys.modules:
+            return sys.modules[name]
         spec = importlib.util.spec_from_file_location(name, REPO/'research/ccx_rapid_drop/rapid_drop.py')
         if spec is None or spec.loader is None:
             raise RuntimeError('급락 대응 엔진을 읽을 수 없습니다.')
         module = importlib.util.module_from_spec(spec)
         sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+        try:
+            spec.loader.exec_module(module)
+        except BaseException:
+            del sys.modules[name]
+            raise
+        return module
 
 
 def config():
@@ -220,11 +228,18 @@ def project_observations(observations, cfg, prices=None):
     return by_date
 
 
+def daily_observations(frame, levels, cfg):
+    """마감봉별 원래 급락 상태·거래량 근거. 표시용 신호 이력은 여기서 만들지 않는다."""
+    research = engine()
+    shaped = dashboard.candle_patterns.compute_candle_shape(frame)
+    bars = [research.Bar(r.open_time.date(), r.open, r.high, r.low, r.close, r.volume, r.shape)
+            for r in shaped.itertuples()]
+    return research.analyze(bars, levels, cfg)
+
+
 def build_timeline(frame, levels=(), cfg=None):
     cfg = cfg or config()
-    shaped = dashboard.candle_patterns.compute_candle_shape(frame)
-    bars = [engine().Bar(r.open_time.date(), r.open, r.high, r.low, r.close, r.volume, r.shape) for r in shaped.itertuples()]
-    return project_observations(engine().analyze(bars, levels, cfg), cfg)
+    return project_observations(daily_observations(frame, levels, cfg), cfg)
 
 
 def read_manual_lines():
