@@ -5,6 +5,7 @@ import { getDashboard } from "../api/dashboard";
 import { breakoutTitle, type BreakoutEvent, type BreakoutResponse } from "../api/breakoutRetest";
 import { chartStructureTitle, type ChartStructureResponse, type StructureSignal } from "../api/chartStructure";
 import { doubleTopTitle, type DoubleTopResponse, type DoubleTopSignal } from "../api/doubleTop";
+import { tripleStructureTitle, type TripleSignal, type TripleStructureResponse } from "../api/tripleStructure";
 import type { RiseResponse } from "../api/riseResponse";
 import type { DashboardResponse } from "../types";
 import SignalScanner from "./SignalScanner";
@@ -325,6 +326,149 @@ function structureResult(date: string, updates: Partial<StructureSignal> = {}): 
       drop_phase: "post_drop", accelerating: false, candle_shape: "망치형", volume_ratio: 2.4, volume_bars: 3 },
   };
 }
+
+function tripleSignal(date: string, pattern: TripleSignal["pattern"], updates: Partial<TripleSignal> = {}): TripleSignal {
+  const bottom = pattern === "triple_bottom";
+  const testPrice = bottom ? 100 : 110;
+  const first = { date: "2021-12-10", price: testPrice, confirmed_on: "2021-12-12" };
+  const neck = { date: "2021-12-29", price: bottom ? 110 : 100 };
+  return {
+    id: `${pattern}-event`, structure_id: pattern, kind: "watch", pattern, occurred_on: date,
+    label: bottom ? "롱 관찰 · 트리플바텀 가능성" : "숏 관찰 · 트리플탑 가능성", close: testPrice, reference_price: testPrice,
+    valid_through: null, neckline: neck, previous_id: null, linked_event_id: null, publication: "independent", status: "new",
+    tests: [first, { date: "2021-12-24", price: testPrice }, { date, price: testPrice }],
+    turns: [{ date: "2021-12-17", price: bottom ? 107 : 103 }, neck], related_event_ids: [],
+    after_drop: bottom, after_surge: !bottom, breakout_on: null, retest_on: null, long_exit: null,
+    invalidation: { price: testPrice, comparison: bottom ? "lt" : "gt" }, ...updates,
+  };
+}
+
+function tripleResult(date: string, signals: TripleSignal[]): TripleStructureResponse {
+  return {
+    enabled: true, date, interval: "1d", symbol: "BTCUSDT", data_source: "synthetic_demo", signals,
+    events: signals.filter((s) => s.publication === "independent" && s.status === "new"), warnings: [],
+    context: { ...doubleTopResult(date).context!, slope_recent: .0025, slope_previous: -.001, slope_bars: 3 },
+  };
+}
+
+describe("세 번 시험한 일봉 차트 구조", () => {
+  const day = "2022-01-06";
+  beforeEach(() => {
+    vi.stubGlobal("fetch", fetchApi.mockReset());
+    dashboardApi.mockReset().mockImplementation(async () => ({ ...dashboard }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("일봉 토글 하나에서 양방향 구조와 날짜별 판정·가격·기울기를 표시한다", async () => {
+    const exit = { id: "triple-exit", label: "기존 롱 종료 주의 · 넥라인 이탈", linked_event_id: null, occurred_on: day };
+    fetchApi.mockImplementation(async (url) => {
+      const selected = new URL(String(url), "http://localhost").searchParams.get("date")!;
+      const bottom = tripleSignal(selected, "triple_bottom");
+      const top = tripleSignal(selected, "triple_top", { kind: "confirmed", label: "트리플탑 구조 확인 · 넥라인 종가 이탈",
+        breakout_on: selected, long_exit: exit });
+      return Response.json(tripleResult(selected, selected === day ? [bottom, top] : []));
+    });
+    const user = await load();
+    const toggle = screen.getByRole("checkbox", { name: tripleStructureTitle });
+    expect(toggle).not.toBeChecked();
+    expect(fetchApi).not.toHaveBeenCalled();
+    await user.click(toggle);
+    const region = within(screen.getByRole("region", { name: tripleStructureTitle }));
+    expect(await region.findByText("롱 관찰 · 트리플바텀 가능성")).toBeVisible();
+    expect(region.getByText("트리플탑 구조 확인 · 넥라인 종가 이탈")).toBeVisible();
+    expect(region.getByText(exit.label)).toBeVisible();
+    expect(region.queryByText(/숏 후보/)).toBeNull();
+    await user.click(region.getByText("트리플바텀 가격과 발생일"));
+    expect(region.getByText("첫 번째 저점 100 · 2021-12-10 발생 · 2021-12-12 확인")).toBeVisible();
+    expect(region.getByText("두 번째 반등 고점 110 · 2021-12-29")).toBeVisible();
+    expect(region.getByText("기준 넥라인 110 · 2021-12-29")).toBeVisible();
+    await user.click(region.getByText("선택일 시장 근거"));
+    expect(region.getByText("종가 로그 기울기 · 최근 3봉 +0.25%/봉 · 직전 3봉 -0.1%/봉")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "5일 봉 선택" }));
+    await region.findByText("선택일에 추적 중인 트리플 구조가 없습니다.");
+    expect(region.queryByText(exit.label)).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "1W" }));
+    await waitFor(() => expect(screen.queryByRole("checkbox", { name: tripleStructureTitle })).toBeNull());
+    expect(fetchApi.mock.calls.map(([url]) => new URL(String(url), "http://localhost").pathname))
+      .toEqual(["/api/triple-structure", "/api/triple-structure"]);
+  });
+
+  it("같은 재시험 후보는 실제로 열린 돌파·더블 패널 한 곳에만 강조한다", async () => {
+    const original = breakoutEvent(day);
+    const bottom = structureResult(day, { kind: "neckline_retest", label: "롱 후보 · 넥라인 재시험 지지",
+      publication: "linked", linked_event_id: original.id });
+    const triple = tripleSignal(day, "triple_bottom", { kind: "candidate", label: "롱 후보 · 트리플바텀 넥라인 재시험",
+      publication: "linked", linked_event_id: original.id, related_event_ids: [bottom.signal!.id] });
+    fetchApi.mockImplementation(async (url) => {
+      if (String(url).includes("/breakout-retest")) return Response.json(breakoutResult(day, { active: [original] }));
+      if (String(url).includes("/chart-structure")) return Response.json(bottom);
+      return Response.json(tripleResult(day, [triple]));
+    });
+    const user = await load();
+    await user.click(screen.getByRole("checkbox", { name: tripleStructureTitle }));
+    const region = within(screen.getByRole("region", { name: tripleStructureTitle }));
+    expect(await region.findByText(triple.label)).toBeVisible();
+    const doubleToggle = screen.getByRole("checkbox", { name: chartStructureTitle });
+    await user.click(doubleToggle);
+    await region.findByText("트리플바텀 롱 후보 · 같은 판단은 더블바텀 패널에 표시했습니다.");
+    expect(region.queryByText(triple.label)).toBeNull();
+    expect(region.queryByText("신규")).toBeNull();
+    const breakout = screen.getByRole("checkbox", { name: breakoutTitle });
+    await user.click(breakout);
+    await region.findByText("트리플바텀 롱 후보 · 같은 판단은 돌파·재시험 패널에 표시했습니다.");
+    expect(within(screen.getByRole("region", { name: chartStructureTitle })).queryByText(bottom.signal!.label)).toBeNull();
+    await user.click(doubleToggle);
+    await user.click(breakout);
+    expect(await region.findByText(triple.label)).toBeVisible();
+  });
+
+  it("같은 구조 확인은 단계를 남기고, 과거 더블 사건에 연결된 세 번째 시험은 독립 관찰로 표시한다", async () => {
+    fetchApi.mockImplementation(async (url) => {
+      const selected = new URL(String(url), "http://localhost").searchParams.get("date")!;
+      const top = doubleTopResult(selected, selected === day ? {
+        id: "double-top-confirmed", kind: "double_top_confirmed", label: "더블탑 구조 확인 · 넥라인 종가 이탈",
+      } : {});
+      if (String(url).includes("/double-top")) return Response.json(top);
+      const triple = tripleSignal(selected, "triple_top", selected === day ? {
+        kind: "confirmed", label: "트리플탑 구조 확인 · 넥라인 종가 이탈",
+        publication: "linked", linked_event_id: top.signal!.id,
+      } : { related_event_ids: [top.signal!.id] });
+      return Response.json(tripleResult(selected, [triple]));
+    });
+    const user = await load();
+    await user.click(screen.getByRole("checkbox", { name: doubleTopTitle }));
+    await user.click(screen.getByRole("checkbox", { name: tripleStructureTitle }));
+    const region = within(screen.getByRole("region", { name: tripleStructureTitle }));
+    await region.findByText("트리플탑 구조 확인 · 같은 판단은 더블탑 패널에 표시했습니다.");
+    expect(region.queryByText("신규")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "5일 봉 선택" }));
+    expect(await region.findByText("숏 관찰 · 트리플탑 가능성")).toBeVisible();
+    await user.click(region.getByText("트리플탑 가격과 발생일"));
+    expect(region.getByText("관련 사건 top-watch")).toBeVisible();
+  });
+
+  it("서버 OFF·후보 연결 보류·잘못된 날짜 응답을 서로 구분한다", async () => {
+    const pending = tripleSignal(day, "triple_top", { label: "숏 후보 · 트리플탑 넥라인 재시험", kind: "candidate", publication: "pending" });
+    fetchApi.mockResolvedValueOnce(Response.json({ ...tripleResult(day, []), enabled: false }));
+    fetchApi.mockResolvedValueOnce(Response.json(tripleResult(day, [pending])));
+    fetchApi.mockResolvedValueOnce(Response.json(tripleResult(day, [{ ...pending, kind: "expired", status: "ended", label: "트리플탑 숏 후보 표시 만료" }])));
+    fetchApi.mockResolvedValueOnce(Response.json(tripleResult(day, [pending])));
+    const user = await load();
+    const toggle = screen.getByRole("checkbox", { name: tripleStructureTitle });
+    await user.click(toggle);
+    await screen.findByText("서버에서 트리플 구조 실험이 꺼져 있습니다.");
+    await user.click(toggle);
+    await user.click(toggle);
+    await screen.findByText("트리플탑 후보 연결 확인 보류");
+    expect(screen.queryByText(pending.label)).toBeNull();
+    await user.click(toggle);
+    await user.click(toggle);
+    await screen.findByText("트리플탑 숏 후보 표시 만료");
+    expect(screen.getByText("연결 확인 보류")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "5일 봉 선택" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("선택한 BTCUSDT 일봉과 트리플 구조");
+  });
+});
 
 describe("일봉의 저점 재시도와 더블바텀", () => {
   beforeEach(() => {

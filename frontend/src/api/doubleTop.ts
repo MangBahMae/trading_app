@@ -24,5 +24,5 @@ export interface DoubleTopContext extends StructureContext {
 export type DoubleTopResponse = StructureDayResponse<DoubleTopSignal, DoubleTopContext>;
 
 export function getDoubleTop(date: string, signal: AbortSignal) {
-  return fetchStructureDay<DoubleTopSignal, DoubleTopContext>("double-top", "고점 구조", date, signal);
+  return fetchStructureDay<DoubleTopResponse>("double-top", "고점 구조", date, signal);
 }

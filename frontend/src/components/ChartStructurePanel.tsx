@@ -1,8 +1,6 @@
 import type { BreakoutResponse } from "../api/breakoutRetest";
 import type { RiseResponse } from "../api/riseResponse";
-import { chartStructureTitle, getChartStructure, type StructureContext, type StructureSignal } from "../api/chartStructure";
-import { useDayExperiment } from "../hooks/useDayExperiment";
-import type { DashboardResponse } from "../types";
+import { chartStructureTitle, type ChartStructureResponse, type StructureContext, type StructureSignal } from "../api/chartStructure";
 import styles from "./RapidDropPanel.module.css";
 
 const number = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 6 });
@@ -61,10 +59,10 @@ function StructureDay({ signal, context, sharedNotice }: {
   </>;
 }
 
-export default function ChartStructurePanel({ date, revision, breakout, rise }: {
-  date: string; revision: DashboardResponse | null; breakout: BreakoutResponse | null; rise: RiseResponse | null;
+export default function ChartStructurePanel({ data, loading, error, breakout, rise }: {
+  data: ChartStructureResponse | null; loading: boolean; error: string | null; breakout: BreakoutResponse | null; rise: RiseResponse | null;
 }) {
-  const { data, loading, error } = useDayExperiment(getChartStructure, date, revision);
+  const date = data?.date;
   const linked = data?.signal?.linked_event_id;
   let sharedNotice = null;
   if (linked && breakout?.enabled && breakout.date === date
