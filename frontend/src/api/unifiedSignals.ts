@@ -16,6 +16,7 @@ export interface UnifiedEvent {
   label: string;
   status: "new" | "maintained" | "ended";
   occurred_on: string;
+  retest_on?: string | null;
   reference_price: number | null;
   invalidation: string | null;
   valid_through: string | null;
@@ -32,6 +33,13 @@ export interface UnifiedContext {
   slope_recent: number | null;
   slope_previous: number | null;
   slope_bars: number;
+  swing_slopes?: {
+    kind: "high" | "low";
+    start: { date: string; confirmed_on: string; price: number };
+    end: { date: string; confirmed_on: string; price: number };
+    bars: number;
+    price_per_bar: number;
+  }[];
   volume_ratio: number | null;
   volume_bars: number;
   candle_shape: string | null;

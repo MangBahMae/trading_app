@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDashboard } from "../api/dashboard";
 import { unifiedSignalsTitle, type UnifiedEvent, type UnifiedSignalsResponse } from "../api/unifiedSignals";
+import UnifiedSignalsPanel from "../components/UnifiedSignalsPanel";
 import type { DashboardResponse } from "../types";
 import SignalScanner from "./SignalScanner";
 
@@ -24,7 +25,8 @@ const candidate: UnifiedEvent = {
   id: "shared-retest", source_ids: ["breakout-1", "triple-1"], related_ids: ["neckline-1"],
   sources: ["breakout", "triple_bottom"], stage: "long_candidate", direction: "long",
   label: "넥라인 지지 재시험 확인", status: "new", occurred_on: day, reference_price: 108,
-  invalidation: "종가 108 미만", valid_through: "2022-01-14", evidence: ["저가 107.9에서 지지 회복"],
+  retest_on: "2022-01-05", invalidation: "종가 108 미만", valid_through: "2022-01-14",
+  evidence: ["저가 107.9에서 지지 회복", "재시험일 2022-01-05"],
 };
 function result(activeDay = day, fields: Partial<UnifiedSignalsResponse> = {}): UnifiedSignalsResponse {
   return {
@@ -37,6 +39,8 @@ function result(activeDay = day, fields: Partial<UnifiedSignalsResponse> = {}): 
         { period: 50, value: 111, direction: "flat", position: "below" },
         { period: 200, value: null, direction: "unknown", position: "unknown" }],
       slope_recent: .0025, slope_previous: -.001, slope_bars: 3, volume_ratio: 1.4, volume_bars: 3,
+      swing_slopes: [{ kind: "high", start: { date: "2021-12-15", confirmed_on: "2021-12-17", price: 120 },
+        end: { date: "2021-12-25", confirmed_on: "2021-12-27", price: 110 }, bars: 10, price_per_bar: -1 }],
       candle_shape: "도지", levels: ["넥라인 108"],
     },
     ...fields,
@@ -58,7 +62,95 @@ describe("통합 롱·숏 요약", () => {
     vi.stubGlobal("fetch", fetchApi.mockReset());
     vi.mocked(getDashboard).mockResolvedValue(dashboard);
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("UTC 자정과 절전 복귀에 차트 마지막 마감일을 검사하고 실제 시세의 현재 판단만 보류한다", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2022-01-07T23:59:59.900Z"));
+    const show = (activeDay: string, source: string) => <UnifiedSignalsPanel
+      data={result(activeDay, { data_source: source })} date={activeDay} lastDate={day} observation loading={false} error={null} suspended={false} />;
+    const { rerender } = render(show(day, "market"));
+    expect(within(panel()).getByText("롱 후보 · 재시험 지지")).toBeVisible();
+    act(() => { vi.advanceTimersByTime(101); });
+    expect(within(panel()).getByRole("status")).toHaveTextContent(`차트 마지막 일봉 ${day} / 기대 마감일 2022-01-07 UTC`);
+    expect(within(panel()).queryByText("롱 후보 · 재시험 지지")).toBeNull();
+    rerender(show("2022-01-05", "market"));
+    expect(within(panel()).getByText("롱 후보 · 재시험 지지")).toBeVisible();
+    act(() => { vi.setSystemTime(new Date("2022-01-11T02:00:00Z")); window.dispatchEvent(new Event("focus")); });
+    expect(within(panel()).getByRole("status")).toHaveTextContent("기대 마감일 2022-01-10");
+    for (const source of ["fixed_fixture", "synthetic_demo"]) {
+      rerender(show(day, source));
+      expect(within(panel()).queryByRole("status")).toBeNull();
+      expect(within(panel()).getByText("롱 후보 · 재시험 지지")).toBeVisible();
+    }
+  });
+
+  it("일봉으로 되돌아간 뒤 도착한 이전 주봉 응답이 봉 간격과 선택일을 덮어쓰지 않는다", async () => {
+    const user = await load();
+    let complete!: (value: DashboardResponse) => void;
+    vi.mocked(getDashboard).mockReturnValueOnce(new Promise((resolve) => { complete = resolve; }));
+    await user.click(screen.getByRole("radio", { name: "1W" }));
+    await user.click(screen.getByRole("radio", { name: "1D" }));
+    await act(async () => complete({ ...dashboard, candles: [{ ...dashboard.candles[0], date: "2021-12-27" }] }));
+    expect(screen.getByRole("radio", { name: "1D" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: unifiedSignalsTitle })).toBeVisible();
+  });
+
+  it("일봉에서 시작한 오래된 새로고침 실패가 새로 연 주봉에 남지 않는다", async () => {
+    const user = await load();
+    let rejectOld!: (reason: Error) => void;
+    vi.mocked(getDashboard).mockReturnValueOnce(new Promise((_resolve, reject) => { rejectOld = reject; }));
+    await user.click(screen.getByRole("button", { name: "데이터 새로고침" }));
+    await user.click(screen.getByRole("radio", { name: "1W" }));
+    await waitFor(() => expect(screen.getByRole("radio", { name: "1W" })).toBeChecked());
+    await act(async () => rejectOld(new Error("이전 일봉 조회 실패")));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("radio", { name: "1W" })).toBeChecked();
+  });
+
+  it("실사용 주소에서 통합 조회만 열고 새로고침 실패 중에는 앞선 판단을 숨긴다", async () => {
+    window.history.replaceState(null, "", "/?view=observation");
+    fetchApi.mockResolvedValueOnce(Response.json(result()));
+    const user = await load();
+    expect(toggle()).toBeChecked();
+    expect(await within(panel()).findByText("롱 후보 · 재시험 지지")).toBeVisible();
+    expect(within(panel()).getByText(`신규 · ${day} 발생`)).toBeVisible();
+    vi.mocked(getDashboard).mockRejectedValueOnce(new Error("시세 중단"));
+    await user.click(screen.getByRole("button", { name: "데이터 새로고침" }));
+    expect(await within(panel()).findByText("시세 갱신 실패 · 통합 판단 보류")).toBeVisible();
+    expect(within(panel()).queryByText("롱 후보 · 재시험 지지")).toBeNull();
+    const later = "2022-01-07";
+    vi.mocked(getDashboard).mockResolvedValueOnce({ ...dashboard, candles: [...dashboard.candles, { ...dashboard.candles[1], date: later }],
+      date_range: { ...dashboard.date_range, max: later } });
+    fetchApi.mockResolvedValueOnce(Response.json(result(later, { signals: [{ ...candidate, status: "maintained" }] })));
+    await user.click(screen.getByRole("button", { name: "데이터 새로고침" }));
+    expect(await within(panel()).findByText(`유지 · ${day} 발생`)).toBeVisible();
+    expect(panel()).toHaveAttribute("data-date", later);
+    expect(fetchApi.mock.calls.map(([url]) => new URL(String(url), "http://localhost").search)).toEqual([`?date=${day}`, `?date=${later}`]);
+    await user.click(toggle());
+    expect(screen.queryByRole("region", { name: unifiedSignalsTitle })).toBeNull();
+  });
+
+  it("과거 마감봉을 선택한 채로 갱신하면 선택일의 판단을 다시 조회한다", async () => {
+    window.history.replaceState(null, "", "/?view=observation");
+    fetchApi.mockImplementation(async (url) => {
+      const activeDay = new URL(String(url), "http://localhost").searchParams.get("date")!;
+      return Response.json(result(activeDay));
+    });
+    const user = await load();
+    await within(panel()).findByText("롱 후보 · 재시험 지지");
+    await user.click(screen.getByRole("button", { name: "이전 일봉 선택" }));
+    await waitFor(() => expect(panel()).toHaveAttribute("data-date", "2022-01-05"));
+    vi.mocked(getDashboard).mockResolvedValueOnce({ ...dashboard, candles: [...dashboard.candles, { ...dashboard.candles[1], date: "2022-01-07" }],
+      date_range: { ...dashboard.date_range, max: "2022-01-07" } });
+    await user.click(screen.getByRole("button", { name: "데이터 새로고침" }));
+    await waitFor(() => expect(fetchApi).toHaveBeenCalledTimes(3));
+    expect(panel()).toHaveAttribute("data-date", "2022-01-05");
+  });
 
   it("새로고침 실패 시 남아 있는 차트의 마지막 날짜와 오류를 함께 표시한다", async () => {
     const user = await load();
@@ -91,6 +183,9 @@ describe("통합 롱·숏 요약", () => {
     expect(region.getByText(/직전 3봉 평균 대비 1.4배/)).toBeVisible();
     expect(region.getByText("캔들 모양 · 도지")).toBeVisible();
     const events = within(region.getByRole("list", { name: "롱 방향 근거" }));
+    expect(region.getByText(/고점 기울기 · 하락 -1 USDT\/봉/)).toBeVisible();
+    expect(region.getByText("저점 기울기 · 확정점 부족")).toBeVisible();
+    expect(events.getByText("재시험일 2022-01-05")).toBeVisible();
     expect(events.getAllByRole("listitem")).toHaveLength(1);
     expect(events.getByText("출처 · 돌파·재시험 · 트리플바텀")).toBeVisible();
     expect(events.getByText("원본 사건 ID · breakout-1 · triple-1")).toBeVisible();

@@ -17,7 +17,7 @@ from research.unified_signals.check_browser import SOURCE_FLAGS, SOURCE_PATHS, T
 from app.services import dashboard, rapid_drop_support_history as journal, unified_signals
 from triple_examples import frame_for, horizontal
 
-STAGES = ('watch', 'structure', 'long_candidate', 'short_candidate', 'long_exit', 'conflict', 'invalidated', 'expired', 'none')
+STAGES = ('watch', 'structure', 'long_candidate', 'short_candidate', 'long_exit', 'conflict', 'invalidated', 'expired', 'none', 'unknown')
 RETESTS = {'triple_bottom': 'long_candidate', 'triple_top': 'short_candidate'}
 SOURCES = {'rapid_drop': 'long_candidate', 'double_bottom': 'long_candidate', 'double_top': 'short_candidate', **RETESTS}
 
@@ -42,27 +42,54 @@ def choose(rows):
 def verify_display(panel, data):
     decision, signals = data['decision'], data['signals']
     expect(panel).to_have_attribute('data-date', data['date'])
+    expect(panel.locator('time')).to_have_text(data['date'])
     summary = panel.locator('dl')
     expect(summary.locator('dd').nth(0)).to_have_text(data['market']['label'])
     expect(summary.locator('dd[data-stage]')).to_have_text(decision['label'])
     expect(summary.locator('dd[data-stage]')).to_have_attribute('data-stage', decision['stage'])
     expect(summary.locator('dd').nth(2)).to_have_text(' · '.join(data['cautions']) or '해당 없음')
+    by_id = {item['id']: item for item in signals}
+    if decision['stage'] not in ('conflict', 'unknown') and decision['event_ids']:
+        primary = by_id[decision['event_ids'][0]]
+        status = {'new': '신규', 'maintained': '유지', 'ended': '종료'}[primary['status']]
+        expect(summary.get_by_text(f"{status} · {primary['occurred_on']} 발생", exact=True)).to_be_visible()
+    if decision['stage'] == 'none':
+        expect(summary.get_by_text('판단 이유')).to_be_visible()
     details = panel.locator('details')
     if details.get_attribute('open') is None:
         details.locator('summary').click()
+    if decision['stage'] == 'unknown':
+        expect(summary.get_by_text('보류 이유')).to_be_visible()
     for warning in data['warnings']:
-        expect(panel.get_by_text(warning, exact=True)).to_be_visible()
+        expect(panel).to_contain_text(warning)
     if decision['stage'] == 'conflict':
         assert decision['direction'] == 'neutral'
         for side in ('롱', '숏'):
             expect(details.get_by_role('list', name=f'{side} 방향 근거')).to_be_visible()
     cards = details.locator('li[data-event-id]')
     expect(cards).to_have_count(len(signals))
-    by_id = {item['id']: item for item in signals}
     assert len(by_id) == len(signals) and set(decision['event_ids']) <= by_id.keys()
+    for heading in ('지지·저항선, 존, 추세선', '기울기', 'EMA, 캔들패턴, 거래량', '차트 구조'):
+        expect(details.get_by_role('heading', name=heading, exact=True)).to_be_visible()
+    format_price = "v => new Intl.NumberFormat('ko-KR', {maximumFractionDigits: 6}).format(v)"
+    for swing in data['context']['swing_slopes']:
+        name = '고점' if swing['kind'] == 'high' else '저점'
+        rate = swing['price_per_bar']
+        direction = '상승' if rate > 0 else '하락' if rate < 0 else '수평'
+        number = panel.page.evaluate(format_price, rate)
+        expect(details).to_contain_text(f"{name} 기울기 · {direction} {number} USDT/봉 ({swing['bars']}봉)")
+    for level in data['context']['levels']:
+        expect(details).to_contain_text(level)
     for card in cards.all():
         item = by_id[card.get_attribute('data-event-id')]
         expect(card.get_by_text('원본 사건 ID · ' + ' · '.join(item['source_ids']), exact=True)).to_be_visible()
+        if item['reference_price'] is not None:
+            number = panel.page.evaluate(format_price, item['reference_price'])
+            expect(card.get_by_text('기준 가격 ' + number, exact=True)).to_be_visible()
+        if item['valid_through']:
+            expect(card.get_by_text(f"유효 기한 {item['valid_through']} 마감까지", exact=True)).to_be_visible()
+        if item.get('retest_on'):
+            expect(card.get_by_text('재시험일 ' + item['retest_on'], exact=True)).to_be_visible()
         if item['invalidation']:
             expect(card.get_by_text('무효 조건 · ' + item['invalidation'], exact=True)).to_be_visible()
         else:
@@ -70,7 +97,7 @@ def verify_display(panel, data):
     details.locator('summary').click()
 
 
-def check_refresh(page, url, latest_day):
+def check_refresh(page, url, latest_day, panel=None):
     button = page.get_by_role('button', name='데이터 새로고침')
     request_url = f'{url}/api/dashboard?refresh=true'
     selected = page.locator('aside h2 + div strong').first
@@ -82,12 +109,78 @@ def check_refresh(page, url, latest_day):
         expect(alert).to_contain_text(latest_day)
         expect(alert).to_contain_text(failed.value.json()['detail'])
         expect(selected).to_have_text(latest_day)
+        if panel is not None:
+            expect(panel.get_by_text('시세 갱신 실패 · 통합 판단 보류')).to_be_visible()
+            expect(panel.locator('[data-stage]')).to_have_count(0)
     with page.expect_response(lambda r: r.url == request_url) as recovered:
         button.click()
     assert recovered.value.ok and recovered.value.json()['date_range']['max'] == latest_day
     expect(alert).to_have_count(0)
     expect(selected).to_have_text(latest_day)
+    if panel is not None:
+        expect(panel).to_have_attribute('data-date', latest_day)
     print(f'고정 시세 새로고침 503 → 200 · {latest_day} 유지 · 복구 안내 해제', flush=True)
+
+
+def check_observation(page, url, days, rows, source):
+    # 운영 길이 데이터에서 전체 조회 이력을 유지하고 화면의 3M 도구로 최근 봉을 선택한다.
+    width, height = (1366, 768) if source == 'fixed' else (1920, 1080)
+    page.set_viewport_size({'width': width, 'height': height})
+    endpoint = f'{url}/api/unified-signals?date='
+    last = days[-1]
+    with page.expect_response(lambda r: r.url == endpoint + last) as first:
+        page.goto(url + '/?view=observation')
+    assert first.value.ok
+    panel = page.get_by_role('region', name=TITLE)
+    toggle = page.get_by_role('checkbox', name=TITLE)
+    expect(toggle).to_be_checked()
+    expect(panel).to_have_attribute('data-date', last)
+    expect(panel.locator('details summary')).to_be_in_viewport()
+    verify_display(panel, first.value.json())
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    assert panel.evaluate('e => e.scrollWidth <= e.clientWidth + 1')
+    if source == 'fixed':
+        check_refresh(page, url, last, panel)
+    page.get_by_role('radio', name='최근 3개월').click()
+    recent = days[-91:]
+    target = next((r['date'] for r in reversed(rows[-91:-1]) if r['decision']['stage'] != rows[-1]['decision']['stage']), days[-2])
+    held = []
+    page.route(endpoint + target, lambda route: held.append(route), times=1)
+    with page.expect_request(lambda r: r.url == endpoint + target):
+        click_day(page, target, recent)
+    expect(panel.get_by_role('status')).to_be_visible()
+    expect(panel.locator('[data-stage]')).to_have_count(0)
+    with page.expect_response(lambda r: r.url == endpoint + target) as selected:
+        held[0].fallback()
+    assert selected.value.ok
+    verify_display(panel, selected.value.json())
+    with page.expect_response(lambda r: urlsplit(r.url).path == '/api/dashboard/weekly') as weekly:
+        page.get_by_role('radio', name='1W').click()
+    assert weekly.value.ok
+    expect(panel).to_have_count(0)
+    with page.expect_response(lambda r: r.url == endpoint + target):
+        page.get_by_role('radio', name='1D').click()
+    expect(panel).to_have_attribute('data-date', target)
+    with page.expect_response(lambda r: r.url == endpoint + last):
+        page.reload()
+    expect(panel).to_have_attribute('data-date', last)
+    if source == 'latest':
+        # 다음 UTC 마감 후 절전에서 돌아온 브라우저. 시세와 서버 시간을 변경하지 않는다.
+        tomorrow = pd.Timestamp(last, tz='UTC') + pd.Timedelta(days=2, minutes=1)
+        page.clock.set_fixed_time(tomorrow.to_pydatetime())
+        page.evaluate("window.dispatchEvent(new Event('focus'))")
+        expect(panel.get_by_role('status')).to_contain_text('마감 시세 지연')
+        expect(panel.locator('[data-stage]')).to_have_count(0)
+        page.get_by_role('radio', name='최근 3개월').click()
+        with page.expect_response(lambda r: r.url == endpoint + target):
+            click_day(page, target, recent)
+        expect(panel.get_by_role('status')).to_contain_text('선택한 과거 일봉의 판단')
+        expect(panel.locator('[data-stage]')).to_be_visible()
+    else:
+        expect(panel.get_by_text('마감 시세 지연', exact=False)).to_have_count(0)
+    toggle.click()
+    expect(panel).to_have_count(0)
+    print(f'실사용 자동 요약 · {width}×{height} · {last} → {target} · 주봉 복귀·페이지 갱신·OFF 확인', flush=True)
 
 
 def verify_chart(browser, frame, rows, picks, *, source, lines=()):
@@ -137,6 +230,14 @@ def verify_chart(browser, frame, rows, picks, *, source, lines=()):
             rows = unified_signals.build_timeline(frame, versions)
         selected_rows = {r['date']: r for r in rows if r['date'] in picks}
         for index, (day, reasons) in enumerate(picks.items()):
+            if day == days[0]:
+                # 전체 기간 보기에서 첫 봉 중심이 캔버스 경계에 걸릴 수 있다.
+                box = page.locator('canvas').first.bounding_box()
+                x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] * .6
+                page.mouse.move(x, y)
+                page.mouse.down()
+                page.mouse.move(x + 64, y, steps=8)
+                page.mouse.up()
             if index == 0 and day != days[-1]:
                 click_day(page, day, days)
             with page.expect_response(lambda r: r.url == f'{url}/api/unified-signals?date={day}') as response:
@@ -165,6 +266,9 @@ def verify_chart(browser, frame, rows, picks, *, source, lines=()):
         expect(panel).to_have_count(0)
         expect(toggle).to_have_count(0)
         assert paths.count('/api/unified-signals') == len(picks) and not SOURCE_PATHS.intersection(paths)
+        if not synthetic:
+            check_observation(page, url, days, rows, source)
+            assert not SOURCE_PATHS.intersection(paths)
         assert not errors, errors
 
 

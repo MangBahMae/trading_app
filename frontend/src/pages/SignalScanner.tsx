@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   addHorizontalLine, addTrendLine, addZone, deleteLine, getDashboard, updateTrend, updateZone,
@@ -72,7 +72,10 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
   const selectedDate = selectedByTf[timeframe];
   const setSelectedDate = (date: string | null) => setSelectedByTf((prev) => ({ ...prev, [timeframe]: date }));
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ timeframe: Timeframe; message: string } | null>(null);
+  const error = failure?.message;
+  const dailyFailed = failure?.timeframe === "1D";
+  const pendingDashboard = useRef<{ timeframe: Timeframe } | null>(null);
 
   const [windowLabel, setWindowLabel] = useState(DEFAULT_WINDOW);
   const [drawMode, setDrawMode] = useState<DrawMode>("select");
@@ -87,13 +90,14 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
   const [showChartStructure, setShowChartStructure] = useState(false);
   const [showDoubleTop, setShowDoubleTop] = useState(false);
   const [showTriple, setShowTriple] = useState(false);
-  const [showUnified, setShowUnified] = useState(false);
+  const [observation] = useState(() => new URLSearchParams(window.location.search).get("view") === "observation");
+  const [showUnified, setShowUnified] = useState(observation);
   const rise = useDayExperiment(getRiseResponse, showRiseResponse && timeframe === "1D" ? selectedDate : null, dailyData);
   const breakout = useDayExperiment(getBreakoutRetest, showBreakout && timeframe === "1D" ? selectedDate : null, dailyData);
   const top = useDayExperiment(getDoubleTop, showDoubleTop && timeframe === "1D" ? selectedDate : null, dailyData);
   const bottom = useDayExperiment(getChartStructure, showChartStructure && timeframe === "1D" ? selectedDate : null, dailyData);
   const triple = useDayExperiment(getTripleStructure, showTriple && timeframe === "1D" ? selectedDate : null, dailyData);
-  const unified = useDayExperiment(getUnifiedSignals, showUnified && timeframe === "1D" ? selectedDate : null, dailyData);
+  const unified = useDayExperiment(getUnifiedSignals, showUnified && timeframe === "1D" && !loading && !dailyFailed ? selectedDate : null, dailyData);
   const topSignal = top.data?.enabled ? top.data.signal : null;
   const topShortCandidate = (topSignal?.kind === "neckline_retest_short" && topSignal.publication !== "pending")
     || Boolean(triple.data?.enabled && triple.data.signals.some((signal) =>
@@ -112,29 +116,47 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
 
   // which: 어느 봉 간격 데이터를 불러올지(기본 현재). onLoaded: 받아온 뒤(데이터가 저장된 같은 틱)에 실행할 일 - 전환용.
   const loadDashboard = (refresh = false, which: Timeframe = timeframe, onLoaded?: () => void) => {
+    const request = { timeframe: which };
+    pendingDashboard.current = request;
     setLoading(true);
     getDashboard(refresh, which)
       .then((res) => {
+        if (pendingDashboard.current !== request) return;
         setDataByTf((prev) => ({ ...prev, [which]: res }));
-        setError(null);
-        setSelectedByTf((prev) => ({ ...prev, [which]: prev[which] ?? res.candles[res.candles.length - 1]?.date ?? null }));
+        setFailure(null);
+        setSelectedByTf((prev) => {
+          const previous = prev[which];
+          const followLatest = !previous || previous === dataByTf[which]?.date_range.max;
+          const selected = followLatest || !res.candles.some((candle) => candle.date === previous)
+            ? res.candles.at(-1)?.date ?? null : previous;
+          return { ...prev, [which]: selected };
+        });
         onLoaded?.();
       })
-      .catch((err) => setError(String(err)))
-      .finally(() => setLoading(false));
+      .catch((err) => { if (pendingDashboard.current === request) setFailure({ timeframe: which, message: String(err) }); })
+      .finally(() => {
+        if (pendingDashboard.current === request) {
+          pendingDashboard.current = null;
+          setLoading(false);
+        }
+      });
   };
 
   useEffect(() => {
     loadDashboard(false, "1D");
+    return () => { pendingDashboard.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // 봉 간격 전환. 아직 안 받은 간격이면 받아온 뒤에 전환한다(그 동안은 화면과 줌 상태를 그대로 둔다).
   // 1W로 들어올 때마다 다시 불러온다 - 그 사이 1D에서 그린 선/존이 바뀌었을 수 있고 1W는 표시만 하기 때문.
   const switchTimeframe = (tf: Timeframe) => {
-    if (tf === timeframe) return;
+    if (tf === timeframe && (!pendingDashboard.current || pendingDashboard.current.timeframe === tf)) return;
     setDrawMode("select");
     if (dataByTf[tf]) {
+      pendingDashboard.current = null;
+      setLoading(false);
+      setFailure(null);
       setTimeframe(tf);
       if (tf === "1W") loadDashboard(false, "1W");
     } else {
@@ -359,7 +381,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
   return (
     <div className={styles.page}>
       {topBar}
-      {error && <div role="alert" className={styles.msError}>조회 실패 · 마지막으로 받은 {timeframe} 차트 표시 중 ({data.date_range.max}) · {error}</div>}
+      {failure && <div role="alert" className={styles.msError}>{failure.timeframe} 조회 실패 · 마지막으로 받은 {timeframe} 차트 표시 중 ({data.date_range.max}) · {failure.message}</div>}
       <div className={styles.body}>
         <ToolRail mode={drawMode} onChange={setDrawMode} drawingEnabled={timeframe === "1D"} />
         <div className={styles.chartColumn}>
@@ -408,7 +430,9 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
             rapidDropLoading={rapidDrop.loading}
             rapidDropError={rapidDrop.error}
           >
-            {timeframe === "1D" && showUnified && selectedDate ? <UnifiedSignalsPanel {...unified} /> : null}
+            {timeframe === "1D" && showUnified && selectedDate ? <UnifiedSignalsPanel {...unified} date={selectedDate}
+              observation={observation} lastDate={data.date_range.max}
+              loading={loading || unified.loading} suspended={dailyFailed} /> : null}
             {timeframe === "1D" && showBreakout && selectedDate
               ? <BreakoutRetestPanel {...breakout} /> : null}
             {timeframe === "1D" && showChartStructure && selectedDate
