@@ -1,0 +1,4528 @@
+{
+  "baseline": "58710b81768524c3ab60650c581fc08b3ba48d26",
+  "tested_commit": "2a6e3d47d2327c98a8486837d19efa4ded7d3992",
+  "flags": {
+    "unified": true,
+    "rounded": true,
+    "explanations": true,
+    "breakout_history": true
+  },
+  "config": {
+    "slope_bars": 2,
+    "min_drop_per_bar": 0.02,
+    "min_acceleration": 0.01,
+    "context_bars": 3,
+    "volume_bars": 3,
+    "volume_multiple": 2,
+    "large_red_body": 0.04,
+    "rebound": 0.03,
+    "tolerance": 0.01,
+    "max_age": 8,
+    "regime_ease_drop_per_bar": 0.01,
+    "regime_ease_bars": 3,
+    "regime_speed_votes": 2,
+    "regime_price_recovery_bars": 2,
+    "regime_min_post_drop_bars": 3
+  },
+  "drawings": "B · 과거 도형 이력 미확인, 수동 버전 0개",
+  "fixed": {
+    "input": {
+      "first": "2022-01-01",
+      "last": "2026-10-28",
+      "bars": 1762,
+      "utc_ohlcv_sha256": "fe043ad84d6ce1a497d49166e068a35ef1042ce0c6ee0d6fbb41487d2eac4b4e"
+    },
+    "before_after": {
+      "counts": {
+        "before": {
+          "candidates": {
+            "long": {
+              "first_issues": 7,
+              "maintained_rows": 14,
+              "maintained_days": 14
+            },
+            "short": {
+              "first_issues": 35,
+              "maintained_rows": 1482,
+              "maintained_days": 884
+            }
+          },
+          "decision_days": {
+            "watch": 590,
+            "structure": 25,
+            "long_candidate": 1,
+            "short_candidate": 685,
+            "long_exit": 38,
+            "invalidated": 6,
+            "expired": 1,
+            "conflict": 343,
+            "unknown": 1,
+            "none": 72
+          },
+          "unique_event_issues": {
+            "expired/long": 13,
+            "expired/short": 11,
+            "invalidated/long": 47,
+            "invalidated/short": 137,
+            "long_candidate/long": 7,
+            "long_exit/neutral": 93,
+            "none/neutral": 88,
+            "short_candidate/short": 35,
+            "structure/long": 14,
+            "structure/short": 14,
+            "watch/long": 97,
+            "watch/neutral": 342,
+            "watch/short": 166
+          },
+          "signal_rows_by_stage_direction_status": {
+            "expired/long/ended": 13,
+            "expired/short/ended": 11,
+            "invalidated/long/ended": 47,
+            "invalidated/short/ended": 137,
+            "long_candidate/long/maintained": 14,
+            "long_candidate/long/new": 7,
+            "long_exit/neutral/new": 93,
+            "none/neutral/new": 88,
+            "short_candidate/short/maintained": 1482,
+            "short_candidate/short/new": 35,
+            "structure/long/maintained": 42,
+            "structure/long/new": 14,
+            "structure/short/maintained": 43,
+            "structure/short/new": 14,
+            "watch/long/maintained": 222,
+            "watch/long/new": 97,
+            "watch/neutral/maintained": 98,
+            "watch/neutral/new": 342,
+            "watch/short/maintained": 7149,
+            "watch/short/new": 166
+          },
+          "checks": {
+            "duplicate_id": 0,
+            "duplicate_alias": 0,
+            "duplicate_representative": 0,
+            "missing_representative": 0,
+            "missing_source": 0,
+            "missing_or_future_event_date": 0,
+            "missing_price": 16,
+            "missing_candidate_or_structure_price": 0,
+            "invalid_price": 0,
+            "reappeared_ended_candidate": 0,
+            "candidate_republished": 0,
+            "invalid_conflict": 0,
+            "missed_conflict": 0
+          }
+        },
+        "after": {
+          "candidates": {
+            "long": {
+              "first_issues": 7,
+              "maintained_rows": 14,
+              "maintained_days": 14
+            },
+            "short": {
+              "first_issues": 35,
+              "maintained_rows": 1482,
+              "maintained_days": 884
+            }
+          },
+          "decision_days": {
+            "watch": 590,
+            "structure": 25,
+            "long_candidate": 1,
+            "short_candidate": 685,
+            "long_exit": 38,
+            "invalidated": 6,
+            "expired": 1,
+            "conflict": 343,
+            "unknown": 1,
+            "none": 72
+          },
+          "unique_event_issues": {
+            "expired/long": 13,
+            "expired/short": 11,
+            "invalidated/long": 47,
+            "invalidated/short": 137,
+            "long_candidate/long": 7,
+            "long_exit/neutral": 93,
+            "none/neutral": 88,
+            "short_candidate/short": 35,
+            "structure/long": 14,
+            "structure/short": 14,
+            "watch/long": 97,
+            "watch/neutral": 342,
+            "watch/short": 166
+          },
+          "signal_rows_by_stage_direction_status": {
+            "expired/long/ended": 13,
+            "expired/short/ended": 11,
+            "invalidated/long/ended": 47,
+            "invalidated/short/ended": 137,
+            "long_candidate/long/maintained": 14,
+            "long_candidate/long/new": 7,
+            "long_exit/neutral/new": 93,
+            "none/neutral/new": 88,
+            "short_candidate/short/maintained": 1482,
+            "short_candidate/short/new": 35,
+            "structure/long/maintained": 42,
+            "structure/long/new": 14,
+            "structure/short/maintained": 43,
+            "structure/short/new": 14,
+            "watch/long/maintained": 222,
+            "watch/long/new": 97,
+            "watch/neutral/maintained": 98,
+            "watch/neutral/new": 342,
+            "watch/short/maintained": 7149,
+            "watch/short/new": 166
+          },
+          "checks": {
+            "duplicate_id": 0,
+            "duplicate_alias": 0,
+            "duplicate_representative": 0,
+            "missing_representative": 0,
+            "missing_source": 0,
+            "missing_or_future_event_date": 0,
+            "missing_price": 16,
+            "missing_candidate_or_structure_price": 0,
+            "invalid_price": 0,
+            "reappeared_ended_candidate": 0,
+            "candidate_republished": 0,
+            "invalid_conflict": 0,
+            "missed_conflict": 0
+          }
+        }
+      },
+      "changed": {
+        "identity": {
+          "days": 0,
+          "spans": []
+        },
+        "lifecycle": {
+          "days": 0,
+          "spans": []
+        },
+        "price": {
+          "days": 0,
+          "spans": []
+        },
+        "dates": {
+          "days": 0,
+          "spans": []
+        },
+        "deadline": {
+          "days": 0,
+          "spans": []
+        },
+        "decision": {
+          "days": 0,
+          "spans": []
+        },
+        "warnings": {
+          "days": 0,
+          "spans": []
+        },
+        "cautions": {
+          "days": 214,
+          "spans": [
+            "2022-01-08..2022-01-09",
+            "2022-01-13",
+            "2022-02-05",
+            "2022-02-16",
+            "2022-03-01",
+            "2022-03-15",
+            "2022-03-28",
+            "2022-04-22..2022-04-24",
+            "2022-05-16",
+            "2022-05-18",
+            "2022-05-23",
+            "2022-05-31",
+            "2022-06-07",
+            "2022-06-20",
+            "2022-06-24",
+            "2022-07-05",
+            "2022-07-08",
+            "2022-07-13..2022-07-14",
+            "2022-07-20",
+            "2022-07-28..2022-07-29",
+            "2022-08-11",
+            "2022-08-13",
+            "2022-08-15",
+            "2022-09-10",
+            "2022-09-18",
+            "2022-09-29",
+            "2022-10-05",
+            "2022-11-05",
+            "2022-11-21..2022-11-23",
+            "2022-12-01",
+            "2022-12-10",
+            "2022-12-14",
+            "2023-01-07",
+            "2023-01-09",
+            "2023-01-21",
+            "2023-01-26..2023-01-27",
+            "2023-01-30",
+            "2023-02-16",
+            "2023-02-22",
+            "2023-03-14",
+            "2023-03-18",
+            "2023-03-20",
+            "2023-03-27",
+            "2023-03-30",
+            "2023-04-01",
+            "2023-04-11",
+            "2023-04-14",
+            "2023-04-16",
+            "2023-04-19",
+            "2023-04-21..2023-04-23",
+            "2023-04-28",
+            "2023-05-01..2023-05-03",
+            "2023-05-08..2023-05-10",
+            "2023-05-29",
+            "2023-06-06",
+            "2023-06-22",
+            "2023-06-25",
+            "2023-09-01..2023-09-03",
+            "2023-09-15",
+            "2023-09-20",
+            "2023-10-02",
+            "2023-10-22",
+            "2023-10-24",
+            "2023-10-30",
+            "2023-11-03",
+            "2023-11-12",
+            "2023-11-29",
+            "2023-12-06",
+            "2023-12-22",
+            "2024-01-02..2024-01-03",
+            "2024-01-09",
+            "2024-01-19",
+            "2024-02-13",
+            "2024-02-15",
+            "2024-02-17",
+            "2024-02-21",
+            "2024-02-29",
+            "2024-03-07",
+            "2024-03-12",
+            "2024-03-23",
+            "2024-03-26",
+            "2024-04-04",
+            "2024-04-09",
+            "2024-04-12",
+            "2024-04-14",
+            "2024-04-19",
+            "2024-05-04",
+            "2024-05-10",
+            "2024-05-16",
+            "2024-05-18",
+            "2024-05-21",
+            "2024-07-16",
+            "2024-07-18",
+            "2024-07-28",
+            "2024-08-09",
+            "2024-08-14",
+            "2024-08-16",
+            "2024-08-22",
+            "2024-09-10",
+            "2024-09-20",
+            "2024-09-22..2024-09-23",
+            "2024-09-28",
+            "2024-10-15",
+            "2024-10-19",
+            "2024-10-22",
+            "2024-10-30",
+            "2024-11-09",
+            "2024-11-12",
+            "2024-11-22",
+            "2024-11-24",
+            "2024-11-28",
+            "2024-12-05",
+            "2024-12-07",
+            "2024-12-14",
+            "2024-12-17",
+            "2024-12-20",
+            "2024-12-23",
+            "2024-12-25",
+            "2024-12-30",
+            "2025-01-07..2025-01-11",
+            "2025-01-16",
+            "2025-01-18",
+            "2025-01-20",
+            "2025-02-03",
+            "2025-02-21",
+            "2025-03-25",
+            "2025-03-29..2025-03-31",
+            "2025-04-09",
+            "2025-04-12",
+            "2025-04-23",
+            "2025-04-26",
+            "2025-04-30",
+            "2025-05-02",
+            "2025-05-07",
+            "2025-05-09",
+            "2025-05-19",
+            "2025-05-23",
+            "2025-06-10",
+            "2025-06-24",
+            "2025-06-27",
+            "2025-07-11",
+            "2025-07-14",
+            "2025-08-11",
+            "2025-08-14",
+            "2025-09-13",
+            "2025-09-17",
+            "2025-09-20",
+            "2025-10-02",
+            "2025-10-04..2025-10-05",
+            "2025-10-12",
+            "2025-10-21",
+            "2025-10-30..2025-11-01",
+            "2025-11-13",
+            "2025-11-27",
+            "2025-12-03",
+            "2026-01-06",
+            "2026-01-14",
+            "2026-01-16",
+            "2026-01-21..2026-01-22",
+            "2026-02-14",
+            "2026-02-25",
+            "2026-03-03",
+            "2026-03-05",
+            "2026-03-24",
+            "2026-04-06",
+            "2026-04-08",
+            "2026-04-11",
+            "2026-04-14",
+            "2026-04-23",
+            "2026-05-03",
+            "2026-05-06",
+            "2026-05-08",
+            "2026-05-11",
+            "2026-07-06",
+            "2026-07-12",
+            "2026-07-15",
+            "2026-07-27",
+            "2026-08-08..2026-08-09",
+            "2026-08-25",
+            "2026-08-28",
+            "2026-09-04",
+            "2026-09-22",
+            "2026-10-06",
+            "2026-10-09",
+            "2026-10-23"
+          ]
+        },
+        "market": {
+          "days": 0,
+          "spans": []
+        },
+        "context": {
+          "days": 1762,
+          "spans": [
+            "2022-01-01..2026-10-28"
+          ]
+        },
+        "signal_evidence": {
+          "days": 0,
+          "spans": []
+        },
+        "single_bar": {
+          "days": 134,
+          "spans": [
+            "2022-01-20",
+            "2022-02-28",
+            "2022-03-09",
+            "2022-04-10",
+            "2022-05-28",
+            "2022-06-11",
+            "2022-09-09..2022-09-10",
+            "2022-09-13",
+            "2022-09-21",
+            "2022-09-27",
+            "2022-10-02",
+            "2022-10-04",
+            "2022-12-13",
+            "2022-12-20",
+            "2022-12-23",
+            "2023-01-04",
+            "2023-01-14",
+            "2023-02-15",
+            "2023-03-12..2023-03-13",
+            "2023-05-10",
+            "2023-05-25",
+            "2023-05-28",
+            "2023-06-06..2023-06-08",
+            "2023-06-15",
+            "2023-07-19",
+            "2023-07-21",
+            "2023-07-23",
+            "2023-07-26",
+            "2023-08-01..2023-08-02",
+            "2023-08-08",
+            "2023-08-16",
+            "2023-08-29",
+            "2023-09-07",
+            "2023-09-12",
+            "2023-09-19",
+            "2023-09-25",
+            "2023-09-28",
+            "2023-12-05",
+            "2024-01-19",
+            "2024-01-26",
+            "2024-03-17",
+            "2024-03-20",
+            "2024-03-24",
+            "2024-04-04",
+            "2024-04-14",
+            "2024-04-17",
+            "2024-04-19..2024-04-20",
+            "2024-04-25..2024-04-26",
+            "2024-04-30",
+            "2024-05-13",
+            "2024-05-15",
+            "2024-06-16",
+            "2024-07-09",
+            "2024-07-13",
+            "2024-07-19..2024-07-20",
+            "2024-07-24",
+            "2024-08-13",
+            "2024-08-16..2024-08-17",
+            "2024-08-23",
+            "2024-08-30",
+            "2024-09-02",
+            "2024-09-04",
+            "2024-09-09",
+            "2024-09-13",
+            "2024-10-04",
+            "2024-10-06",
+            "2024-10-08",
+            "2024-12-30",
+            "2025-01-10",
+            "2025-02-03",
+            "2025-02-05",
+            "2025-02-11",
+            "2025-02-20",
+            "2025-03-02",
+            "2025-03-10",
+            "2025-03-14",
+            "2025-04-01..2025-04-02",
+            "2025-04-09",
+            "2025-04-11",
+            "2025-04-15",
+            "2025-04-19",
+            "2025-06-03",
+            "2025-06-16",
+            "2025-06-21",
+            "2025-08-07",
+            "2025-08-22",
+            "2025-09-09..2025-09-10",
+            "2025-09-16",
+            "2025-09-29",
+            "2025-10-12..2025-10-13",
+            "2025-10-19",
+            "2025-10-26",
+            "2025-11-04",
+            "2025-12-15",
+            "2026-01-04..2026-01-05",
+            "2026-01-12..2026-01-13",
+            "2026-01-21",
+            "2026-01-25",
+            "2026-02-25",
+            "2026-03-13",
+            "2026-03-15",
+            "2026-03-30..2026-03-31",
+            "2026-04-03",
+            "2026-04-05",
+            "2026-05-06",
+            "2026-05-16",
+            "2026-05-24",
+            "2026-07-03",
+            "2026-07-15",
+            "2026-07-26",
+            "2026-07-30",
+            "2026-08-02",
+            "2026-08-12",
+            "2026-08-20",
+            "2026-09-16..2026-09-17",
+            "2026-10-09",
+            "2026-10-13",
+            "2026-10-15"
+          ]
+        }
+      },
+      "decision_changes": []
+    },
+    "ohlc": {
+      "unique_events": 1064,
+      "counts": {
+        "pass": 9014,
+        "failed": 0,
+        "insufficient": 1,
+        "not_applicable": 2830
+      },
+      "rules": {
+        "conflict_current_id_long": {
+          "pass": 375
+        },
+        "conflict_current_id_short": {
+          "pass": 2224
+        },
+        "conflict_displayed_ema_boundary": {
+          "pass": 48
+        },
+        "conflict_maintained_candidate_deadline": {
+          "not_applicable": 411,
+          "pass": 13
+        },
+        "conflict_maintained_candidate_price": {
+          "pass": 424
+        },
+        "conflict_maintained_observation_deadline": {
+          "not_applicable": 1685,
+          "pass": 339
+        },
+        "conflict_maintained_observation_price": {
+          "pass": 2024
+        },
+        "conflict_two_live_sides": {
+          "pass": 343
+        },
+        "formation_invalidated": {
+          "pass": 71
+        },
+        "high_retry_failure": {
+          "pass": 64
+        },
+        "high_watch_invalidation": {
+          "pass": 57
+        },
+        "manual_drawing_coordinates": {
+          "insufficient": 1
+        },
+        "neckline_close_down": {
+          "pass": 28
+        },
+        "neckline_close_up": {
+          "pass": 14
+        },
+        "neckline_from_intervening_bars": {
+          "pass": 271
+        },
+        "neckline_invalidated_long": {
+          "pass": 8
+        },
+        "neckline_invalidated_short": {
+          "pass": 10
+        },
+        "neckline_long_retest": {
+          "pass": 6
+        },
+        "neckline_short_retest": {
+          "pass": 2
+        },
+        "published_candidate_deadline": {
+          "not_applicable": 33,
+          "pass": 9
+        },
+        "published_reference_price": {
+          "not_applicable": 309,
+          "pass": 755
+        },
+        "rapid_candidate_reference": {
+          "pass": 1
+        },
+        "rapid_expiry": {
+          "pass": 1
+        },
+        "rapid_long_retest": {
+          "pass": 1
+        },
+        "rapid_other_rule": {
+          "not_applicable": 266
+        },
+        "resistance_close_up": {
+          "pass": 44
+        },
+        "resistance_rejection": {
+          "pass": 12
+        },
+        "resistance_touch": {
+          "pass": 44
+        },
+        "rise_other_rule": {
+          "not_applicable": 126
+        },
+        "source_ids_on_issue_date": {
+          "pass": 1064
+        },
+        "structure_expiry": {
+          "pass": 23
+        },
+        "structure_reference_price": {
+          "pass": 271
+        },
+        "support_close_down": {
+          "pass": 83
+        },
+        "support_close_recovery": {
+          "pass": 80
+        },
+        "support_short_retest": {
+          "pass": 34
+        },
+        "test_extremes_and_dates": {
+          "pass": 271
+        }
+      },
+      "examples": {
+        "conflict_current_id_long": "2022-02-28",
+        "conflict_current_id_short": "2022-02-28",
+        "conflict_displayed_ema_boundary": "2022-04-17",
+        "conflict_maintained_candidate_deadline": "2022-07-22",
+        "conflict_maintained_candidate_price": "2022-07-13",
+        "conflict_maintained_observation_deadline": "2022-03-09",
+        "conflict_maintained_observation_price": "2022-02-28",
+        "conflict_two_live_sides": "2022-02-28",
+        "formation_invalidated": "2022-02-04",
+        "high_retry_failure": "2022-01-17",
+        "high_watch_invalidation": "2022-02-04",
+        "neckline_close_down": "2022-07-01",
+        "neckline_close_up": "2022-07-19",
+        "neckline_from_intervening_bars": "2022-01-31",
+        "neckline_invalidated_long": "2022-07-23",
+        "neckline_invalidated_short": "2022-07-04",
+        "neckline_long_retest": "2022-07-21",
+        "neckline_short_retest": "2023-05-10",
+        "published_candidate_deadline": "2022-07-21",
+        "published_reference_price": "2022-01-17",
+        "rapid_candidate_reference": "2023-06-11",
+        "rapid_expiry": "2023-06-14",
+        "rapid_long_retest": "2023-06-11",
+        "resistance_close_up": "2022-03-09",
+        "resistance_rejection": "2022-04-11",
+        "resistance_touch": "2022-03-09",
+        "source_ids_on_issue_date": "2022-01-05",
+        "structure_expiry": "2022-03-14",
+        "structure_reference_price": "2022-01-31",
+        "support_close_down": "2022-01-19",
+        "support_close_recovery": "2022-02-06",
+        "support_short_retest": "2022-01-20",
+        "test_extremes_and_dates": "2022-01-31"
+      },
+      "failures": []
+    },
+    "long_running_origins": {
+      "verified_issues": {
+        "high_retry_failed": 64,
+        "support_retest_short": 34,
+        "resistance_rejected": 12
+      },
+      "active_origin_event_days": 8546,
+      "visible_alias_event_days": 8537,
+      "failures": []
+    },
+    "lifetimes": {
+      "by_source_stage_direction": {
+        "double_bottom/long_candidate/long": {
+          "visible_ids": 6,
+          "new_issues": 6,
+          "maintained_event_days": 12,
+          "median": 1.0,
+          "p90": 8,
+          "max": 8,
+          "open_at_last_close": 0,
+          "longest": {
+            "id": "double-bottom:BTCUSDT:1d:2025-12-24:2025-12-29:neckline_retest:2026-01-03",
+            "first": "2026-01-03",
+            "maintained": 8,
+            "new": 1,
+            "last": "2026-01-11"
+          }
+        },
+        "double_bottom/structure/long": {
+          "visible_ids": 14,
+          "new_issues": 14,
+          "maintained_event_days": 42,
+          "median": 0.5,
+          "p90": 8,
+          "max": 8,
+          "open_at_last_close": 0,
+          "longest": {
+            "id": "double-bottom:BTCUSDT:1d:2026-08-01:2026-08-13:double_bottom_confirmed:2026-08-19",
+            "first": "2026-08-19",
+            "maintained": 8,
+            "new": 1,
+            "last": "2026-08-27"
+          }
+        },
+        "double_bottom/watch/long": {
+          "visible_ids": 38,
+          "new_issues": 38,
+          "maintained_event_days": 151,
+          "median": 3.0,
+          "p90": 11,
+          "max": 12,
+          "open_at_last_close": 1,
+          "longest": {
+            "id": "double-bottom:BTCUSDT:1d:2023-04-03:2023-04-21:low_retry:2023-04-21",
+            "first": "2023-04-21",
+            "maintained": 12,
+            "new": 1,
+            "last": "2023-05-03"
+          }
+        },
+        "double_top/short_candidate/short": {
+          "visible_ids": 2,
+          "new_issues": 2,
+          "maintained_event_days": 9,
+          "median": 4.5,
+          "p90": 8,
+          "max": 8,
+          "open_at_last_close": 0,
+          "longest": {
+            "id": "rise:swing-low:2023-05-01:2023-05-03:support_retest_short:2023-05-10",
+            "first": "2023-05-10",
+            "maintained": 8,
+            "new": 1,
+            "last": "2023-05-18"
+          }
+        },
+        "double_top/structure/short": {
+          "visible_ids": 13,
+          "new_issues": 13,
+          "maintained_event_days": 41,
+          "median": 2,
+          "p90": 8,
+          "max": 8,
+          "open_at_last_close": 0,
+          "longest": {
+            "id": "double-top:BTCUSDT:1d:2026-05-10:2026-05-15:double_top_confirmed:2026-05-16",
+            "first": "2026-05-16",
+            "maintained": 8,
+            "new": 1,
+            "last": "2026-05-24"
+          }
+        },
+        "double_top/watch/short": {
+          "visible_ids": 47,
+          "new_issues": 47,
+          "maintained_event_days": 186,
+          "median": 2,
+          "p90": 12,
+          "max": 12,
+          "open_at_last_close": 1,
+          "longest": {
+            "id": "double-top:BTCUSDT:1d:2026-07-31:2026-08-05:high_retry:2026-08-05",
+            "first": "2026-08-05",
+            "maintained": 12,
+            "new": 1,
+            "last": "2026-08-17"
+          }
+        },
+        "rapid_drop/long_candidate/long": {
+          "visible_ids": 1,
+          "new_issues": 1,
+          "maintained_event_days": 2,
+          "median": 2,
+          "p90": 2,
+          "max": 2,
+          "open_at_last_close": 0,
+          "longest": {
+            "id": "rd02_995c12c9e4daaf607d3fef2a",
+            "first": "2023-06-11",
+            "maintained": 2,
+            "new": 1,
+            "last": "2023-06-13"
+          }
+        },
+        "rapid_drop/watch/neutral": {
+          "visible_ids": 266,
+          "new_issues": 266,
+          "maintained_event_days": 98,
+          "median": 0.0,
+          "p90": 0,
+          "max": 8,
+          "open_at_last_close": 0,
+          "longest": {
+            "id": "rd02_fb16435dc64c4f106f26e0c0",
+            "first": "2025-12-01",
+            "maintained": 8,
+            "new": 1,
+            "last": "2025-12-09"
+          }
+        },
+        "rise/short_candidate/short": {
+          "visible_ids": 34,
+          "new_issues": 34,
+          "maintained_event_days": 1481,
+          "median": 3.5,
+          "p90": 128,
+          "max": 358,
+          "open_at_last_close": 2,
+          "longest": {
+            "id": "rise:swing-low:2025-10-22:2025-10-24:support_retest_short:2025-11-04",
+            "first": "2025-11-04",
+            "maintained": 358,
+            "new": 1,
+            "last": "2026-10-28"
+          }
+        },
+        "rise/watch/long": {
+          "visible_ids": 48,
+          "new_issues": 48,
+          "maintained_event_days": 0,
+          "median": 0.0,
+          "p90": 0,
+          "max": 0,
+          "open_at_last_close": 0,
+          "longest": {
+            "id": "rise:swing-low:2026-09-28:2026-09-30:support_reclaimed:2026-10-13",
+            "first": "2026-10-13",
+            "maintained": 0,
+            "new": 1,
+            "last": "2026-10-13"
+          }
+        },
+        "rise/watch/neutral": {
+          "visible_ids": 76,
+          "new_issues": 76,
+          "maintained_event_days": 0,
+          "median": 0.0,
+          "p90": 0,
+          "max": 0,
+          "open_at_last_close": 0,
+          "longest": {
+            "id": "rise:EMA50:resistance_touch:2026-07-30",
+            "first": "2026-07-30",
+            "maintained": 0,
+            "new": 1,
+            "last": "2026-07-30"
+          }
+        },
+        "rise/watch/short": {
+          "visible_ids": 114,
+          "new_issues": 114,
+          "maintained_event_days": 6946,
+          "median": 10.5,
+          "p90": 209,
+          "max": 730,
+          "open_at_last_close": 7,
+          "longest": {
+            "id": "rise:high_retry_failed:2022-02-11",
+            "first": "2022-02-11",
+            "maintained": 730,
+            "new": 1,
+            "last": "2024-02-11"
+          }
+        },
+        "triple_bottom/watch/long": {
+          "visible_ids": 11,
+          "new_issues": 11,
+          "maintained_event_days": 71,
+          "median": 6,
+          "p90": 12,
+          "max": 12,
+          "open_at_last_close": 0,
+          "longest": {
+            "id": "triple-bottom:BTCUSDT:1d:2026-07-17:2026-07-28:2026-08-03:watch:2026-08-03",
+            "first": "2026-08-03",
+            "maintained": 12,
+            "new": 1,
+            "last": "2026-08-15"
+          }
+        },
+        "triple_top/structure/short": {
+          "visible_ids": 1,
+          "new_issues": 1,
+          "maintained_event_days": 2,
+          "median": 2,
+          "p90": 2,
+          "max": 2,
+          "open_at_last_close": 0,
+          "longest": {
+            "id": "triple-top:BTCUSDT:1d:2025-07-17:2025-07-22:2025-07-28:confirmed:2025-08-01",
+            "first": "2025-08-01",
+            "maintained": 2,
+            "new": 1,
+            "last": "2025-08-03"
+          }
+        },
+        "triple_top/watch/short": {
+          "visible_ids": 13,
+          "new_issues": 13,
+          "maintained_event_days": 54,
+          "median": 3,
+          "p90": 10,
+          "max": 12,
+          "open_at_last_close": 0,
+          "longest": {
+            "id": "triple-top:BTCUSDT:1d:2023-06-23:2023-06-30:2023-07-06:watch:2023-07-06",
+            "first": "2023-07-06",
+            "maintained": 12,
+            "new": 1,
+            "last": "2023-07-18"
+          }
+        }
+      },
+      "conflict_days_by_status": {
+        "maintained+new": 130,
+        "maintained": 212,
+        "new": 1
+      },
+      "longest_representative": {
+        "date": "2024-02-11",
+        "elapsed_bars": 730,
+        "stage": "watch",
+        "id": "rise:high_retry_failed:2022-02-11",
+        "started": "2022-02-11",
+        "status": "maintained",
+        "direction": "short",
+        "reference": 47990.0,
+        "invalidation": "종가 48469.9 초과",
+        "valid_through": null
+      },
+      "longest_mixed_conflict": {
+        "date": "2024-01-26",
+        "close": 41823.51,
+        "contributors": [
+          {
+            "id": "rise:swing-low:2024-01-12:2024-01-14:support_reclaimed:2024-01-26",
+            "sources": [
+              "rise"
+            ],
+            "source_ids": [
+              "rise:swing-low:2024-01-12:2024-01-14:support_reclaimed:2024-01-26"
+            ],
+            "stage": "watch",
+            "direction": "long",
+            "status": "new",
+            "started": "2024-01-26",
+            "elapsed_bars": 0,
+            "reference": 41500.0,
+            "invalidation": null,
+            "valid_through": null,
+            "retest": null,
+            "reason": "당일 마감에서만 발행하는 가격 반응"
+          },
+          {
+            "id": "rise:high_retry_failed:2022-02-11",
+            "sources": [
+              "rise"
+            ],
+            "source_ids": [
+              "rise:high_retry_failed:2022-02-11"
+            ],
+            "stage": "watch",
+            "direction": "short",
+            "status": "maintained",
+            "started": "2022-02-11",
+            "elapsed_bars": 714,
+            "reference": 47990.0,
+            "invalidation": "종가 48469.9 초과",
+            "valid_through": null,
+            "retest": "2022-02-10",
+            "reason": "선택일 종가 41823.5 · 해제 조건(종가 48469.9 초과) 미충족"
+          }
+        ]
+      }
+    },
+    "rounded": {
+      "bars": 1762,
+      "short_history_per_direction": 16,
+      "full_windows_per_direction": 1746,
+      "directions": {
+        "rounded_bottom": {
+          "funnel": [
+            {
+              "stage": "idle",
+              "entered": 1746,
+              "passed": 1746,
+              "rejected": 0
+            },
+            {
+              "stage": "fresh_window",
+              "entered": 1746,
+              "passed": 1746,
+              "rejected": 0
+            },
+            {
+              "stage": "trend_move",
+              "entered": 1746,
+              "passed": 372,
+              "rejected": 1374
+            },
+            {
+              "stage": "slowing_range",
+              "entered": 372,
+              "passed": 74,
+              "rejected": 298
+            },
+            {
+              "stage": "flat_spread",
+              "entered": 74,
+              "passed": 0,
+              "rejected": 74
+            },
+            {
+              "stage": "flat_extreme",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "turn_move",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "trend_steps",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "trend_concentration",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "slowing_steps",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "slowing_concentration",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "turn_steps",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "turn_concentration",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "distinct_from_retries",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "boundary_held",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            }
+          ],
+          "reached_zero_at": "flat_spread",
+          "failed_independently": {
+            "idle": 0,
+            "fresh_window": 0,
+            "trend_move": 1374,
+            "slowing_range": 1631,
+            "flat_spread": 1701,
+            "flat_extreme": 1391,
+            "turn_move": 1197,
+            "trend_steps": 1219,
+            "trend_concentration": 1608,
+            "slowing_steps": 1221,
+            "slowing_concentration": 1612,
+            "turn_steps": 1240,
+            "turn_concentration": 1605,
+            "distinct_from_retries": 144,
+            "boundary_held": 1300
+          },
+          "watch_dates": [],
+          "actual_watch_dates": [],
+          "lifecycle": {}
+        },
+        "rounded_top": {
+          "funnel": [
+            {
+              "stage": "idle",
+              "entered": 1746,
+              "passed": 1746,
+              "rejected": 0
+            },
+            {
+              "stage": "fresh_window",
+              "entered": 1746,
+              "passed": 1746,
+              "rejected": 0
+            },
+            {
+              "stage": "trend_move",
+              "entered": 1746,
+              "passed": 422,
+              "rejected": 1324
+            },
+            {
+              "stage": "slowing_range",
+              "entered": 422,
+              "passed": 83,
+              "rejected": 339
+            },
+            {
+              "stage": "flat_spread",
+              "entered": 83,
+              "passed": 2,
+              "rejected": 81
+            },
+            {
+              "stage": "flat_extreme",
+              "entered": 2,
+              "passed": 0,
+              "rejected": 2
+            },
+            {
+              "stage": "turn_move",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "trend_steps",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "trend_concentration",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "slowing_steps",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "slowing_concentration",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "turn_steps",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "turn_concentration",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "distinct_from_retries",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "boundary_held",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            }
+          ],
+          "reached_zero_at": "flat_extreme",
+          "failed_independently": {
+            "idle": 0,
+            "fresh_window": 0,
+            "trend_move": 1324,
+            "slowing_range": 1630,
+            "flat_spread": 1701,
+            "flat_extreme": 1365,
+            "turn_move": 1263,
+            "trend_steps": 1237,
+            "trend_concentration": 1605,
+            "slowing_steps": 1237,
+            "slowing_concentration": 1605,
+            "turn_steps": 1217,
+            "turn_concentration": 1611,
+            "distinct_from_retries": 163,
+            "boundary_held": 1199
+          },
+          "watch_dates": [],
+          "actual_watch_dates": [],
+          "lifecycle": {}
+        }
+      },
+      "mismatch_count": 0,
+      "mismatches": [],
+      "verdict": "계산 일치"
+    },
+    "checked_at": "2026-12-02T15:01:32.002895+00:00"
+  },
+  "latest": {
+    "input": {
+      "first": "2022-01-01",
+      "last": "2026-12-01",
+      "bars": 1796,
+      "utc_ohlcv_sha256": "e3445594b7f6be0bca26b716645751220999263ef31fde8074207455971ef463"
+    },
+    "before_after": {
+      "counts": {
+        "before": {
+          "candidates": {
+            "long": {
+              "first_issues": 7,
+              "maintained_rows": 14,
+              "maintained_days": 14
+            },
+            "short": {
+              "first_issues": 35,
+              "maintained_rows": 1550,
+              "maintained_days": 918
+            }
+          },
+          "decision_days": {
+            "watch": 590,
+            "structure": 25,
+            "long_candidate": 1,
+            "short_candidate": 717,
+            "long_exit": 38,
+            "invalidated": 6,
+            "expired": 1,
+            "conflict": 345,
+            "unknown": 1,
+            "none": 72
+          },
+          "unique_event_issues": {
+            "expired/long": 13,
+            "expired/short": 11,
+            "invalidated/long": 49,
+            "invalidated/short": 138,
+            "long_candidate/long": 7,
+            "long_exit/neutral": 94,
+            "none/neutral": 89,
+            "short_candidate/short": 35,
+            "structure/long": 14,
+            "structure/short": 15,
+            "watch/long": 98,
+            "watch/neutral": 353,
+            "watch/short": 166
+          },
+          "signal_rows_by_stage_direction_status": {
+            "expired/long/ended": 13,
+            "expired/short/ended": 11,
+            "invalidated/long/ended": 49,
+            "invalidated/short/ended": 138,
+            "long_candidate/long/maintained": 14,
+            "long_candidate/long/new": 7,
+            "long_exit/neutral/new": 94,
+            "none/neutral/new": 89,
+            "short_candidate/short/maintained": 1550,
+            "short_candidate/short/new": 35,
+            "structure/long/maintained": 42,
+            "structure/long/new": 14,
+            "structure/short/maintained": 48,
+            "structure/short/new": 15,
+            "watch/long/maintained": 223,
+            "watch/long/new": 98,
+            "watch/neutral/maintained": 98,
+            "watch/neutral/new": 353,
+            "watch/short/maintained": 7387,
+            "watch/short/new": 166
+          },
+          "checks": {
+            "duplicate_id": 0,
+            "duplicate_alias": 0,
+            "duplicate_representative": 0,
+            "missing_representative": 0,
+            "missing_source": 0,
+            "missing_or_future_event_date": 0,
+            "missing_price": 16,
+            "missing_candidate_or_structure_price": 0,
+            "invalid_price": 0,
+            "reappeared_ended_candidate": 0,
+            "candidate_republished": 0,
+            "invalid_conflict": 0,
+            "missed_conflict": 0
+          }
+        },
+        "after": {
+          "candidates": {
+            "long": {
+              "first_issues": 7,
+              "maintained_rows": 14,
+              "maintained_days": 14
+            },
+            "short": {
+              "first_issues": 35,
+              "maintained_rows": 1550,
+              "maintained_days": 918
+            }
+          },
+          "decision_days": {
+            "watch": 590,
+            "structure": 25,
+            "long_candidate": 1,
+            "short_candidate": 717,
+            "long_exit": 38,
+            "invalidated": 6,
+            "expired": 1,
+            "conflict": 345,
+            "unknown": 1,
+            "none": 72
+          },
+          "unique_event_issues": {
+            "expired/long": 13,
+            "expired/short": 11,
+            "invalidated/long": 49,
+            "invalidated/short": 138,
+            "long_candidate/long": 7,
+            "long_exit/neutral": 94,
+            "none/neutral": 89,
+            "short_candidate/short": 35,
+            "structure/long": 14,
+            "structure/short": 15,
+            "watch/long": 98,
+            "watch/neutral": 353,
+            "watch/short": 166
+          },
+          "signal_rows_by_stage_direction_status": {
+            "expired/long/ended": 13,
+            "expired/short/ended": 11,
+            "invalidated/long/ended": 49,
+            "invalidated/short/ended": 138,
+            "long_candidate/long/maintained": 14,
+            "long_candidate/long/new": 7,
+            "long_exit/neutral/new": 94,
+            "none/neutral/new": 89,
+            "short_candidate/short/maintained": 1550,
+            "short_candidate/short/new": 35,
+            "structure/long/maintained": 42,
+            "structure/long/new": 14,
+            "structure/short/maintained": 48,
+            "structure/short/new": 15,
+            "watch/long/maintained": 223,
+            "watch/long/new": 98,
+            "watch/neutral/maintained": 98,
+            "watch/neutral/new": 353,
+            "watch/short/maintained": 7387,
+            "watch/short/new": 166
+          },
+          "checks": {
+            "duplicate_id": 0,
+            "duplicate_alias": 0,
+            "duplicate_representative": 0,
+            "missing_representative": 0,
+            "missing_source": 0,
+            "missing_or_future_event_date": 0,
+            "missing_price": 16,
+            "missing_candidate_or_structure_price": 0,
+            "invalid_price": 0,
+            "reappeared_ended_candidate": 0,
+            "candidate_republished": 0,
+            "invalid_conflict": 0,
+            "missed_conflict": 0
+          }
+        }
+      },
+      "changed": {
+        "identity": {
+          "days": 0,
+          "spans": []
+        },
+        "lifecycle": {
+          "days": 0,
+          "spans": []
+        },
+        "price": {
+          "days": 0,
+          "spans": []
+        },
+        "dates": {
+          "days": 0,
+          "spans": []
+        },
+        "deadline": {
+          "days": 0,
+          "spans": []
+        },
+        "decision": {
+          "days": 0,
+          "spans": []
+        },
+        "warnings": {
+          "days": 0,
+          "spans": []
+        },
+        "cautions": {
+          "days": 214,
+          "spans": [
+            "2022-01-08..2022-01-09",
+            "2022-01-13",
+            "2022-02-05",
+            "2022-02-16",
+            "2022-03-01",
+            "2022-03-15",
+            "2022-03-28",
+            "2022-04-22..2022-04-24",
+            "2022-05-16",
+            "2022-05-18",
+            "2022-05-23",
+            "2022-05-31",
+            "2022-06-07",
+            "2022-06-20",
+            "2022-06-24",
+            "2022-07-05",
+            "2022-07-08",
+            "2022-07-13..2022-07-14",
+            "2022-07-20",
+            "2022-07-28..2022-07-29",
+            "2022-08-11",
+            "2022-08-13",
+            "2022-08-15",
+            "2022-09-10",
+            "2022-09-18",
+            "2022-09-29",
+            "2022-10-05",
+            "2022-11-05",
+            "2022-11-21..2022-11-23",
+            "2022-12-01",
+            "2022-12-10",
+            "2022-12-14",
+            "2023-01-07",
+            "2023-01-09",
+            "2023-01-21",
+            "2023-01-26..2023-01-27",
+            "2023-01-30",
+            "2023-02-16",
+            "2023-02-22",
+            "2023-03-14",
+            "2023-03-18",
+            "2023-03-20",
+            "2023-03-27",
+            "2023-03-30",
+            "2023-04-01",
+            "2023-04-11",
+            "2023-04-14",
+            "2023-04-16",
+            "2023-04-19",
+            "2023-04-21..2023-04-23",
+            "2023-04-28",
+            "2023-05-01..2023-05-03",
+            "2023-05-08..2023-05-10",
+            "2023-05-29",
+            "2023-06-06",
+            "2023-06-22",
+            "2023-06-25",
+            "2023-09-01..2023-09-03",
+            "2023-09-15",
+            "2023-09-20",
+            "2023-10-02",
+            "2023-10-22",
+            "2023-10-24",
+            "2023-10-30",
+            "2023-11-03",
+            "2023-11-12",
+            "2023-11-29",
+            "2023-12-06",
+            "2023-12-22",
+            "2024-01-02..2024-01-03",
+            "2024-01-09",
+            "2024-01-19",
+            "2024-02-13",
+            "2024-02-15",
+            "2024-02-17",
+            "2024-02-21",
+            "2024-02-29",
+            "2024-03-07",
+            "2024-03-12",
+            "2024-03-23",
+            "2024-03-26",
+            "2024-04-04",
+            "2024-04-09",
+            "2024-04-12",
+            "2024-04-14",
+            "2024-04-19",
+            "2024-05-04",
+            "2024-05-10",
+            "2024-05-16",
+            "2024-05-18",
+            "2024-05-21",
+            "2024-07-16",
+            "2024-07-18",
+            "2024-07-28",
+            "2024-08-09",
+            "2024-08-14",
+            "2024-08-16",
+            "2024-08-22",
+            "2024-09-10",
+            "2024-09-20",
+            "2024-09-22..2024-09-23",
+            "2024-09-28",
+            "2024-10-15",
+            "2024-10-19",
+            "2024-10-22",
+            "2024-10-30",
+            "2024-11-09",
+            "2024-11-12",
+            "2024-11-22",
+            "2024-11-24",
+            "2024-11-28",
+            "2024-12-05",
+            "2024-12-07",
+            "2024-12-14",
+            "2024-12-17",
+            "2024-12-20",
+            "2024-12-23",
+            "2024-12-25",
+            "2024-12-30",
+            "2025-01-07..2025-01-11",
+            "2025-01-16",
+            "2025-01-18",
+            "2025-01-20",
+            "2025-02-03",
+            "2025-02-21",
+            "2025-03-25",
+            "2025-03-29..2025-03-31",
+            "2025-04-09",
+            "2025-04-12",
+            "2025-04-23",
+            "2025-04-26",
+            "2025-04-30",
+            "2025-05-02",
+            "2025-05-07",
+            "2025-05-09",
+            "2025-05-19",
+            "2025-05-23",
+            "2025-06-10",
+            "2025-06-24",
+            "2025-06-27",
+            "2025-07-11",
+            "2025-07-14",
+            "2025-08-11",
+            "2025-08-14",
+            "2025-09-13",
+            "2025-09-17",
+            "2025-09-20",
+            "2025-10-02",
+            "2025-10-04..2025-10-05",
+            "2025-10-12",
+            "2025-10-21",
+            "2025-10-30..2025-11-01",
+            "2025-11-13",
+            "2025-11-27",
+            "2025-12-03",
+            "2026-01-06",
+            "2026-01-14",
+            "2026-01-16",
+            "2026-01-21..2026-01-22",
+            "2026-02-14",
+            "2026-02-25",
+            "2026-03-03",
+            "2026-03-05",
+            "2026-03-24",
+            "2026-04-06",
+            "2026-04-08",
+            "2026-04-11",
+            "2026-04-14",
+            "2026-04-23",
+            "2026-05-03",
+            "2026-05-06",
+            "2026-05-08",
+            "2026-05-11",
+            "2026-07-06",
+            "2026-07-12",
+            "2026-07-15",
+            "2026-07-27",
+            "2026-08-08..2026-08-09",
+            "2026-08-25",
+            "2026-08-28",
+            "2026-09-04",
+            "2026-09-22",
+            "2026-10-06",
+            "2026-10-09",
+            "2026-10-23"
+          ]
+        },
+        "market": {
+          "days": 0,
+          "spans": []
+        },
+        "context": {
+          "days": 1796,
+          "spans": [
+            "2022-01-01..2026-12-01"
+          ]
+        },
+        "signal_evidence": {
+          "days": 0,
+          "spans": []
+        },
+        "single_bar": {
+          "days": 135,
+          "spans": [
+            "2022-01-20",
+            "2022-02-28",
+            "2022-03-09",
+            "2022-04-10",
+            "2022-05-28",
+            "2022-06-11",
+            "2022-09-09..2022-09-10",
+            "2022-09-13",
+            "2022-09-21",
+            "2022-09-27",
+            "2022-10-02",
+            "2022-10-04",
+            "2022-12-13",
+            "2022-12-20",
+            "2022-12-23",
+            "2023-01-04",
+            "2023-01-14",
+            "2023-02-15",
+            "2023-03-12..2023-03-13",
+            "2023-05-10",
+            "2023-05-25",
+            "2023-05-28",
+            "2023-06-06..2023-06-08",
+            "2023-06-15",
+            "2023-07-19",
+            "2023-07-21",
+            "2023-07-23",
+            "2023-07-26",
+            "2023-08-01..2023-08-02",
+            "2023-08-08",
+            "2023-08-16",
+            "2023-08-29",
+            "2023-09-07",
+            "2023-09-12",
+            "2023-09-19",
+            "2023-09-25",
+            "2023-09-28",
+            "2023-12-05",
+            "2024-01-19",
+            "2024-01-26",
+            "2024-03-17",
+            "2024-03-20",
+            "2024-03-24",
+            "2024-04-04",
+            "2024-04-14",
+            "2024-04-17",
+            "2024-04-19..2024-04-20",
+            "2024-04-25..2024-04-26",
+            "2024-04-30",
+            "2024-05-13",
+            "2024-05-15",
+            "2024-06-16",
+            "2024-07-09",
+            "2024-07-13",
+            "2024-07-19..2024-07-20",
+            "2024-07-24",
+            "2024-08-13",
+            "2024-08-16..2024-08-17",
+            "2024-08-23",
+            "2024-08-30",
+            "2024-09-02",
+            "2024-09-04",
+            "2024-09-09",
+            "2024-09-13",
+            "2024-10-04",
+            "2024-10-06",
+            "2024-10-08",
+            "2024-12-30",
+            "2025-01-10",
+            "2025-02-03",
+            "2025-02-05",
+            "2025-02-11",
+            "2025-02-20",
+            "2025-03-02",
+            "2025-03-10",
+            "2025-03-14",
+            "2025-04-01..2025-04-02",
+            "2025-04-09",
+            "2025-04-11",
+            "2025-04-15",
+            "2025-04-19",
+            "2025-06-03",
+            "2025-06-16",
+            "2025-06-21",
+            "2025-08-07",
+            "2025-08-22",
+            "2025-09-09..2025-09-10",
+            "2025-09-16",
+            "2025-09-29",
+            "2025-10-12..2025-10-13",
+            "2025-10-19",
+            "2025-10-26",
+            "2025-11-04",
+            "2025-12-15",
+            "2026-01-04..2026-01-05",
+            "2026-01-12..2026-01-13",
+            "2026-01-21",
+            "2026-01-25",
+            "2026-02-25",
+            "2026-03-13",
+            "2026-03-15",
+            "2026-03-30..2026-03-31",
+            "2026-04-03",
+            "2026-04-05",
+            "2026-05-06",
+            "2026-05-16",
+            "2026-05-24",
+            "2026-07-03",
+            "2026-07-15",
+            "2026-07-26",
+            "2026-07-30",
+            "2026-08-02",
+            "2026-08-12",
+            "2026-08-20",
+            "2026-09-16..2026-09-17",
+            "2026-10-09",
+            "2026-10-13",
+            "2026-10-15",
+            "2026-11-04"
+          ]
+        }
+      },
+      "decision_changes": []
+    },
+    "ohlc": {
+      "unique_events": 1082,
+      "counts": {
+        "pass": 9107,
+        "failed": 0,
+        "insufficient": 1,
+        "not_applicable": 2868
+      },
+      "rules": {
+        "conflict_current_id_long": {
+          "pass": 377
+        },
+        "conflict_current_id_short": {
+          "pass": 2242
+        },
+        "conflict_displayed_ema_boundary": {
+          "pass": 48
+        },
+        "conflict_maintained_candidate_deadline": {
+          "not_applicable": 415,
+          "pass": 13
+        },
+        "conflict_maintained_candidate_price": {
+          "pass": 428
+        },
+        "conflict_maintained_observation_deadline": {
+          "not_applicable": 1699,
+          "pass": 340
+        },
+        "conflict_maintained_observation_price": {
+          "pass": 2039
+        },
+        "conflict_two_live_sides": {
+          "pass": 345
+        },
+        "formation_invalidated": {
+          "pass": 73
+        },
+        "high_retry_failure": {
+          "pass": 64
+        },
+        "high_watch_invalidation": {
+          "pass": 57
+        },
+        "manual_drawing_coordinates": {
+          "insufficient": 1
+        },
+        "neckline_close_down": {
+          "pass": 30
+        },
+        "neckline_close_up": {
+          "pass": 14
+        },
+        "neckline_from_intervening_bars": {
+          "pass": 277
+        },
+        "neckline_invalidated_long": {
+          "pass": 8
+        },
+        "neckline_invalidated_short": {
+          "pass": 11
+        },
+        "neckline_long_retest": {
+          "pass": 6
+        },
+        "neckline_short_retest": {
+          "pass": 2
+        },
+        "published_candidate_deadline": {
+          "not_applicable": 33,
+          "pass": 9
+        },
+        "published_reference_price": {
+          "not_applicable": 319,
+          "pass": 763
+        },
+        "rapid_candidate_reference": {
+          "pass": 1
+        },
+        "rapid_expiry": {
+          "pass": 1
+        },
+        "rapid_long_retest": {
+          "pass": 1
+        },
+        "rapid_other_rule": {
+          "not_applicable": 275
+        },
+        "resistance_close_up": {
+          "pass": 45
+        },
+        "resistance_rejection": {
+          "pass": 12
+        },
+        "resistance_touch": {
+          "pass": 45
+        },
+        "rise_other_rule": {
+          "not_applicable": 127
+        },
+        "source_ids_on_issue_date": {
+          "pass": 1082
+        },
+        "structure_expiry": {
+          "pass": 23
+        },
+        "structure_reference_price": {
+          "pass": 277
+        },
+        "support_close_down": {
+          "pass": 83
+        },
+        "support_close_recovery": {
+          "pass": 80
+        },
+        "support_short_retest": {
+          "pass": 34
+        },
+        "test_extremes_and_dates": {
+          "pass": 277
+        }
+      },
+      "examples": {
+        "conflict_current_id_long": "2022-02-28",
+        "conflict_current_id_short": "2022-02-28",
+        "conflict_displayed_ema_boundary": "2022-04-17",
+        "conflict_maintained_candidate_deadline": "2022-07-22",
+        "conflict_maintained_candidate_price": "2022-07-13",
+        "conflict_maintained_observation_deadline": "2022-03-09",
+        "conflict_maintained_observation_price": "2022-02-28",
+        "conflict_two_live_sides": "2022-02-28",
+        "formation_invalidated": "2022-02-04",
+        "high_retry_failure": "2022-01-17",
+        "high_watch_invalidation": "2022-02-04",
+        "neckline_close_down": "2022-07-01",
+        "neckline_close_up": "2022-07-19",
+        "neckline_from_intervening_bars": "2022-01-31",
+        "neckline_invalidated_long": "2022-07-23",
+        "neckline_invalidated_short": "2022-07-04",
+        "neckline_long_retest": "2022-07-21",
+        "neckline_short_retest": "2023-05-10",
+        "published_candidate_deadline": "2022-07-21",
+        "published_reference_price": "2022-01-17",
+        "rapid_candidate_reference": "2023-06-11",
+        "rapid_expiry": "2023-06-14",
+        "rapid_long_retest": "2023-06-11",
+        "resistance_close_up": "2022-03-09",
+        "resistance_rejection": "2022-04-11",
+        "resistance_touch": "2022-03-09",
+        "source_ids_on_issue_date": "2022-01-05",
+        "structure_expiry": "2022-03-14",
+        "structure_reference_price": "2022-01-31",
+        "support_close_down": "2022-01-19",
+        "support_close_recovery": "2022-02-06",
+        "support_short_retest": "2022-01-20",
+        "test_extremes_and_dates": "2022-01-31"
+      },
+      "failures": []
+    },
+    "long_running_origins": {
+      "verified_issues": {
+        "high_retry_failed": 64,
+        "support_retest_short": 34,
+        "resistance_rejected": 12
+      },
+      "active_origin_event_days": 8852,
+      "visible_alias_event_days": 8843,
+      "failures": []
+    },
+    "lifetimes": {
+      "by_source_stage_direction": {
+        "double_bottom/long_candidate/long": {
+          "visible_ids": 6,
+          "new_issues": 6,
+          "maintained_event_days": 12,
+          "median": 1.0,
+          "p90": 8,
+          "max": 8,
+          "open_at_last_close": 0,
+          "longest": {
+            "id": "double-bottom:BTCUSDT:1d:2025-12-24:2025-12-29:neckline_retest:2026-01-03",
+            "first": "2026-01-03",
+            "maintained": 8,
+            "new": 1,
+            "last": "2026-01-11"
+          }
+        },
+        "double_bottom/structure/long": {
+          "visible_ids": 14,
+          "new_issues": 14,
+          "maintained_event_days": 42,
+          "median": 0.5,
+          "p90": 8,
+          "max": 8,
+          "open_at_last_close": 0,
+          "longest": {
+            "id": "double-bottom:BTCUSDT:1d:2026-08-01:2026-08-13:double_bottom_confirmed:2026-08-19",
+            "first": "2026-08-19",
+            "maintained": 8,
+            "new": 1,
+            "last": "2026-08-27"
+          }
+        },
+        "double_bottom/watch/long": {
+          "visible_ids": 39,
+          "new_issues": 39,
+          "maintained_event_days": 152,
+          "median": 3,
+          "p90": 11,
+          "max": 12,
+          "open_at_last_close": 1,
+          "longest": {
+            "id": "double-bottom:BTCUSDT:1d:2023-04-03:2023-04-21:low_retry:2023-04-21",
+            "first": "2023-04-21",
+            "maintained": 12,
+            "new": 1,
+            "last": "2023-05-03"
+          }
+        },
+        "double_top/short_candidate/short": {
+          "visible_ids": 2,
+          "new_issues": 2,
+          "maintained_event_days": 9,
+          "median": 4.5,
+          "p90": 8,
+          "max": 8,
+          "open_at_last_close": 0,
+          "longest": {
+            "id": "rise:swing-low:2023-05-01:2023-05-03:support_retest_short:2023-05-10",
+            "first": "2023-05-10",
+            "maintained": 8,
+            "new": 1,
+            "last": "2023-05-18"
+          }
+        },
+        "double_top/structure/short": {
+          "visible_ids": 14,
+          "new_issues": 14,
+          "maintained_event_days": 46,
+          "median": 2.0,
+          "p90": 8,
+          "max": 8,
+          "open_at_last_close": 0,
+          "longest": {
+            "id": "double-top:BTCUSDT:1d:2026-05-10:2026-05-15:double_top_confirmed:2026-05-16",
+            "first": "2026-05-16",
+            "maintained": 8,
+            "new": 1,
+            "last": "2026-05-24"
+          }
+        },
+        "double_top/watch/short": {
+          "visible_ids": 47,
+          "new_issues": 47,
+          "maintained_event_days": 186,
+          "median": 2,
+          "p90": 12,
+          "max": 12,
+          "open_at_last_close": 0,
+          "longest": {
+            "id": "double-top:BTCUSDT:1d:2026-07-31:2026-08-05:high_retry:2026-08-05",
+            "first": "2026-08-05",
+            "maintained": 12,
+            "new": 1,
+            "last": "2026-08-17"
+          }
+        },
+        "rapid_drop/long_candidate/long": {
+          "visible_ids": 1,
+          "new_issues": 1,
+          "maintained_event_days": 2,
+          "median": 2,
+          "p90": 2,
+          "max": 2,
+          "open_at_last_close": 0,
+          "longest": {
+            "id": "rd02_995c12c9e4daaf607d3fef2a",
+            "first": "2023-06-11",
+            "maintained": 2,
+            "new": 1,
+            "last": "2023-06-13"
+          }
+        },
+        "rapid_drop/watch/neutral": {
+          "visible_ids": 275,
+          "new_issues": 275,
+          "maintained_event_days": 98,
+          "median": 0,
+          "p90": 0,
+          "max": 8,
+          "open_at_last_close": 0,
+          "longest": {
+            "id": "rd02_fb16435dc64c4f106f26e0c0",
+            "first": "2025-12-01",
+            "maintained": 8,
+            "new": 1,
+            "last": "2025-12-09"
+          }
+        },
+        "rise/short_candidate/short": {
+          "visible_ids": 34,
+          "new_issues": 34,
+          "maintained_event_days": 1549,
+          "median": 3.5,
+          "p90": 128,
+          "max": 392,
+          "open_at_last_close": 2,
+          "longest": {
+            "id": "rise:swing-low:2025-10-22:2025-10-24:support_retest_short:2025-11-04",
+            "first": "2025-11-04",
+            "maintained": 392,
+            "new": 1,
+            "last": "2026-12-01"
+          }
+        },
+        "rise/watch/long": {
+          "visible_ids": 48,
+          "new_issues": 48,
+          "maintained_event_days": 0,
+          "median": 0.0,
+          "p90": 0,
+          "max": 0,
+          "open_at_last_close": 0,
+          "longest": {
+            "id": "rise:swing-low:2026-09-28:2026-09-30:support_reclaimed:2026-10-13",
+            "first": "2026-10-13",
+            "maintained": 0,
+            "new": 1,
+            "last": "2026-10-13"
+          }
+        },
+        "rise/watch/neutral": {
+          "visible_ids": 78,
+          "new_issues": 78,
+          "maintained_event_days": 0,
+          "median": 0.0,
+          "p90": 0,
+          "max": 0,
+          "open_at_last_close": 0,
+          "longest": {
+            "id": "rise:EMA50:resistance_touch:2026-11-04",
+            "first": "2026-11-04",
+            "maintained": 0,
+            "new": 1,
+            "last": "2026-11-04"
+          }
+        },
+        "rise/watch/short": {
+          "visible_ids": 114,
+          "new_issues": 114,
+          "maintained_event_days": 7184,
+          "median": 11.0,
+          "p90": 209,
+          "max": 730,
+          "open_at_last_close": 7,
+          "longest": {
+            "id": "rise:high_retry_failed:2022-02-11",
+            "first": "2022-02-11",
+            "maintained": 730,
+            "new": 1,
+            "last": "2024-02-11"
+          }
+        },
+        "triple_bottom/watch/long": {
+          "visible_ids": 11,
+          "new_issues": 11,
+          "maintained_event_days": 71,
+          "median": 6,
+          "p90": 12,
+          "max": 12,
+          "open_at_last_close": 0,
+          "longest": {
+            "id": "triple-bottom:BTCUSDT:1d:2026-07-17:2026-07-28:2026-08-03:watch:2026-08-03",
+            "first": "2026-08-03",
+            "maintained": 12,
+            "new": 1,
+            "last": "2026-08-15"
+          }
+        },
+        "triple_top/structure/short": {
+          "visible_ids": 1,
+          "new_issues": 1,
+          "maintained_event_days": 2,
+          "median": 2,
+          "p90": 2,
+          "max": 2,
+          "open_at_last_close": 0,
+          "longest": {
+            "id": "triple-top:BTCUSDT:1d:2025-07-17:2025-07-22:2025-07-28:confirmed:2025-08-01",
+            "first": "2025-08-01",
+            "maintained": 2,
+            "new": 1,
+            "last": "2025-08-03"
+          }
+        },
+        "triple_top/watch/short": {
+          "visible_ids": 13,
+          "new_issues": 13,
+          "maintained_event_days": 54,
+          "median": 3,
+          "p90": 10,
+          "max": 12,
+          "open_at_last_close": 0,
+          "longest": {
+            "id": "triple-top:BTCUSDT:1d:2023-06-23:2023-06-30:2023-07-06:watch:2023-07-06",
+            "first": "2023-07-06",
+            "maintained": 12,
+            "new": 1,
+            "last": "2023-07-18"
+          }
+        }
+      },
+      "conflict_days_by_status": {
+        "maintained+new": 131,
+        "maintained": 213,
+        "new": 1
+      },
+      "longest_representative": {
+        "date": "2024-02-11",
+        "elapsed_bars": 730,
+        "stage": "watch",
+        "id": "rise:high_retry_failed:2022-02-11",
+        "started": "2022-02-11",
+        "status": "maintained",
+        "direction": "short",
+        "reference": 47990.0,
+        "invalidation": "종가 48469.9 초과",
+        "valid_through": null
+      },
+      "longest_mixed_conflict": {
+        "date": "2024-01-26",
+        "close": 41823.51,
+        "contributors": [
+          {
+            "id": "rise:swing-low:2024-01-12:2024-01-14:support_reclaimed:2024-01-26",
+            "sources": [
+              "rise"
+            ],
+            "source_ids": [
+              "rise:swing-low:2024-01-12:2024-01-14:support_reclaimed:2024-01-26"
+            ],
+            "stage": "watch",
+            "direction": "long",
+            "status": "new",
+            "started": "2024-01-26",
+            "elapsed_bars": 0,
+            "reference": 41500.0,
+            "invalidation": null,
+            "valid_through": null,
+            "retest": null,
+            "reason": "당일 마감에서만 발행하는 가격 반응"
+          },
+          {
+            "id": "rise:high_retry_failed:2022-02-11",
+            "sources": [
+              "rise"
+            ],
+            "source_ids": [
+              "rise:high_retry_failed:2022-02-11"
+            ],
+            "stage": "watch",
+            "direction": "short",
+            "status": "maintained",
+            "started": "2022-02-11",
+            "elapsed_bars": 714,
+            "reference": 47990.0,
+            "invalidation": "종가 48469.9 초과",
+            "valid_through": null,
+            "retest": "2022-02-10",
+            "reason": "선택일 종가 41823.5 · 해제 조건(종가 48469.9 초과) 미충족"
+          }
+        ]
+      }
+    },
+    "rounded": {
+      "bars": 1796,
+      "short_history_per_direction": 16,
+      "full_windows_per_direction": 1780,
+      "directions": {
+        "rounded_bottom": {
+          "funnel": [
+            {
+              "stage": "idle",
+              "entered": 1780,
+              "passed": 1780,
+              "rejected": 0
+            },
+            {
+              "stage": "fresh_window",
+              "entered": 1780,
+              "passed": 1780,
+              "rejected": 0
+            },
+            {
+              "stage": "trend_move",
+              "entered": 1780,
+              "passed": 384,
+              "rejected": 1396
+            },
+            {
+              "stage": "slowing_range",
+              "entered": 384,
+              "passed": 80,
+              "rejected": 304
+            },
+            {
+              "stage": "flat_spread",
+              "entered": 80,
+              "passed": 0,
+              "rejected": 80
+            },
+            {
+              "stage": "flat_extreme",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "turn_move",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "trend_steps",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "trend_concentration",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "slowing_steps",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "slowing_concentration",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "turn_steps",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "turn_concentration",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "distinct_from_retries",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "boundary_held",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            }
+          ],
+          "reached_zero_at": "flat_spread",
+          "failed_independently": {
+            "idle": 0,
+            "fresh_window": 0,
+            "trend_move": 1396,
+            "slowing_range": 1656,
+            "flat_spread": 1735,
+            "flat_extreme": 1420,
+            "turn_move": 1230,
+            "trend_steps": 1241,
+            "trend_concentration": 1637,
+            "slowing_steps": 1243,
+            "slowing_concentration": 1640,
+            "turn_steps": 1272,
+            "turn_concentration": 1639,
+            "distinct_from_retries": 149,
+            "boundary_held": 1315
+          },
+          "watch_dates": [],
+          "actual_watch_dates": [],
+          "lifecycle": {},
+          "nearest": [
+            {
+              "start": "2022-02-09",
+              "end": "2022-02-25",
+              "checks": {
+                "idle": true,
+                "fresh_window": true,
+                "trend_move": true,
+                "slowing_range": true,
+                "flat_spread": false,
+                "flat_extreme": true,
+                "turn_move": true,
+                "trend_steps": true,
+                "trend_concentration": true,
+                "slowing_steps": false,
+                "slowing_concentration": false,
+                "turn_steps": true,
+                "turn_concentration": true,
+                "distinct_from_retries": true,
+                "boundary_held": true
+              },
+              "failed": [
+                "flat_spread",
+                "slowing_steps",
+                "slowing_concentration"
+              ],
+              "metrics": {
+                "phase_change_pct": {
+                  "trend": -5.226319233979791,
+                  "slowing": -3.6571370957961955,
+                  "flat": -8.657236577425525,
+                  "turn": 5.974385108581444
+                },
+                "slowing_ratio": 0.6997538673142477,
+                "flat_spread_pct": 9.477747610256747,
+                "flat_close_extreme": 37008.16,
+                "window_close_extreme": 37008.16,
+                "directional_steps": {
+                  "trend": {
+                    "aligned_days": 4,
+                    "max_step_share": 0.483691668175899
+                  },
+                  "slowing": {
+                    "aligned_days": 2,
+                    "max_step_share": 2.183320762568589
+                  },
+                  "turn": {
+                    "aligned_days": 3,
+                    "max_step_share": 0.5527654782203614
+                  }
+                },
+                "boundary": 44799.0,
+                "extreme_price": 34322.28
+              },
+              "overlapping_tests": [],
+              "expected": null,
+              "actual": null,
+              "ohlc": [
+                {
+                  "date": "2022-02-09",
+                  "open": 44043.0,
+                  "high": 44799.0,
+                  "low": 43117.92,
+                  "close": 44372.72
+                },
+                {
+                  "date": "2022-02-10",
+                  "open": 44372.71,
+                  "high": 45821.0,
+                  "low": 43174.01,
+                  "close": 43495.44
+                },
+                {
+                  "date": "2022-02-11",
+                  "open": 43495.44,
+                  "high": 43920.0,
+                  "low": 41938.51,
+                  "close": 42373.73
+                },
+                {
+                  "date": "2022-02-12",
+                  "open": 42373.73,
+                  "high": 43079.49,
+                  "low": 41688.88,
+                  "close": 42217.87
+                },
+                {
+                  "date": "2022-02-13",
+                  "open": 42217.87,
+                  "high": 42760.0,
+                  "low": 41870.0,
+                  "close": 42053.66
+                },
+                {
+                  "date": "2022-02-14",
+                  "open": 42053.65,
+                  "high": 42842.4,
+                  "low": 41550.56,
+                  "close": 42535.94
+                },
+                {
+                  "date": "2022-02-15",
+                  "open": 42535.94,
+                  "high": 44751.4,
+                  "low": 42427.03,
+                  "close": 44544.86
+                },
+                {
+                  "date": "2022-02-16",
+                  "open": 44544.85,
+                  "high": 44549.97,
+                  "low": 43307.0,
+                  "close": 43873.56
+                },
+                {
+                  "date": "2022-02-17",
+                  "open": 43873.56,
+                  "high": 44164.71,
+                  "low": 40073.21,
+                  "close": 40515.7
+                },
+                {
+                  "date": "2022-02-18",
+                  "open": 40515.71,
+                  "high": 40959.88,
+                  "low": 39450.0,
+                  "close": 39974.44
+                },
+                {
+                  "date": "2022-02-19",
+                  "open": 39974.45,
+                  "high": 40444.32,
+                  "low": 39639.03,
+                  "close": 40079.17
+                },
+                {
+                  "date": "2022-02-20",
+                  "open": 40079.17,
+                  "high": 40125.44,
+                  "low": 38000.0,
+                  "close": 38386.89
+                },
+                {
+                  "date": "2022-02-21",
+                  "open": 38386.89,
+                  "high": 39494.35,
+                  "low": 36800.0,
+                  "close": 37008.16
+                },
+                {
+                  "date": "2022-02-22",
+                  "open": 37008.16,
+                  "high": 38429.0,
+                  "low": 36350.0,
+                  "close": 38230.33
+                },
+                {
+                  "date": "2022-02-23",
+                  "open": 38230.33,
+                  "high": 39249.93,
+                  "low": 37036.79,
+                  "close": 37250.01
+                },
+                {
+                  "date": "2022-02-24",
+                  "open": 37250.02,
+                  "high": 39843.0,
+                  "low": 34322.28,
+                  "close": 38327.21
+                },
+                {
+                  "date": "2022-02-25",
+                  "open": 38328.68,
+                  "high": 39683.53,
+                  "low": 38014.37,
+                  "close": 39219.17
+                }
+              ]
+            },
+            {
+              "start": "2025-11-10",
+              "end": "2025-11-26",
+              "checks": {
+                "idle": true,
+                "fresh_window": true,
+                "trend_move": true,
+                "slowing_range": true,
+                "flat_spread": false,
+                "flat_extreme": true,
+                "turn_move": true,
+                "trend_steps": true,
+                "trend_concentration": true,
+                "slowing_steps": false,
+                "slowing_concentration": false,
+                "turn_steps": true,
+                "turn_concentration": true,
+                "distinct_from_retries": true,
+                "boundary_held": true
+              },
+              "failed": [
+                "flat_spread",
+                "slowing_steps",
+                "slowing_concentration"
+              ],
+              "metrics": {
+                "phase_change_pct": {
+                  "trend": -10.769746535104384,
+                  "slowing": -1.7265048523162128,
+                  "flat": -8.843606495337871,
+                  "turn": 6.778732150936501
+                },
+                "slowing_ratio": 0.16031063003094892,
+                "flat_spread_pct": 9.701575671579823,
+                "flat_close_extreme": 84739.74,
+                "window_close_extreme": 84739.74,
+                "directional_steps": {
+                  "trend": {
+                    "aligned_days": 4,
+                    "max_step_share": 0.44652377611536365
+                  },
+                  "slowing": {
+                    "aligned_days": 2,
+                    "max_step_share": 1.2529620308969704
+                  },
+                  "turn": {
+                    "aligned_days": 3,
+                    "max_step_share": 0.5421149386868325
+                  }
+                },
+                "boundary": 106670.11,
+                "extreme_price": 80600.0
+              },
+              "overlapping_tests": [],
+              "expected": null,
+              "actual": null,
+              "ohlc": [
+                {
+                  "date": "2025-11-10",
+                  "open": 104722.95,
+                  "high": 106670.11,
+                  "low": 104265.02,
+                  "close": 106011.13
+                },
+                {
+                  "date": "2025-11-11",
+                  "open": 106011.13,
+                  "high": 107500.0,
+                  "low": 102476.09,
+                  "close": 103058.99
+                },
+                {
+                  "date": "2025-11-12",
+                  "open": 103059.0,
+                  "high": 105333.33,
+                  "low": 100813.59,
+                  "close": 101654.37
+                },
+                {
+                  "date": "2025-11-13",
+                  "open": 101654.37,
+                  "high": 104085.01,
+                  "low": 98000.4,
+                  "close": 99692.02
+                },
+                {
+                  "date": "2025-11-14",
+                  "open": 99692.03,
+                  "high": 99866.02,
+                  "low": 94012.45,
+                  "close": 94594.0
+                },
+                {
+                  "date": "2025-11-15",
+                  "open": 94594.0,
+                  "high": 96846.68,
+                  "low": 94558.49,
+                  "close": 95596.24
+                },
+                {
+                  "date": "2025-11-16",
+                  "open": 95596.23,
+                  "high": 96635.11,
+                  "low": 93005.55,
+                  "close": 94261.44
+                },
+                {
+                  "date": "2025-11-17",
+                  "open": 94261.45,
+                  "high": 96043.0,
+                  "low": 91220.0,
+                  "close": 92215.14
+                },
+                {
+                  "date": "2025-11-18",
+                  "open": 92215.14,
+                  "high": 93836.01,
+                  "low": 89253.78,
+                  "close": 92960.83
+                },
+                {
+                  "date": "2025-11-19",
+                  "open": 92960.83,
+                  "high": 92980.22,
+                  "low": 88608.0,
+                  "close": 91554.96
+                },
+                {
+                  "date": "2025-11-20",
+                  "open": 91554.96,
+                  "high": 93160.0,
+                  "low": 86100.0,
+                  "close": 86637.23
+                },
+                {
+                  "date": "2025-11-21",
+                  "open": 86637.22,
+                  "high": 87498.94,
+                  "low": 80600.0,
+                  "close": 85129.43
+                },
+                {
+                  "date": "2025-11-22",
+                  "open": 85129.42,
+                  "high": 85620.0,
+                  "low": 83500.0,
+                  "close": 84739.74
+                },
+                {
+                  "date": "2025-11-23",
+                  "open": 84739.75,
+                  "high": 88127.64,
+                  "low": 84667.57,
+                  "close": 86830.0
+                },
+                {
+                  "date": "2025-11-24",
+                  "open": 86830.0,
+                  "high": 89228.0,
+                  "low": 85272.0,
+                  "close": 88300.01
+                },
+                {
+                  "date": "2025-11-25",
+                  "open": 88300.01,
+                  "high": 88519.99,
+                  "low": 86116.0,
+                  "close": 87369.96
+                },
+                {
+                  "date": "2025-11-26",
+                  "open": 87369.97,
+                  "high": 90656.08,
+                  "low": 86306.77,
+                  "close": 90484.02
+                }
+              ]
+            },
+            {
+              "start": "2026-06-20",
+              "end": "2026-07-06",
+              "checks": {
+                "idle": true,
+                "fresh_window": true,
+                "trend_move": true,
+                "slowing_range": true,
+                "flat_spread": false,
+                "flat_extreme": true,
+                "turn_move": true,
+                "trend_steps": true,
+                "trend_concentration": true,
+                "slowing_steps": true,
+                "slowing_concentration": false,
+                "turn_steps": true,
+                "turn_concentration": true,
+                "distinct_from_retries": false,
+                "boundary_held": true
+              },
+              "failed": [
+                "flat_spread",
+                "slowing_concentration",
+                "distinct_from_retries"
+              ],
+              "metrics": {
+                "phase_change_pct": {
+                  "trend": -5.007962143773974,
+                  "slowing": -2.4574810009301156,
+                  "flat": 3.328448339384601,
+                  "turn": 4.031871345029234
+                },
+                "slowing_ratio": 0.49071477187289014,
+                "flat_spread_pct": 5.0069160256826875,
+                "flat_close_extreme": 58624.71,
+                "window_close_extreme": 58624.71,
+                "directional_steps": {
+                  "trend": {
+                    "aligned_days": 3,
+                    "max_step_share": 0.5144626430891732
+                  },
+                  "slowing": {
+                    "aligned_days": 3,
+                    "max_step_share": 0.8554344494929988
+                  },
+                  "turn": {
+                    "aligned_days": 4,
+                    "max_step_share": 0.4122690389279713
+                  }
+                },
+                "boundary": 64388.0,
+                "extreme_price": 57800.19
+              },
+              "overlapping_tests": [
+                [
+                  {
+                    "date": "2026-06-25",
+                    "price": 58115.01
+                  },
+                  {
+                    "date": "2026-06-30",
+                    "price": 58201.0
+                  }
+                ]
+              ],
+              "expected": null,
+              "actual": null,
+              "ohlc": [
+                {
+                  "date": "2026-06-20",
+                  "open": 63543.9,
+                  "high": 64388.0,
+                  "low": 63184.21,
+                  "close": 64298.01
+                },
+                {
+                  "date": "2026-06-21",
+                  "open": 64298.01,
+                  "high": 64588.0,
+                  "low": 63270.0,
+                  "close": 63311.99
+                },
+                {
+                  "date": "2026-06-22",
+                  "open": 63312.0,
+                  "high": 65622.83,
+                  "low": 63312.0,
+                  "close": 64020.01
+                },
+                {
+                  "date": "2026-06-23",
+                  "open": 64020.01,
+                  "high": 64275.38,
+                  "low": 61938.0,
+                  "close": 62734.57
+                },
+                {
+                  "date": "2026-06-24",
+                  "open": 62734.57,
+                  "high": 63239.06,
+                  "low": 59102.7,
+                  "close": 61077.99
+                },
+                {
+                  "date": "2026-06-25",
+                  "open": 61078.0,
+                  "high": 61962.4,
+                  "low": 58115.01,
+                  "close": 59794.0
+                },
+                {
+                  "date": "2026-06-26",
+                  "open": 59794.64,
+                  "high": 60759.99,
+                  "low": 58337.0,
+                  "close": 60097.27
+                },
+                {
+                  "date": "2026-06-27",
+                  "open": 60097.27,
+                  "high": 60941.17,
+                  "low": 59855.16,
+                  "close": 60029.0
+                },
+                {
+                  "date": "2026-06-28",
+                  "open": 60029.01,
+                  "high": 60545.01,
+                  "low": 58905.0,
+                  "close": 59577.01
+                },
+                {
+                  "date": "2026-06-29",
+                  "open": 59577.01,
+                  "high": 60780.57,
+                  "low": 58900.01,
+                  "close": 60260.21
+                },
+                {
+                  "date": "2026-06-30",
+                  "open": 60260.2,
+                  "high": 60276.54,
+                  "low": 58201.0,
+                  "close": 58624.71
+                },
+                {
+                  "date": "2026-07-01",
+                  "open": 58624.71,
+                  "high": 61334.0,
+                  "low": 57800.19,
+                  "close": 60024.0
+                },
+                {
+                  "date": "2026-07-02",
+                  "open": 60024.0,
+                  "high": 62200.0,
+                  "low": 59588.0,
+                  "close": 61560.0
+                },
+                {
+                  "date": "2026-07-03",
+                  "open": 61560.0,
+                  "high": 62979.86,
+                  "low": 61248.86,
+                  "close": 62583.26
+                },
+                {
+                  "date": "2026-07-04",
+                  "open": 62583.26,
+                  "high": 63461.99,
+                  "low": 62328.24,
+                  "close": 63144.01
+                },
+                {
+                  "date": "2026-07-05",
+                  "open": 63144.01,
+                  "high": 63999.0,
+                  "low": 62436.59,
+                  "close": 63650.0
+                },
+                {
+                  "date": "2026-07-06",
+                  "open": 63650.01,
+                  "high": 64700.0,
+                  "low": 61306.84,
+                  "close": 64042.02
+                }
+              ]
+            },
+            {
+              "start": "2026-05-29",
+              "end": "2026-06-14",
+              "checks": {
+                "idle": true,
+                "fresh_window": true,
+                "trend_move": true,
+                "slowing_range": false,
+                "flat_spread": false,
+                "flat_extreme": true,
+                "turn_move": true,
+                "trend_steps": true,
+                "trend_concentration": false,
+                "slowing_steps": true,
+                "slowing_concentration": true,
+                "turn_steps": true,
+                "turn_concentration": true,
+                "distinct_from_retries": true,
+                "boundary_held": true
+              },
+              "failed": [
+                "slowing_range",
+                "flat_spread",
+                "trend_concentration"
+              ],
+              "metrics": {
+                "phase_change_pct": {
+                  "trend": -9.120444950353097,
+                  "slowing": -8.801882780666446,
+                  "flat": 1.0287819813936514,
+                  "turn": 6.885696360926721
+                },
+                "slowing_ratio": 0.9650716416336336,
+                "flat_spread_pct": 4.0197179517585875,
+                "flat_close_extreme": 60884.62,
+                "window_close_extreme": 60884.62,
+                "directional_steps": {
+                  "trend": {
+                    "aligned_days": 3,
+                    "max_step_share": 0.6937469682609564
+                  },
+                  "slowing": {
+                    "aligned_days": 4,
+                    "max_step_share": 0.4815212526441358
+                  },
+                  "turn": {
+                    "aligned_days": 3,
+                    "max_step_share": 0.49935544191185854
+                  }
+                },
+                "boundary": 74514.1,
+                "extreme_price": 59130.91
+              },
+              "overlapping_tests": [],
+              "expected": null,
+              "actual": null,
+              "ohlc": [
+                {
+                  "date": "2026-05-29",
+                  "open": 73617.52,
+                  "high": 74514.1,
+                  "low": 72512.49,
+                  "close": 73460.78
+                },
+                {
+                  "date": "2026-05-30",
+                  "open": 73460.78,
+                  "high": 74143.76,
+                  "low": 73216.0,
+                  "close": 73884.38
+                },
+                {
+                  "date": "2026-05-31",
+                  "open": 73884.38,
+                  "high": 74275.66,
+                  "low": 73400.0,
+                  "close": 73674.39
+                },
+                {
+                  "date": "2026-06-01",
+                  "open": 73674.39,
+                  "high": 74092.0,
+                  "low": 70686.68,
+                  "close": 71408.9
+                },
+                {
+                  "date": "2026-06-02",
+                  "open": 71408.9,
+                  "high": 71408.9,
+                  "low": 66193.0,
+                  "close": 66760.83
+                },
+                {
+                  "date": "2026-06-03",
+                  "open": 66760.84,
+                  "high": 67516.0,
+                  "low": 64092.49,
+                  "close": 64142.75
+                },
+                {
+                  "date": "2026-06-04",
+                  "open": 64142.75,
+                  "high": 64764.32,
+                  "low": 61383.56,
+                  "close": 63885.99
+                },
+                {
+                  "date": "2026-06-05",
+                  "open": 63885.99,
+                  "high": 63978.0,
+                  "low": 59130.91,
+                  "close": 61056.47
+                },
+                {
+                  "date": "2026-06-06",
+                  "open": 61056.47,
+                  "high": 61530.05,
+                  "low": 59500.0,
+                  "close": 60884.62
+                },
+                {
+                  "date": "2026-06-07",
+                  "open": 60884.62,
+                  "high": 64234.68,
+                  "low": 60746.0,
+                  "close": 63332.01
+                },
+                {
+                  "date": "2026-06-08",
+                  "open": 63332.01,
+                  "high": 64200.0,
+                  "low": 62408.0,
+                  "close": 63085.99
+                },
+                {
+                  "date": "2026-06-09",
+                  "open": 63086.0,
+                  "high": 63526.01,
+                  "low": 60780.0,
+                  "close": 61730.0
+                },
+                {
+                  "date": "2026-06-10",
+                  "open": 61730.0,
+                  "high": 62857.99,
+                  "low": 60755.0,
+                  "close": 61510.99
+                },
+                {
+                  "date": "2026-06-11",
+                  "open": 61510.99,
+                  "high": 63933.02,
+                  "low": 61510.99,
+                  "close": 63625.99
+                },
+                {
+                  "date": "2026-06-12",
+                  "open": 63626.0,
+                  "high": 64394.44,
+                  "low": 62829.81,
+                  "close": 63580.01
+                },
+                {
+                  "date": "2026-06-13",
+                  "open": 63580.0,
+                  "high": 64762.77,
+                  "low": 63418.66,
+                  "close": 64458.01
+                },
+                {
+                  "date": "2026-06-14",
+                  "open": 64458.01,
+                  "high": 65800.0,
+                  "low": 63678.83,
+                  "close": 65746.45
+                }
+              ]
+            },
+            {
+              "start": "2022-06-09",
+              "end": "2022-06-25",
+              "checks": {
+                "idle": true,
+                "fresh_window": true,
+                "trend_move": true,
+                "slowing_range": true,
+                "flat_spread": false,
+                "flat_extreme": true,
+                "turn_move": true,
+                "trend_steps": true,
+                "trend_concentration": true,
+                "slowing_steps": false,
+                "slowing_concentration": false,
+                "turn_steps": true,
+                "turn_concentration": false,
+                "distinct_from_retries": true,
+                "boundary_held": true
+              },
+              "failed": [
+                "flat_spread",
+                "slowing_steps",
+                "slowing_concentration",
+                "turn_concentration"
+              ],
+              "metrics": {
+                "phase_change_pct": {
+                  "trend": -25.315635074541852,
+                  "slowing": -8.976578449897069,
+                  "flat": 1.244381085172998,
+                  "turn": 3.7043417334506796
+                },
+                "slowing_ratio": 0.35458634252964805,
+                "flat_spread_pct": 9.239098635323037,
+                "flat_close_extreme": 18970.79,
+                "window_close_extreme": 18970.79,
+                "directional_steps": {
+                  "trend": {
+                    "aligned_days": 4,
+                    "max_step_share": 0.5361901313476382
+                  },
+                  "slowing": {
+                    "aligned_days": 2,
+                    "max_step_share": 1.0811503021896371
+                  },
+                  "turn": {
+                    "aligned_days": 3,
+                    "max_step_share": 1.4617478864616331
+                  }
+                },
+                "boundary": 30700.0,
+                "extreme_price": 17622.0
+              },
+              "overlapping_tests": [],
+              "expected": null,
+              "actual": null,
+              "ohlc": [
+                {
+                  "date": "2022-06-09",
+                  "open": 30204.77,
+                  "high": 30700.0,
+                  "low": 29944.1,
+                  "close": 30109.93
+                },
+                {
+                  "date": "2022-06-10",
+                  "open": 30109.93,
+                  "high": 30382.8,
+                  "low": 28850.0,
+                  "close": 29091.88
+                },
+                {
+                  "date": "2022-06-11",
+                  "open": 29091.87,
+                  "high": 29440.41,
+                  "low": 28099.99,
+                  "close": 28424.7
+                },
+                {
+                  "date": "2022-06-12",
+                  "open": 28424.71,
+                  "high": 28544.96,
+                  "low": 26560.0,
+                  "close": 26574.53
+                },
+                {
+                  "date": "2022-06-13",
+                  "open": 26574.53,
+                  "high": 26895.84,
+                  "low": 21925.77,
+                  "close": 22487.41
+                },
+                {
+                  "date": "2022-06-14",
+                  "open": 22485.27,
+                  "high": 23362.88,
+                  "low": 20846.0,
+                  "close": 22136.41
+                },
+                {
+                  "date": "2022-06-15",
+                  "open": 22136.42,
+                  "high": 22800.0,
+                  "low": 20111.62,
+                  "close": 22583.72
+                },
+                {
+                  "date": "2022-06-16",
+                  "open": 22583.72,
+                  "high": 22995.73,
+                  "low": 20232.0,
+                  "close": 20401.31
+                },
+                {
+                  "date": "2022-06-17",
+                  "open": 20400.6,
+                  "high": 21365.43,
+                  "low": 20246.66,
+                  "close": 20468.81
+                },
+                {
+                  "date": "2022-06-18",
+                  "open": 20468.81,
+                  "high": 20792.06,
+                  "low": 17622.0,
+                  "close": 18970.79
+                },
+                {
+                  "date": "2022-06-19",
+                  "open": 18970.79,
+                  "high": 20815.95,
+                  "low": 17960.41,
+                  "close": 20574.0
+                },
+                {
+                  "date": "2022-06-20",
+                  "open": 20574.0,
+                  "high": 21090.0,
+                  "low": 19637.03,
+                  "close": 20573.89
+                },
+                {
+                  "date": "2022-06-21",
+                  "open": 20573.9,
+                  "high": 21723.0,
+                  "low": 20348.4,
+                  "close": 20723.52
+                },
+                {
+                  "date": "2022-06-22",
+                  "open": 20723.51,
+                  "high": 20900.0,
+                  "low": 19770.51,
+                  "close": 19987.99
+                },
+                {
+                  "date": "2022-06-23",
+                  "open": 19988.0,
+                  "high": 21233.0,
+                  "low": 19890.07,
+                  "close": 21110.13
+                },
+                {
+                  "date": "2022-06-24",
+                  "open": 21110.12,
+                  "high": 21558.41,
+                  "low": 20736.72,
+                  "close": 21237.69
+                },
+                {
+                  "date": "2022-06-25",
+                  "open": 21237.68,
+                  "high": 21614.5,
+                  "low": 20906.62,
+                  "close": 21491.19
+                }
+              ]
+            }
+          ]
+        },
+        "rounded_top": {
+          "funnel": [
+            {
+              "stage": "idle",
+              "entered": 1780,
+              "passed": 1780,
+              "rejected": 0
+            },
+            {
+              "stage": "fresh_window",
+              "entered": 1780,
+              "passed": 1780,
+              "rejected": 0
+            },
+            {
+              "stage": "trend_move",
+              "entered": 1780,
+              "passed": 424,
+              "rejected": 1356
+            },
+            {
+              "stage": "slowing_range",
+              "entered": 424,
+              "passed": 83,
+              "rejected": 341
+            },
+            {
+              "stage": "flat_spread",
+              "entered": 83,
+              "passed": 2,
+              "rejected": 81
+            },
+            {
+              "stage": "flat_extreme",
+              "entered": 2,
+              "passed": 0,
+              "rejected": 2
+            },
+            {
+              "stage": "turn_move",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "trend_steps",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "trend_concentration",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "slowing_steps",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "slowing_concentration",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "turn_steps",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "turn_concentration",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "distinct_from_retries",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            },
+            {
+              "stage": "boundary_held",
+              "entered": 0,
+              "passed": 0,
+              "rejected": 0
+            }
+          ],
+          "reached_zero_at": "flat_extreme",
+          "failed_independently": {
+            "idle": 0,
+            "fresh_window": 0,
+            "trend_move": 1356,
+            "slowing_range": 1664,
+            "flat_spread": 1735,
+            "flat_extreme": 1398,
+            "turn_move": 1277,
+            "trend_steps": 1268,
+            "trend_concentration": 1638,
+            "slowing_steps": 1268,
+            "slowing_concentration": 1638,
+            "turn_steps": 1242,
+            "turn_concentration": 1640,
+            "distinct_from_retries": 163,
+            "boundary_held": 1233
+          },
+          "watch_dates": [],
+          "actual_watch_dates": [],
+          "lifecycle": {},
+          "nearest": [
+            {
+              "start": "2024-09-16",
+              "end": "2024-10-02",
+              "checks": {
+                "idle": true,
+                "fresh_window": true,
+                "trend_move": true,
+                "slowing_range": true,
+                "flat_spread": false,
+                "flat_extreme": true,
+                "turn_move": true,
+                "trend_steps": true,
+                "trend_concentration": true,
+                "slowing_steps": true,
+                "slowing_concentration": false,
+                "turn_steps": true,
+                "turn_concentration": true,
+                "distinct_from_retries": true,
+                "boundary_held": true
+              },
+              "failed": [
+                "flat_spread",
+                "slowing_concentration"
+              ],
+              "metrics": {
+                "phase_change_pct": {
+                  "trend": 8.566772351457107,
+                  "slowing": 1.6797980413300002,
+                  "flat": 2.4824665007850633,
+                  "turn": -7.909016368550519
+                },
+                "slowing_ratio": 0.1960829554487095,
+                "flat_spread_pct": 4.284883410678453,
+                "flat_close_extreme": 65858.0,
+                "window_close_extreme": 65858.0,
+                "directional_steps": {
+                  "trend": {
+                    "aligned_days": 4,
+                    "max_step_share": 0.42108978035154937
+                  },
+                  "slowing": {
+                    "aligned_days": 3,
+                    "max_step_share": 0.8691282437714917
+                  },
+                  "turn": {
+                    "aligned_days": 4,
+                    "max_step_share": 0.4841515765869536
+                  }
+                },
+                "boundary": 57493.3,
+                "extreme_price": 66498.0
+              },
+              "overlapping_tests": [],
+              "expected": null,
+              "actual": null,
+              "ohlc": [
+                {
+                  "date": "2024-09-16",
+                  "open": 59132.0,
+                  "high": 59210.7,
+                  "low": 57493.3,
+                  "close": 58213.99
+                },
+                {
+                  "date": "2024-09-17",
+                  "open": 58213.99,
+                  "high": 61320.0,
+                  "low": 57610.01,
+                  "close": 60313.99
+                },
+                {
+                  "date": "2024-09-18",
+                  "open": 60313.99,
+                  "high": 61786.24,
+                  "low": 59174.8,
+                  "close": 61759.99
+                },
+                {
+                  "date": "2024-09-19",
+                  "open": 61759.98,
+                  "high": 63850.0,
+                  "low": 61555.0,
+                  "close": 62947.99
+                },
+                {
+                  "date": "2024-09-20",
+                  "open": 62948.0,
+                  "high": 64133.32,
+                  "low": 62350.0,
+                  "close": 63201.05
+                },
+                {
+                  "date": "2024-09-21",
+                  "open": 63201.05,
+                  "high": 63559.9,
+                  "low": 62758.0,
+                  "close": 63348.96
+                },
+                {
+                  "date": "2024-09-22",
+                  "open": 63348.97,
+                  "high": 64000.0,
+                  "low": 62357.93,
+                  "close": 63578.76
+                },
+                {
+                  "date": "2024-09-23",
+                  "open": 63578.76,
+                  "high": 64745.88,
+                  "low": 62538.75,
+                  "close": 63339.99
+                },
+                {
+                  "date": "2024-09-24",
+                  "open": 63339.99,
+                  "high": 64688.0,
+                  "low": 62700.0,
+                  "close": 64262.7
+                },
+                {
+                  "date": "2024-09-25",
+                  "open": 64262.7,
+                  "high": 64817.99,
+                  "low": 62947.08,
+                  "close": 63152.01
+                },
+                {
+                  "date": "2024-09-26",
+                  "open": 63152.01,
+                  "high": 65839.0,
+                  "low": 62670.0,
+                  "close": 65173.99
+                },
+                {
+                  "date": "2024-09-27",
+                  "open": 65173.99,
+                  "high": 66498.0,
+                  "low": 64819.9,
+                  "close": 65769.95
+                },
+                {
+                  "date": "2024-09-28",
+                  "open": 65769.95,
+                  "high": 66260.0,
+                  "low": 65422.23,
+                  "close": 65858.0
+                },
+                {
+                  "date": "2024-09-29",
+                  "open": 65858.0,
+                  "high": 66076.12,
+                  "low": 65432.0,
+                  "close": 65602.01
+                },
+                {
+                  "date": "2024-09-30",
+                  "open": 65602.01,
+                  "high": 65618.8,
+                  "low": 62856.3,
+                  "close": 63327.59
+                },
+                {
+                  "date": "2024-10-01",
+                  "open": 63327.6,
+                  "high": 64130.63,
+                  "low": 60164.0,
+                  "close": 60805.78
+                },
+                {
+                  "date": "2024-10-02",
+                  "open": 60804.92,
+                  "high": 62390.31,
+                  "low": 60000.0,
+                  "close": 60649.28
+                }
+              ]
+            },
+            {
+              "start": "2024-03-02",
+              "end": "2024-03-18",
+              "checks": {
+                "idle": true,
+                "fresh_window": true,
+                "trend_move": true,
+                "slowing_range": true,
+                "flat_spread": false,
+                "flat_extreme": true,
+                "turn_move": true,
+                "trend_steps": true,
+                "trend_concentration": false,
+                "slowing_steps": true,
+                "slowing_concentration": true,
+                "turn_steps": true,
+                "turn_concentration": false,
+                "distinct_from_retries": true,
+                "boundary_held": true
+              },
+              "failed": [
+                "flat_spread",
+                "trend_concentration",
+                "turn_concentration"
+              ],
+              "metrics": {
+                "phase_change_pct": {
+                  "trend": 6.592900995171904,
+                  "slowing": 4.361531397202307,
+                  "flat": 3.5284300628169745,
+                  "turn": -5.293467027245392
+                },
+                "slowing_ratio": 0.6615496577904525,
+                "flat_spread_pct": 5.969802720232123,
+                "flat_close_extreme": 73072.41,
+                "window_close_extreme": 73072.41,
+                "directional_steps": {
+                  "trend": {
+                    "aligned_days": 3,
+                    "max_step_share": 1.255698891053062
+                  },
+                  "slowing": {
+                    "aligned_days": 4,
+                    "max_step_share": 0.4514546262110315
+                  },
+                  "turn": {
+                    "aligned_days": 3,
+                    "max_step_share": 1.1112134323026268
+                  }
+                },
+                "boundary": 61561.12,
+                "extreme_price": 73777.0
+              },
+              "overlapping_tests": [],
+              "expected": null,
+              "actual": null,
+              "ohlc": [
+                {
+                  "date": "2024-03-02",
+                  "open": 62387.9,
+                  "high": 62433.19,
+                  "low": 61561.12,
+                  "close": 61987.28
+                },
+                {
+                  "date": "2024-03-03",
+                  "open": 61987.28,
+                  "high": 63231.88,
+                  "low": 61320.0,
+                  "close": 63113.97
+                },
+                {
+                  "date": "2024-03-04",
+                  "open": 63113.97,
+                  "high": 68499.0,
+                  "low": 62300.0,
+                  "close": 68245.71
+                },
+                {
+                  "date": "2024-03-05",
+                  "open": 68245.71,
+                  "high": 69000.0,
+                  "low": 59005.0,
+                  "close": 63724.01
+                },
+                {
+                  "date": "2024-03-06",
+                  "open": 63724.01,
+                  "high": 67641.1,
+                  "low": 62779.14,
+                  "close": 66074.04
+                },
+                {
+                  "date": "2024-03-07",
+                  "open": 66074.04,
+                  "high": 67980.0,
+                  "low": 65551.0,
+                  "close": 66823.17
+                },
+                {
+                  "date": "2024-03-08",
+                  "open": 66823.18,
+                  "high": 69990.0,
+                  "low": 66082.66,
+                  "close": 68124.19
+                },
+                {
+                  "date": "2024-03-09",
+                  "open": 68124.2,
+                  "high": 68541.1,
+                  "low": 67861.1,
+                  "close": 68313.27
+                },
+                {
+                  "date": "2024-03-10",
+                  "open": 68313.28,
+                  "high": 69887.61,
+                  "low": 68094.75,
+                  "close": 68955.88
+                },
+                {
+                  "date": "2024-03-11",
+                  "open": 68955.88,
+                  "high": 72800.0,
+                  "low": 67024.96,
+                  "close": 72078.1
+                },
+                {
+                  "date": "2024-03-12",
+                  "open": 72078.1,
+                  "high": 73000.0,
+                  "low": 68620.82,
+                  "close": 71452.01
+                },
+                {
+                  "date": "2024-03-13",
+                  "open": 71452.0,
+                  "high": 73650.25,
+                  "low": 71333.31,
+                  "close": 73072.41
+                },
+                {
+                  "date": "2024-03-14",
+                  "open": 73072.4,
+                  "high": 73777.0,
+                  "low": 68555.0,
+                  "close": 71388.94
+                },
+                {
+                  "date": "2024-03-15",
+                  "open": 71388.94,
+                  "high": 72419.71,
+                  "low": 65600.0,
+                  "close": 69499.85
+                },
+                {
+                  "date": "2024-03-16",
+                  "open": 69499.84,
+                  "high": 70043.0,
+                  "low": 64780.0,
+                  "close": 65300.63
+                },
+                {
+                  "date": "2024-03-17",
+                  "open": 65300.64,
+                  "high": 68904.4,
+                  "low": 64533.0,
+                  "close": 68393.48
+                },
+                {
+                  "date": "2024-03-18",
+                  "open": 68393.47,
+                  "high": 68956.0,
+                  "low": 66565.2,
+                  "close": 67609.99
+                }
+              ]
+            },
+            {
+              "start": "2025-09-27",
+              "end": "2025-10-13",
+              "checks": {
+                "idle": true,
+                "fresh_window": true,
+                "trend_move": true,
+                "slowing_range": true,
+                "flat_spread": false,
+                "flat_extreme": true,
+                "turn_move": true,
+                "trend_steps": true,
+                "trend_concentration": true,
+                "slowing_steps": true,
+                "slowing_concentration": true,
+                "turn_steps": false,
+                "turn_concentration": false,
+                "distinct_from_retries": true,
+                "boundary_held": true
+              },
+              "failed": [
+                "flat_spread",
+                "turn_steps",
+                "turn_concentration"
+              ],
+              "metrics": {
+                "phase_change_pct": {
+                  "trend": 8.171724850949758,
+                  "slowing": 4.121017253764254,
+                  "flat": -1.4738224446886388,
+                  "turn": -5.339694104341189
+                },
+                "slowing_ratio": 0.5043020083190013,
+                "flat_spread_pct": 2.7408795384930444,
+                "flat_close_extreme": 124658.54,
+                "window_close_extreme": 124658.54,
+                "directional_steps": {
+                  "trend": {
+                    "aligned_days": 3,
+                    "max_step_share": 0.5074214712572872
+                  },
+                  "slowing": {
+                    "aligned_days": 4,
+                    "max_step_share": 0.3957915585637944
+                  },
+                  "turn": {
+                    "aligned_days": 2,
+                    "max_step_share": 1.3681269626254544
+                  }
+                },
+                "boundary": 109064.4,
+                "extreme_price": 126199.63
+              },
+              "overlapping_tests": [],
+              "expected": null,
+              "actual": null,
+              "ohlc": [
+                {
+                  "date": "2025-09-27",
+                  "open": 109643.46,
+                  "high": 109743.91,
+                  "low": 109064.4,
+                  "close": 109635.85
+                },
+                {
+                  "date": "2025-09-28",
+                  "open": 109635.85,
+                  "high": 112350.0,
+                  "low": 109189.99,
+                  "close": 112163.95
+                },
+                {
+                  "date": "2025-09-29",
+                  "open": 112163.96,
+                  "high": 114400.0,
+                  "low": 111560.65,
+                  "close": 114311.96
+                },
+                {
+                  "date": "2025-09-30",
+                  "open": 114311.97,
+                  "high": 114792.0,
+                  "low": 112656.27,
+                  "close": 114048.93
+                },
+                {
+                  "date": "2025-10-01",
+                  "open": 114048.94,
+                  "high": 118649.1,
+                  "low": 113966.67,
+                  "close": 118594.99
+                },
+                {
+                  "date": "2025-10-02",
+                  "open": 118594.99,
+                  "high": 121022.07,
+                  "low": 118279.31,
+                  "close": 120529.35
+                },
+                {
+                  "date": "2025-10-03",
+                  "open": 120529.35,
+                  "high": 123894.99,
+                  "low": 119248.3,
+                  "close": 122232.0
+                },
+                {
+                  "date": "2025-10-04",
+                  "open": 122232.21,
+                  "high": 122800.0,
+                  "low": 121510.0,
+                  "close": 122391.0
+                },
+                {
+                  "date": "2025-10-05",
+                  "open": 122390.99,
+                  "high": 125708.42,
+                  "low": 122136.0,
+                  "close": 123482.31
+                },
+                {
+                  "date": "2025-10-06",
+                  "open": 123482.32,
+                  "high": 126199.63,
+                  "low": 123084.0,
+                  "close": 124658.54
+                },
+                {
+                  "date": "2025-10-07",
+                  "open": 124658.54,
+                  "high": 125126.0,
+                  "low": 120574.94,
+                  "close": 121332.95
+                },
+                {
+                  "date": "2025-10-08",
+                  "open": 121332.96,
+                  "high": 124197.25,
+                  "low": 121066.14,
+                  "close": 123306.0
+                },
+                {
+                  "date": "2025-10-09",
+                  "open": 123306.01,
+                  "high": 123762.94,
+                  "low": 119651.47,
+                  "close": 121662.4
+                },
+                {
+                  "date": "2025-10-10",
+                  "open": 121662.41,
+                  "high": 122550.0,
+                  "low": 102000.0,
+                  "close": 112774.5
+                },
+                {
+                  "date": "2025-10-11",
+                  "open": 112774.49,
+                  "high": 113322.39,
+                  "low": 109561.59,
+                  "close": 110644.4
+                },
+                {
+                  "date": "2025-10-12",
+                  "open": 110644.4,
+                  "high": 115770.0,
+                  "low": 109565.06,
+                  "close": 114958.8
+                },
+                {
+                  "date": "2025-10-13",
+                  "open": 114958.81,
+                  "high": 115963.81,
+                  "low": 113616.5,
+                  "close": 115166.0
+                }
+              ]
+            },
+            {
+              "start": "2024-02-07",
+              "end": "2024-02-23",
+              "checks": {
+                "idle": true,
+                "fresh_window": true,
+                "trend_move": true,
+                "slowing_range": false,
+                "flat_spread": true,
+                "flat_extreme": false,
+                "turn_move": false,
+                "trend_steps": true,
+                "trend_concentration": true,
+                "slowing_steps": true,
+                "slowing_concentration": true,
+                "turn_steps": true,
+                "turn_concentration": true,
+                "distinct_from_retries": true,
+                "boundary_held": true
+              },
+              "failed": [
+                "slowing_range",
+                "flat_extreme",
+                "turn_move"
+              ],
+              "metrics": {
+                "phase_change_pct": {
+                  "trend": 8.907385861428287,
+                  "slowing": 7.412030520089139,
+                  "flat": -0.2029105628373107,
+                  "turn": -1.9905077245212128
+                },
+                "slowing_ratio": 0.8321218632938655,
+                "flat_spread_pct": 0.9585683458475377,
+                "flat_close_extreme": 52137.67,
+                "window_close_extreme": 52258.82,
+                "directional_steps": {
+                  "trend": {
+                    "aligned_days": 4,
+                    "max_step_share": 0.46681973172268953
+                  },
+                  "slowing": {
+                    "aligned_days": 3,
+                    "max_step_share": 0.5853559068270761
+                  },
+                  "turn": {
+                    "aligned_days": 3,
+                    "max_step_share": 0.5443245551048926
+                  }
+                },
+                "boundary": 42788.0,
+                "extreme_price": 52985.0
+              },
+              "overlapping_tests": [],
+              "expected": null,
+              "actual": null,
+              "ohlc": [
+                {
+                  "date": "2024-02-07",
+                  "open": 43098.96,
+                  "high": 44396.5,
+                  "low": 42788.0,
+                  "close": 44349.6
+                },
+                {
+                  "date": "2024-02-08",
+                  "open": 44349.6,
+                  "high": 45614.3,
+                  "low": 44331.1,
+                  "close": 45288.65
+                },
+                {
+                  "date": "2024-02-09",
+                  "open": 45288.66,
+                  "high": 48200.0,
+                  "low": 45242.12,
+                  "close": 47132.77
+                },
+                {
+                  "date": "2024-02-10",
+                  "open": 47132.78,
+                  "high": 48170.0,
+                  "low": 46800.0,
+                  "close": 47751.09
+                },
+                {
+                  "date": "2024-02-11",
+                  "open": 47751.08,
+                  "high": 48592.66,
+                  "low": 47557.16,
+                  "close": 48299.99
+                },
+                {
+                  "date": "2024-02-12",
+                  "open": 48300.0,
+                  "high": 50334.82,
+                  "low": 47710.01,
+                  "close": 49917.27
+                },
+                {
+                  "date": "2024-02-13",
+                  "open": 49917.28,
+                  "high": 50368.61,
+                  "low": 48300.95,
+                  "close": 49699.59
+                },
+                {
+                  "date": "2024-02-14",
+                  "open": 49699.6,
+                  "high": 52043.71,
+                  "low": 49225.01,
+                  "close": 51795.17
+                },
+                {
+                  "date": "2024-02-15",
+                  "open": 51795.17,
+                  "high": 52816.62,
+                  "low": 51314.0,
+                  "close": 51880.0
+                },
+                {
+                  "date": "2024-02-16",
+                  "open": 51880.01,
+                  "high": 52572.08,
+                  "low": 51566.0,
+                  "close": 52124.11
+                },
+                {
+                  "date": "2024-02-17",
+                  "open": 52124.1,
+                  "high": 52162.82,
+                  "low": 50625.0,
+                  "close": 51642.64
+                },
+                {
+                  "date": "2024-02-18",
+                  "open": 51642.64,
+                  "high": 52377.0,
+                  "low": 51163.28,
+                  "close": 52137.67
+                },
+                {
+                  "date": "2024-02-19",
+                  "open": 52137.68,
+                  "high": 52488.77,
+                  "low": 51677.0,
+                  "close": 51774.73
+                },
+                {
+                  "date": "2024-02-20",
+                  "open": 51774.74,
+                  "high": 52985.0,
+                  "low": 50760.37,
+                  "close": 52258.82
+                },
+                {
+                  "date": "2024-02-21",
+                  "open": 52258.82,
+                  "high": 52366.8,
+                  "low": 50625.0,
+                  "close": 51849.39
+                },
+                {
+                  "date": "2024-02-22",
+                  "open": 51849.38,
+                  "high": 52065.78,
+                  "low": 50940.78,
+                  "close": 51288.42
+                },
+                {
+                  "date": "2024-02-23",
+                  "open": 51288.42,
+                  "high": 51548.54,
+                  "low": 50521.0,
+                  "close": 50744.15
+                }
+              ]
+            },
+            {
+              "start": "2024-10-10",
+              "end": "2024-10-26",
+              "checks": {
+                "idle": true,
+                "fresh_window": true,
+                "trend_move": true,
+                "slowing_range": true,
+                "flat_spread": false,
+                "flat_extreme": true,
+                "turn_move": false,
+                "trend_steps": true,
+                "trend_concentration": true,
+                "slowing_steps": true,
+                "slowing_concentration": true,
+                "turn_steps": false,
+                "turn_concentration": false,
+                "distinct_from_retries": true,
+                "boundary_held": true
+              },
+              "failed": [
+                "flat_spread",
+                "turn_move",
+                "turn_steps",
+                "turn_concentration"
+              ],
+              "metrics": {
+                "phase_change_pct": {
+                  "trend": 9.544081785765743,
+                  "slowing": 3.5470164558768236,
+                  "flat": -1.464312854387093,
+                  "turn": -0.49423071218818443
+                },
+                "slowing_ratio": 0.37164564758517926,
+                "flat_spread_pct": 2.4555526696597605,
+                "flat_close_extreme": 69031.99,
+                "window_close_extreme": 69031.99,
+                "directional_steps": {
+                  "trend": {
+                    "aligned_days": 3,
+                    "max_step_share": 0.5582134917326673
+                  },
+                  "slowing": {
+                    "aligned_days": 3,
+                    "max_step_share": 0.4292729126582239
+                  },
+                  "turn": {
+                    "aligned_days": 2,
+                    "max_step_share": 4.590175249069682
+                  }
+                },
+                "boundary": 58946.0,
+                "extreme_price": 69519.52
+              },
+              "overlapping_tests": [],
+              "expected": null,
+              "actual": null,
+              "ohlc": [
+                {
+                  "date": "2024-10-10",
+                  "open": 60636.01,
+                  "high": 61321.68,
+                  "low": 58946.0,
+                  "close": 60326.39
+                },
+                {
+                  "date": "2024-10-11",
+                  "open": 60326.4,
+                  "high": 63417.56,
+                  "low": 60087.64,
+                  "close": 62540.0
+                },
+                {
+                  "date": "2024-10-12",
+                  "open": 62539.99,
+                  "high": 63480.0,
+                  "low": 62487.23,
+                  "close": 63206.22
+                },
+                {
+                  "date": "2024-10-13",
+                  "open": 63206.23,
+                  "high": 63285.72,
+                  "low": 62050.0,
+                  "close": 62870.02
+                },
+                {
+                  "date": "2024-10-14",
+                  "open": 62870.02,
+                  "high": 66500.0,
+                  "low": 62457.81,
+                  "close": 66083.99
+                },
+                {
+                  "date": "2024-10-15",
+                  "open": 66084.0,
+                  "high": 67950.0,
+                  "low": 64800.01,
+                  "close": 67074.14
+                },
+                {
+                  "date": "2024-10-16",
+                  "open": 67074.14,
+                  "high": 68424.0,
+                  "low": 66750.49,
+                  "close": 67620.01
+                },
+                {
+                  "date": "2024-10-17",
+                  "open": 67620.0,
+                  "high": 67939.4,
+                  "low": 66666.0,
+                  "close": 67421.78
+                },
+                {
+                  "date": "2024-10-18",
+                  "open": 67421.78,
+                  "high": 69000.0,
+                  "low": 67192.36,
+                  "close": 68428.0
+                },
+                {
+                  "date": "2024-10-19",
+                  "open": 68427.99,
+                  "high": 68693.26,
+                  "low": 68010.0,
+                  "close": 68378.0
+                },
+                {
+                  "date": "2024-10-20",
+                  "open": 68377.99,
+                  "high": 69400.0,
+                  "low": 68100.0,
+                  "close": 69031.99
+                },
+                {
+                  "date": "2024-10-21",
+                  "open": 69032.0,
+                  "high": 69519.52,
+                  "low": 66840.67,
+                  "close": 67377.5
+                },
+                {
+                  "date": "2024-10-22",
+                  "open": 67377.5,
+                  "high": 67836.01,
+                  "low": 66571.42,
+                  "close": 67426.0
+                },
+                {
+                  "date": "2024-10-23",
+                  "open": 67426.01,
+                  "high": 67472.83,
+                  "low": 65260.0,
+                  "close": 66668.65
+                },
+                {
+                  "date": "2024-10-24",
+                  "open": 66668.65,
+                  "high": 68850.0,
+                  "low": 66510.0,
+                  "close": 68198.28
+                },
+                {
+                  "date": "2024-10-25",
+                  "open": 68198.27,
+                  "high": 68771.49,
+                  "low": 65596.29,
+                  "close": 66698.33
+                },
+                {
+                  "date": "2024-10-26",
+                  "open": 66698.32,
+                  "high": 67454.55,
+                  "low": 66439.9,
+                  "close": 67092.76
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "mismatch_count": 0,
+      "mismatches": [],
+      "verdict": "계산 일치"
+    },
+    "checked_at": "2026-12-02T15:01:36.423492+00:00"
+  },
+  "overlap": {
+    "fixed": {
+      "first": "2022-01-01",
+      "last": "2026-10-28",
+      "bars": 1762,
+      "utc_ohlcv_sha256": "fe043ad84d6ce1a497d49166e068a35ef1042ce0c6ee0d6fbb41487d2eac4b4e"
+    },
+    "latest": {
+      "first": "2022-01-01",
+      "last": "2026-10-28",
+      "bars": 1762,
+      "utc_ohlcv_sha256": "fe043ad84d6ce1a497d49166e068a35ef1042ce0c6ee0d6fbb41487d2eac4b4e"
+    },
+    "equal_hash": true,
+    "ohlcv_different_days": 0,
+    "max_absolute_by_field": {
+      "open": 0.0,
+      "high": 0.0,
+      "low": 0.0,
+      "close": 0.0,
+      "volume": 0.0
+    }
+  },
+  "synthetic": {
+    "drop_unconfirmed": {
+      "input": {
+        "first": "2022-01-01",
+        "last": "2022-01-08",
+        "bars": 8,
+        "utc_ohlcv_sha256": "e0e22a15b290f2d2b4f25a5354b81abf5cfd7273bec8960d10f66cdaf450e1c1"
+      },
+      "synthetic_versions": 0,
+      "version_hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "changes": {
+        "cautions": {
+          "days": 2,
+          "spans": [
+            "2022-01-06",
+            "2022-01-08"
+          ]
+        },
+        "context": {
+          "days": 8,
+          "spans": [
+            "2022-01-01..2022-01-08"
+          ]
+        }
+      },
+      "decision_changes": [],
+      "lifecycle_counts_equal": true
+    },
+    "drop_zone": {
+      "input": {
+        "first": "2022-01-01",
+        "last": "2022-01-08",
+        "bars": 8,
+        "utc_ohlcv_sha256": "e0e22a15b290f2d2b4f25a5354b81abf5cfd7273bec8960d10f66cdaf450e1c1"
+      },
+      "synthetic_versions": 1,
+      "version_hash": "577e8fbb594556856a4aaa91388a6a894fa4563769e47366919d3905bcfb28e7",
+      "changes": {
+        "context": {
+          "days": 8,
+          "spans": [
+            "2022-01-01..2022-01-08"
+          ]
+        }
+      },
+      "decision_changes": [],
+      "lifecycle_counts_equal": true
+    },
+    "surge_doji": {
+      "input": {
+        "first": "2022-01-01",
+        "last": "2022-01-06",
+        "bars": 6,
+        "utc_ohlcv_sha256": "284078158fb6522b882c2b49950cfa1f638a22a2a038239525412c53447b612f"
+      },
+      "synthetic_versions": 0,
+      "version_hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "changes": {
+        "cautions": {
+          "days": 1,
+          "spans": [
+            "2022-01-05"
+          ]
+        },
+        "context": {
+          "days": 6,
+          "spans": [
+            "2022-01-01..2022-01-06"
+          ]
+        }
+      },
+      "decision_changes": [],
+      "lifecycle_counts_equal": true
+    },
+    "high_retry": {
+      "input": {
+        "first": "2022-01-01",
+        "last": "2022-01-09",
+        "bars": 9,
+        "utc_ohlcv_sha256": "e2c2951233b7fd89b7c21ae785e8f488c3b8ce3f31357608ea52f5148b55fa9f"
+      },
+      "synthetic_versions": 1,
+      "version_hash": "1dad3eaacd1d8dc3f1e82a30588fdbcb1c8ed3a60a1b6f22441943395fddd813",
+      "changes": {
+        "cautions": {
+          "days": 2,
+          "spans": [
+            "2022-01-02",
+            "2022-01-07"
+          ]
+        },
+        "context": {
+          "days": 9,
+          "spans": [
+            "2022-01-01..2022-01-09"
+          ]
+        },
+        "single_bar": {
+          "days": 1,
+          "spans": [
+            "2022-01-09"
+          ]
+        }
+      },
+      "decision_changes": [],
+      "lifecycle_counts_equal": true
+    },
+    "two_candidates": {
+      "input": {
+        "first": "2022-01-01",
+        "last": "2022-01-05",
+        "bars": 5,
+        "utc_ohlcv_sha256": "09d11191793cfeab4e3975d82b03c7d989184d270c1599952976f3f9efee2849"
+      },
+      "synthetic_versions": 2,
+      "version_hash": "0a54ca492e1fa231241d3db5a1491573b4502a3534705b4df89b0e0f8ce06ddf",
+      "changes": {
+        "cautions": {
+          "days": 2,
+          "spans": [
+            "2022-01-04..2022-01-05"
+          ]
+        },
+        "context": {
+          "days": 5,
+          "spans": [
+            "2022-01-01..2022-01-05"
+          ]
+        },
+        "single_bar": {
+          "days": 1,
+          "spans": [
+            "2022-01-05"
+          ]
+        }
+      },
+      "decision_changes": [],
+      "lifecycle_counts_equal": true
+    },
+    "rounded_bottom": {
+      "input": {
+        "first": "2022-01-01",
+        "last": "2022-01-21",
+        "bars": 21,
+        "utc_ohlcv_sha256": "cb0407d4bc63f4354000e54cdd05f41349a66f6c050118297b0658e3bdd5ec17"
+      },
+      "synthetic_versions": 1,
+      "version_hash": "e5ded881dcb1208edc7119d9871b0f96705048025739dced05d9dd4531112d55",
+      "changes": {
+        "cautions": {
+          "days": 1,
+          "spans": [
+            "2022-01-19"
+          ]
+        },
+        "context": {
+          "days": 21,
+          "spans": [
+            "2022-01-01..2022-01-21"
+          ]
+        },
+        "single_bar": {
+          "days": 1,
+          "spans": [
+            "2022-01-18"
+          ]
+        }
+      },
+      "decision_changes": [],
+      "lifecycle_counts_equal": true
+    },
+    "rounded_top": {
+      "input": {
+        "first": "2022-01-01",
+        "last": "2022-01-21",
+        "bars": 21,
+        "utc_ohlcv_sha256": "b8953350b83e4284cf45fbda078873fdcfa8e1c20e9d94493a561ce35c27b98a"
+      },
+      "synthetic_versions": 1,
+      "version_hash": "6618dd936520176dec99753c6d2bfff4d6c6c396dc0f2172ec3959dcd9f9370a",
+      "changes": {
+        "cautions": {
+          "days": 2,
+          "spans": [
+            "2022-01-11..2022-01-12"
+          ]
+        },
+        "context": {
+          "days": 21,
+          "spans": [
+            "2022-01-01..2022-01-21"
+          ]
+        }
+      },
+      "decision_changes": [],
+      "lifecycle_counts_equal": true
+    }
+  }
+}

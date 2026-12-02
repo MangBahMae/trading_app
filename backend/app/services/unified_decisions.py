@@ -115,7 +115,7 @@ def _represent(signals, complete):
 
 
 def summarize(*, rise, breakout, bottom, top, triples, drop, complete=True, retired_candidate_ids=(), candidate_aliases=None,
-              rise_origins=None, rounded=()):
+              rise_origins=None, rounded=(), explain_lifetimes=False):
     """원본을 변경하지 않는다. 호출자가 이전 마감일까지의 후보 별칭·종료 ID를 누적해 넘길 수 있다."""
     day = (rise or {}).get('date')
     facts = [*sources.rising(rise, rise_origins), *sources.breakouts(breakout), *sources.falling(drop, day)]
@@ -125,7 +125,8 @@ def summarize(*, rise, breakout, bottom, top, triples, drop, complete=True, reti
     for source, signal in structures:
         selected_day = day or (signal or {}).get('occurred_on')
         facts.extend(sources.structural(signal, source, selected_day))
-    signals = [_merge(identity, members) for (identity, _), members in _groups(facts).items()]
+    groups = _groups(facts)
+    signals = [_merge(identity, members) for (identity, _), members in groups.items()]
     aliases = {alias: s['id'] for s in signals if s['stage'] in CANDIDATES for alias in s['source_ids']}
     prior = candidate_aliases or {}
 
@@ -144,5 +145,9 @@ def summarize(*, rise, breakout, bottom, top, triples, drop, complete=True, reti
             continue
         visible.append(s)
     visible.sort(key=_order)
-    return dict(decision=_represent(visible, complete), signals=visible,
-                candidate_aliases=aliases, retired_candidate_ids=sorted(retired))
+    result = dict(decision=_represent(visible, complete), signals=visible,
+                  candidate_aliases=aliases, retired_candidate_ids=sorted(retired))
+    if explain_lifetimes:
+        result['single_bar_ids'] = [s['id'] for s in visible
+                                    if all(f.single_bar for f in groups[(s['id'], (s['stage'], s['direction']))])]
+    return result

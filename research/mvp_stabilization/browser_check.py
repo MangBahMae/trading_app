@@ -2,6 +2,7 @@
 import argparse
 from contextlib import ExitStack
 import json
+import socket
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
@@ -10,6 +11,8 @@ from fastapi.staticfiles import StaticFiles
 from playwright.sync_api import expect, sync_playwright
 from requests import ConnectionError
 
+from research.integration_audit.browser_cases import (CONFLICT_DAY, REAL_CANDLES, check_caution_day, check_fixed_conflict,
+                                                      check_rounded_prices, check_scenario, scenario_inputs)
 from research.mvp_stabilization.live_check import load_prices, validate
 from research.rise_response.browser.check_chart import click_day
 from research.rise_response.browser.run_checks import ROOT, app, isolated, local_server
@@ -18,6 +21,7 @@ from app.services import dashboard, rapid_drop_support_history as journal, unifi
 from triple_examples import frame_for, horizontal
 
 STAGES = ('watch', 'structure', 'long_candidate', 'short_candidate', 'long_exit', 'conflict', 'invalidated', 'expired', 'none', 'unknown')
+STAGE_NAMES = dict(zip(STAGES, ('관찰', '구조 확인', '롱 후보', '숏 후보', '기존 롱 종료 주의', '충돌', '무효', '만료', '판단 없음', '미확인'), strict=True))
 RETESTS = {'triple_bottom': 'long_candidate', 'triple_top': 'short_candidate'}
 ROUNDED = {'rounded_bottom': 'long_candidate', 'rounded_top': 'short_candidate'}
 SOURCES = {'rapid_drop': 'long_candidate', 'double_bottom': 'long_candidate', 'double_top': 'short_candidate', **RETESTS}
@@ -26,6 +30,8 @@ SOURCES = {'rapid_drop': 'long_candidate', 'double_bottom': 'long_candidate', 'd
 def choose(rows, *, rounded=False):
     # 각 대표 단계와 구조 재시험의 가장 최근 사례. 같은 날은 한 번만 클릭한다.
     picks = {rows[-1]['date']: ['마지막 마감일']}
+    if any(row['date'] == CONFLICT_DAY for row in rows):
+        picks.setdefault(CONFLICT_DAY, []).append('당일 지지 회복과 714봉 고점 관찰')
     for stage in STAGES:
         row = next((r for r in reversed(rows) if r['decision']['stage'] == stage), None)
         if row:
@@ -38,6 +44,9 @@ def choose(rows, *, rounded=False):
             if pattern in RETESTS:
                 triples.add(pattern)
     if rounded:
+        for day in REAL_CANDLES:
+            if any(r['date'] == day for r in rows):
+                picks.setdefault(day, []).append('반대 일봉 캔들 주의')
         for pattern, candidate in ROUNDED.items():
             for stage in ('watch', 'structure', candidate):
                 row = next((r for r in reversed(rows) if any(pattern in s['sources'] and s['stage'] == stage
@@ -103,10 +112,15 @@ def verify_display(panel, data):
     expect(summary.locator('dd[data-stage]')).to_have_attribute('data-stage', decision['stage'])
     expect(summary.locator('dd').nth(2)).to_have_text(' · '.join(data['cautions']) or '해당 없음')
     by_id = {item['id']: item for item in signals}
+    def timing(item):
+        status = {'new': '신규', 'maintained': '유지', 'ended': '종료'}[item['status']]
+        age = (pd.Timestamp(data['date']) - pd.Timestamp(item['occurred_on'])).days
+        assert age >= 0
+        return f"{status} · {item['occurred_on']} {'종료' if item['status'] == 'ended' else '발행'} · {age}봉 경과"
+
     if decision['stage'] not in ('conflict', 'unknown') and decision['event_ids']:
         primary = by_id[decision['event_ids'][0]]
-        status = {'new': '신규', 'maintained': '유지', 'ended': '종료'}[primary['status']]
-        expect(summary.get_by_text(f"{status} · {primary['occurred_on']} 발생", exact=True)).to_be_visible()
+        expect(summary.get_by_text(timing(primary), exact=True)).to_be_visible()
     if decision['stage'] == 'none':
         expect(summary.get_by_text('판단 이유')).to_be_visible()
     details = panel.locator('details')
@@ -118,8 +132,12 @@ def verify_display(panel, data):
         expect(panel).to_contain_text(warning)
     if decision['stage'] == 'conflict':
         assert decision['direction'] == 'neutral'
-        for side in ('롱', '숏'):
+        for direction, side in [('long', '롱'), ('short', '숏')]:
             expect(details.get_by_role('list', name=f'{side} 방향 근거')).to_be_visible()
+            primary = next(by_id[key] for key in decision['event_ids'] if by_id[key]['direction'] == direction)
+            group = summary.locator('dt', has_text=f'{side} 방향 근거').locator('..')
+            expect(group).to_contain_text(primary['label'])
+            expect(group).to_contain_text(f"{STAGE_NAMES[primary['stage']]} · {timing(primary)}")
     cards = details.locator('li[data-event-id]')
     expect(cards).to_have_count(len(signals))
     assert len(by_id) == len(signals) and set(decision['event_ids']) <= by_id.keys()
@@ -141,18 +159,25 @@ def verify_display(panel, data):
     for card in cards.all():
         item = by_id[card.get_attribute('data-event-id')]
         check_rounded(card, item, display_price)
+        expect(card).to_contain_text(f"{STAGE_NAMES[item['stage']]} · {timing(item)}")
         expect(card.get_by_text('원본 사건 ID · ' + ' · '.join(item['source_ids']), exact=True)).to_be_visible()
         if item['reference_price'] is not None:
             number = panel.page.evaluate(format_price, item['reference_price'])
             expect(card.get_by_text('기준 가격 ' + number, exact=True)).to_be_visible()
-        if item['valid_through']:
+        if item['id'] in data['context'].get('explanations', {}).get('single_bar_ids', []):
+            expect(card.get_by_text('당일 마감에만 표시하는 관찰', exact=True)).to_be_visible()
+            expect(card.get_by_text('원본에 고정 기한 없음', exact=False)).to_have_count(0)
+        elif item['valid_through']:
             expect(card.get_by_text(f"유효 기한 {item['valid_through']} 마감까지", exact=True)).to_be_visible()
+        elif item['status'] == 'maintained' and item['stage'] != 'none':
+            expect(card.get_by_text('선택일에도 유지 · 원본에 고정 기한 없음', exact=True)).to_be_visible()
         if item.get('retest_on'):
             expect(card.get_by_text('재시험일 ' + item['retest_on'], exact=True)).to_be_visible()
+        condition = '관찰 해제 조건 · ' if item['stage'] == 'watch' else '무효 조건 · '
         if item['invalidation']:
-            expect(card.get_by_text('무효 조건 · ' + item['invalidation'], exact=True)).to_be_visible()
+            expect(card.get_by_text(condition + item['invalidation'], exact=True)).to_be_visible()
         else:
-            expect(card.get_by_text('무효 조건 · ', exact=False)).to_have_count(0)
+            expect(card.get_by_text(condition, exact=False)).to_have_count(0)
     assert panel.evaluate('e => e.scrollWidth <= e.clientWidth + 1')
     details.locator('summary').click()
 
@@ -243,7 +268,7 @@ def check_observation(page, url, days, rows, source):
 
 
 def verify_chart(browser, frame, rows, picks, *, source, lines=()):
-    synthetic = source in RETESTS or source in ROUNDED
+    synthetic = source not in ('fixed', 'latest')
     tier = 'C' if synthetic else 'B'
     category = 'synthetic_demo' if synthetic else ('fixed_fixture' if source == 'fixed' else 'market')
     with isolated(source, fixture=(frame, lines)), ExitStack() as stack:
@@ -314,11 +339,18 @@ def verify_chart(browser, frame, rows, picks, *, source, lines=()):
                 assert data[key] == selected_rows[day][key], (source, day, key)
             if not synthetic:
                 assert '당시 수동 도형 이력 미확인' in data['context']['levels']
+                if day == CONFLICT_DAY:
+                    check_fixed_conflict(data, frame, explanations=flags.ENABLE_SIGNAL_CONTEXT_EXPLANATIONS)
+                if day in REAL_CANDLES and flags.ENABLE_SIGNAL_CONTEXT_EXPLANATIONS:
+                    check_caution_day(data, frame)
+            elif source not in RETESTS and source not in ROUNDED:
+                check_scenario(source, data, frame)
             verify_display(panel, data)
             rounded = [s for s in data['signals'] if s.get('rounded')]
             if source in ROUNDED:
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                 matches = [s for s in rounded if source in s['sources']]
+                check_rounded_prices(source, day, frame, matches)
                 if '탐지 전' in reasons:
                     assert not matches
                 else:
@@ -342,6 +374,12 @@ def verify_chart(browser, frame, rows, picks, *, source, lines=()):
             check_observation(page, url, days, rows, source)
             assert not SOURCE_PATHS.intersection(paths)
         assert not errors, errors
+    # 생성한 임시 서버에만 재접속하여 컨텍스트 종료 후 포트가 닫혔는지 검사한다.
+    port = urlsplit(url).port
+    with socket.socket() as probe:
+        probe.settimeout(.2)
+        assert probe.connect_ex(('127.0.0.1', port)) != 0, (source, port)
+    print(f'격리 서버 종료 확인 · {source} · {port}', flush=True)
 
 
 def main():
@@ -375,6 +413,9 @@ def main():
                 row = next(r for r in rows if any(pattern in e['sources'] and e['stage'] == RETESTS[pattern] for e in r['signals']))
                 verify_chart(browser, frame, rows, {row['date']: [pattern]}, source=pattern, lines=[line(7, level)])
             if args.plan_completion:
+                for source, frame, lines, picks in scenario_inputs():
+                    frame['close_time'] = frame.open_time + pd.Timedelta(days=1, milliseconds=-1)
+                    verify_chart(browser, frame, [], picks, source=source, lines=lines)
                 from rounded_examples import frame_for as rounded_frame
                 for pattern, level in [('rounded_bottom', 111.), ('rounded_top', 109.)]:
                     frame = rounded_frame(pattern)
@@ -386,6 +427,8 @@ def main():
                         for event in row['signals']:
                             if pattern in event['sources'] and event['status'] != 'maintained':
                                 picks.setdefault(row['date'], []).append(event['stage'])
+                    held = '2022-01-20' if pattern == 'rounded_bottom' else '2022-01-19'
+                    picks.setdefault(held, []).append('long_candidate' if pattern == 'rounded_bottom' else 'structure')
                     covered = {stage for choices in picks.values() for stage in choices}
                     assert {'watch', 'structure', ROUNDED[pattern], 'invalidated'} <= covered, (pattern, covered)
                     verify_chart(browser, frame, rows, picks, source=pattern, lines=[line(7, level)])
@@ -393,10 +436,12 @@ def main():
                     waiting = rounded_frame(pattern, [(106.5, 107., 105., 106.5)] * 13)
                     waiting['close_time'] = waiting.open_time + pd.Timedelta(days=1, milliseconds=-1)
                     waiting_rows = unified_signals.build_timeline(waiting, [horizontal(level)])
-                    verify_chart(browser, waiting, waiting_rows, {waiting_rows[-1]['date']: ['expired']},
+                    verify_chart(browser, waiting, waiting_rows, {waiting_rows[-2]['date']: ['watch'], waiting_rows[-1]['date']: ['expired']},
                                  source=pattern, lines=[line(7, level)])
         finally:
             browser.close()
+            assert not browser.is_connected()
+            print('검증용 Edge 연결 종료 확인', flush=True)
 
 
 if __name__ == '__main__':

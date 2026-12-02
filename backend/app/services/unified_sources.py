@@ -25,6 +25,7 @@ class Fact:
     evidence: list = field(default_factory=list)
     retest_on: str | None = None
     rounded: dict | None = None
+    single_bar: bool = False
 
 
 def _until(day, limit):
@@ -167,7 +168,8 @@ def rising(row, rise_origins=None):
                    invalidation=_rise_conditions(kind, e, level, watches.get(e['id'], {})),
                    related=(ref,), ends=(ref,) if terminal or kind == 'support_reclaimed' else (),
                    retired=(ref,) if terminal and kind in ('support_reclaimed', 'support_candidate_ended') else (),
-                   evidence=evidence, retest_on=_rise_retest(e) or _rise_retest((rise_origins or {}).get(ref, {})))
+               evidence=evidence, retest_on=_rise_retest(e) or _rise_retest((rise_origins or {}).get(ref, {})),
+               single_bar=stage == 'watch' and kind not in rise_response.ISSUED)
     for state in details.get('lifecycle', ()):
         identity, kind = state['id'], state.get('kind')
         if identity in today or identity in ended or kind not in RISE_STAGES:

@@ -68,6 +68,7 @@ export interface UnifiedContext {
   candle_shape: string | null;
   levels: string[];
   explanations?: {
+    single_bar_ids?: string[];
     volume: { state: string; current: number | null; prior_mean: number | null; ratio: number | null; lookback: number; label: string };
     slope: { direction: "up" | "down" | "flat" | "unknown"; change: string; label: string };
     resistance: ContextLevel | null;

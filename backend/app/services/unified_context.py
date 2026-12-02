@@ -3,7 +3,7 @@ from datetime import date
 
 import pandas as pd
 
-from app.services import breakout_retest, chart_structure, dashboard
+from app.services import breakout_retest, chart_structure, dashboard, rise_market
 from app.services.plan_context import DRAWING_NAMES, describe_slope, explain
 
 EMA_PERIODS = (20, 50, 200)
@@ -97,7 +97,8 @@ def _levels(bar, previous_close, day, versions, rise, breakout_events):
     return values, min(overhead, default=None), max(support, default=None)
 
 
-def describe(index, averages, bar, rise, facts, versions, decision, signals, *, drawings_known, breakout_events=(), extended=False):
+def describe(index, averages, bar, rise, facts, versions, decision, signals, *, drawings_known, breakout_events=(),
+             extended=False, candles=()):
     current = averages.iloc[index]
     previous = averages.iloc[index - 1] if index else None
     emas = []
@@ -144,9 +145,19 @@ def describe(index, averages, bar, rise, facts, versions, decision, signals, *, 
     direction = decision['direction']
     if decision['stage'] == 'conflict':
         caution.append('서로 다른 롱·숏 근거가 동시에 유효함')
+    falling = phase in ('sharp_drop', 'post_drop')
+    drop_watch = (facts['candle_shape'] and decision['stage'] == 'watch'
+                  and any(s['id'] in decision['event_ids'] and 'rapid_drop' in s['sources'] for s in signals))
+    # 충돌일에도 실제 롱 근거는 살아 있다. 대표 방향이 중립이라고 급락 위험을 지우지 않는다.
+    if falling and (direction == 'long' or (extended and (drop_watch or decision['stage'] == 'conflict'))):
+        caution.append('급락 국면 지속' if phase == 'sharp_drop' else '급락 후 반응 관찰 중')
+    if extended and not falling and price in (rise_market.RISING, rise_market.SIDEWAYS, rise_market.DIPPING):
+        opposite = [c.text.partition(' - ')[0] for c in candles if c.direction == 'short']
+        if opposite:
+            has_long = any(s['stage'] == 'long_candidate' and s['status'] == 'maintained' for s in signals)
+            note = '기존 롱 후보 근거 약화 · 반대 일봉 캔들' if has_long else '상승 중 반대 일봉 캔들 주의'
+            caution.append(f"{note} · {' / '.join(dict.fromkeys(opposite))}")
     if direction == 'long':
-        if phase in ('sharp_drop', 'post_drop'):
-            caution.append('급락 국면 지속' if phase == 'sharp_drop' else '급락 후 반응 관찰 중')
         if emas[-1]['position'] == 'below':
             caution.append('종가가 EMA200 아래')
         if overhead is not None:

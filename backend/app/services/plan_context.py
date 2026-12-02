@@ -1,4 +1,5 @@
 """마감 시점에 이미 관찰된 가격·사건만으로 통합 판정의 보조 근거를 설명한다."""
+from collections import Counter
 from math import isclose, isfinite
 from statistics import fmean
 
@@ -133,9 +134,8 @@ def _nearby(day, bar, versions, structures, signals, breakout, swings):
 
 def _situations(day, decision, signals, breakout):
     selected = {s['id']: s for s in signals}
-    current = {(k, s['direction']) for s in signals if s['status'] != 'ended'
-               for k in s['source_ids']}
-    situations = {}
+    current = {(k, s['direction']): s['id'] for s in signals if s['status'] != 'ended' for k in s['source_ids']}
+    phases = {}
     for identity in decision['event_ids']:
         s = selected.get(identity)
         if not s or s['direction'] not in SIDES or s['stage'] not in ('watch', 'structure', 'short_candidate', 'long_candidate'):
@@ -149,12 +149,30 @@ def _situations(day, decision, signals, breakout):
             phase = s['label']
         if s['occurred_on'] != day:
             phase += ' 유지 중인 날'
-        situations.setdefault(side, phase)
+        phases[identity] = (side, phase)
     for e in breakout['events']:
         if e['type'] in BREAKS:
             side, phase = BREAKS[e['type']]
-            if (e['id'], side) in current:
-                situations.setdefault(side, phase)
+            identity = current.get((e['id'], side))
+            if identity:
+                phases.setdefault(identity, (side, phase))
+    # 같은 사건의 여러 출처는 이미 통합 ID 하나다. 다른 ID가 같은 단계 문구를
+    # 공유할 때만 발생일·가격을 구분해 유지 후보가 새 후보 설명을 덮지 않게 한다.
+    counts = Counter(phases.values())
+    situations = []
+    signatures = {}
+    for identity, (side, phase) in phases.items():
+        if counts[side, phase] > 1:
+            s = selected[identity]
+            price = s['reference_price']
+            basis = f"발생 {s['occurred_on']}" + (f' · 기준 {price}' if price is not None else '')
+            phase = f'{phase} ({basis})'
+        signatures.setdefault((side, phase), []).append(identity)
+    for (side, phase), identities in signatures.items():
+        if len(identities) == 1:
+            situations.append((side, phase))
+        else:
+            situations.extend((side, f'{phase} · {identity}') for identity in identities)
     return situations
 
 
@@ -172,7 +190,7 @@ def explain(*, bars, rise, breakout, structures, versions, context, decision, si
              None: '직전 마감봉 없음'}[daily_move]
     if not situations and daily_move and volume['state'] in ('high', 'low', 'above_average'):
         evidence.append(f"{daily} · {volume['label']}")
-    for side, phase in situations.items():
+    for side, phase in situations:
         trend, other = ('up', 'down') if side == 'long' else ('down', 'up')
         if volume['state'] in ('high', 'above_average', 'average', 'low', 'zero'):
             lines = cautions if daily_move == other or volume['state'] in ('low', 'zero') else evidence

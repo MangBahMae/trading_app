@@ -22,6 +22,12 @@ CASES = ('fixed', *MARKET_CASES, 'trendline', 'bull_trendline', 'ema_resist_rise
          'ema_resist_fail', 'support_fail', 'support_recover', 'support_no_retest')
 
 
+def line(identifier, price):
+    """검증용 수평선. 도형 원본의 저장·불러오기와 독립적인 합성 입력이다."""
+    return dict(id=identifier, line_type='horizontal', price1=price, price2=None, time1=None, time2=None,
+                symbol='BTCUSDT', interval='1d', created_at='2022-01-01T00:00:00Z')
+
+
 def example(case):
     if case == 'fixed':
         return golden_support.load_daily_df(), []

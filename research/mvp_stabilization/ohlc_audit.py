@@ -3,7 +3,7 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 from math import isclose
 
-from app.services import chart_structure, rapid_drop_signals as drop, triple_structure
+from app.services import chart_structure, dashboard, rapid_drop_signals as drop, triple_structure
 
 
 OUTCOMES = ('pass', 'failed', 'insufficient', 'not_applicable')
@@ -143,7 +143,7 @@ def _conflict_checks(row, close, rise, breakout, structures, falling, records, l
     ledger.record(day, 'conflict_two_live_sides', sides == {'long', 'short'})
 
 
-def _originals(frame, versions, conflicts=None, ledger=None):
+def _originals(frame, versions, conflicts=None, ledger=None, rounded_days=None):
     """원본 엔진 기록에서 ID·날짜와 가격을 얻는다. 통합 판정이나 통합 가격 수식은 호출하지 않는다."""
     records = defaultdict(list)
 
@@ -158,6 +158,10 @@ def _originals(frame, versions, conflicts=None, ledger=None):
     observations = drop.daily_observations(frame, levels, cfg)
     projected = drop.project_observations(observations, cfg, include_history=False)
     trackers = [triple_structure.TripleTracker(top=False), triple_structure.TripleTracker(top=True)]
+    rounded = []
+    if dashboard.feature_flags.ENABLE_ROUNDED_STRUCTURE:
+        from app.services import rounded_structure
+        rounded = [rounded_structure.RoundedTracker(top) for top in (False, True)]
     bars = []
     for index, bar, rise, breakout, context in chart_structure.iter_structure_inputs(frame, versions, drop_observations=observations):
         day = rise['date']
@@ -168,9 +172,15 @@ def _originals(frame, versions, conflicts=None, ledger=None):
         for e in breakout['events']:
             save('breakout', e['type'], day, e, (e.get('bottom'), e.get('top')))
         structures = []
-        for tracker in trackers:
+        for side, tracker in enumerate(trackers):
             triple = tracker.advance(index, bars, rise, breakout, context, True)
-            for signal in (tracker.double.rows[-1]['signal'], triple):
+            family = [tracker.double.rows[-1]['signal'], triple]
+            if rounded:
+                cur = rounded[side].advance(index, bars, rise, breakout, context, True, family)
+                family.append(cur)
+                if cur and rounded_days is not None:
+                    rounded_days[(day, cur['id'])] = cur
+            for signal in family:
                 structures.append(signal)
                 if not signal or signal['occurred_on'] != day:
                     continue
@@ -226,8 +236,6 @@ def _structure(p, kind, day, e, original):
     top = 'top' in e['structure_id'].split(':')[0]
     tests = e.get('tests') or [e['first_high' if top else 'first_low'], e['retry_high' if top else 'retry_low']]
     anchors = [point['date'] for point in tests]
-    bar = p.at(day)
-    before = p.previous(day)
     field, extremum = ('low', min) if top else ('high', max)
     turning = []
     for first, second in zip(anchors, anchors[1:]):
@@ -240,29 +248,57 @@ def _structure(p, kind, day, e, original):
     yield 'neckline_from_intervening_bars', _same(neck, e['neckline']['price']) and _same(getattr(p.at(e['neckline']['date']), field), neck)
     yield 'test_extremes_and_dates', (anchors[-1] <= day and tests[0]['date'] < tests[0]['confirmed_on'] <= day
         and all(_same(point['price'], getattr(p.at(point['date']), 'high' if top else 'low')) for point in tests))
+    yield from _lifecycle(p, kind, day, e, original, top, neck, anchors[-1], tests[0]['price'])
+
+
+def _rounded(p, kind, day, e, original):
+    from research.integration_audit.rounded import LIMITS, SIZE, _measure
+    start, detected = e['formation_start'], e['detected_on']
+    window = p.bars[p.index[start]:p.index[detected]+1]
+    yield 'rounded_formation_dates', len(window) == SIZE and detected <= day
+    if len(window) != SIZE:
+        return
+    top = e['pattern'] == 'rounded_top'
+    geometry, metrics, held = _measure(window, top)
+    yield 'rounded_formation_prices', all(geometry.values()) and held
+    neck = metrics['boundary']
+    extreme = metrics['extreme_price']
+    yield 'rounded_neckline_anchor', e['neckline']['date'] == start and _same(neck, e['neckline']['price'])
+    yield 'rounded_extreme_anchor', (start <= e['extreme']['date'] <= detected and _same(extreme, e['extreme']['price'])
+                                     and _same(getattr(p.at(e['extreme']['date']), 'high' if top else 'low'), extreme))
+    yield 'rounded_issued_close', _same(e['close'], p.at(day).close) and _same(e['detected_close'], p.at(detected).close)
+    if kind in LIMITS:
+        yield 'rounded_stage_deadline', e['valid_through'] == (date.fromisoformat(day) + timedelta(days=LIMITS[kind])).isoformat()
+    yield from _lifecycle(p, kind, day, e, original, top, neck, detected, extreme, rounded=True)
+
+
+def _lifecycle(p, kind, day, e, original, top, neck, observed, initial, *, rounded=False):
+    bar, before = p.at(day), p.previous(day)
     opening = e.get('breakout_on') or e.get('breakdown_on')
-    ref = neck if opening else tests[0]['price']
+    ref = neck if opening else initial
     yield 'structure_reference_price', _same(e['reference_price'], ref)
     if kind in ('double_bottom_confirmed', 'double_top_confirmed', 'confirmed', 'long_exit'):
         crossed = before and (before.close >= neck > bar.close if top else before.close <= neck < bar.close)
-        yield 'neckline_close_down' if top else 'neckline_close_up', bool(crossed and anchors[-1] < day)
+        yield 'neckline_close_down' if top else 'neckline_close_up', bool(crossed and observed < day)
     elif kind in ('neckline_retest', 'neckline_retest_short', 'candidate'):
         if top:
             yield 'neckline_short_retest', p.short_retest(opening, e.get('retest_on'), day, lambda _: (neck, neck))
         else:
-            yield 'neckline_long_retest', bool(opening and opening < day and bar.low <= neck <= bar.high and bar.close >= neck)
+            yield 'neckline_long_retest', bool(opening and opening < day and bar.low <= neck <= bar.high and bar.close >= neck
+                                               and (not rounded or e['retest_on'] == day))
     elif kind in ('invalidated', 'false_break', 'false_breakdown', 'false_breakout'):
         yield 'neckline_invalidated_short' if top else 'neckline_invalidated_long', bar.close >= neck if top else bar.close < neck
     elif kind in ('broken', 'low_broken', 'high_broken'):
-        yield 'formation_invalidated', bar.close > ref * 1.01 if top else bar.close < ref
+        ceiling = ref if rounded else ref * 1.01
+        yield 'formation_invalidated', bar.close > ceiling if top else bar.close < ref
     elif kind == 'expired':
         prior = [r[3] for r in original.get(e['previous_id'], ()) if r[0] == e['structure_id'].split(':')[0]]
         if not prior or not prior[0]['valid_through']:
             yield 'structure_expiry', 'insufficient'
         else:
             previous = prior[0]
-            origin = anchors[-1] if previous['kind'] in ('high_retry', 'high_retry_failed', 'low_retry', 'watch') else previous['occurred_on']
-            limit = 12 if origin == anchors[-1] else 8
+            origin = observed if previous['kind'] in ('high_retry', 'high_retry_failed', 'low_retry', 'watch') else previous['occurred_on']
+            limit = 12 if origin == observed else 8
             yield 'structure_expiry', (p.index[day] == p.index[origin] + limit + 1
                 and p.previous(day).open_time.date().isoformat() == previous['valid_through'])
 
@@ -388,11 +424,25 @@ def audit_timeline(frame, rows, versions=()):
     if rows and not any(v['known_from'] <= rows[-1]['date'] and v['through'] >= rows[0]['date'] for v in versions):
         ledger.record(rows[0]['date'], 'manual_drawing_coordinates', 'insufficient')
     conflicting = {r['date']: r for r in rows if r['decision']['stage'] == 'conflict'}
-    original = _originals(frame, versions, conflicting, ledger)
+    rounded_days = {}
+    original = _originals(frame, versions, conflicting, ledger, rounded_days)
     seen, examined = set(), set()
     for row in rows:
         for signal in row['signals']:
             day = signal['occurred_on']
+            if shape := signal.get('rounded'):
+                cur = rounded_days.get((row['date'], shape['event_id']))
+                ledger.record(row['date'], 'rounded_current_source', bool(cur and cur['id'] in signal['source_ids']))
+                if cur:
+                    ledger.record(row['date'], 'rounded_displayed_geometry',
+                                  (shape['pattern'], shape['structure_id'], shape['started_on'], shape['detected_on'],
+                                   shape['detected_close'], shape['boundary_on'], shape['boundary_price'], shape['extreme'],
+                                   shape['phases']) == (cur['pattern'], cur['structure_id'], cur['formation_start'],
+                                   cur['detected_on'], cur['detected_close'], cur['neckline']['date'], cur['neckline']['price'],
+                                   cur['extreme'], cur['phases']))
+                    ledger.record(row['date'], 'rounded_displayed_stage_prices_dates',
+                                  (shape['confirmed_on'], shape['retest_on'], shape['issued_close'])
+                                  == (cur['breakout_on'], cur['retest_on'], cur['close']))
             key = (signal['id'], day, signal['stage'])
             if key in seen:
                 continue
@@ -424,6 +474,8 @@ def audit_timeline(frame, rows, versions=()):
                 examined.add(check_key)
                 if source in ('rise', 'rapid_drop', 'breakout'):
                     check = {'rise': _rise, 'rapid_drop': _drop, 'breakout': _breakout}[source](p, kind, day, event)
+                elif source.startswith('rounded-'):
+                    check = _rounded(p, kind, day, event, original)
                 else:
                     check = _structure(p, kind, day, event, original)
                 for rule, outcome in check:

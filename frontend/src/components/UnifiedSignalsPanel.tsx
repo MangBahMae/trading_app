@@ -4,6 +4,7 @@ import {
 } from "../api/unifiedSignals";
 import styles from "./RapidDropPanel.module.css";
 import layout from "./RiseResponsePanel.module.css";
+import { dateToDayNumber } from "./chart/timeAxis";
 
 const price = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 6 });
 const slopePercent = new Intl.NumberFormat("ko-KR", { style: "percent", maximumFractionDigits: 3, signDisplay: "exceptZero" });
@@ -103,21 +104,28 @@ function RoundedEvidence({ rounded }: { rounded: RoundedStructure }) {
   </div>;
 }
 
-function EventEvidence({ event }: { event: UnifiedEvent }) {
+function eventTiming(event: UnifiedEvent, selectedDay: string) {
+  const selected = dateToDayNumber(selectedDay), issued = dateToDayNumber(event.occurred_on);
+  const age = selected !== null && issued !== null && selected >= issued ? ` · ${selected - issued}봉 경과` : "";
+  return `${statuses[event.status]} · ${event.occurred_on} ${event.status === "ended" ? "종료" : "발행"}${age}`;
+}
+
+function EventEvidence({ event, date, singleBar }: { event: UnifiedEvent; date: string; singleBar: boolean }) {
   const retestOn = event.retest_on ?? event.rounded?.retest_on;
   const retest = retestOn ? `재시험일 ${retestOn}` : null;
   return <li className={styles.signal} data-event-id={event.id} data-rounded-pattern={event.rounded?.pattern}>
     <div>{event.label}</div>
-    <div>{event.occurred_on} 발생 · {stages[event.stage]} · {statuses[event.status]}</div>
+    <div>{stages[event.stage]} · {eventTiming(event, date)}</div>
     {event.sources.length > 0 && <div>출처 · {event.sources.map((source) => sourceNames[source] ?? source).join(" · ")}</div>}
     {event.reference_price !== null && <div>기준 가격 {price.format(event.reference_price)}</div>}
     {event.rounded && <RoundedEvidence rounded={event.rounded} />}
     {event.rounded?.retest_on && event.retest_on && event.rounded.retest_on !== event.retest_on &&
       <div>둥근 구조 재시험일 {event.rounded.retest_on}</div>}
-    {event.invalidation && <div>무효 조건 · {event.invalidation}</div>}
+    {event.invalidation && <div>{event.stage === "watch" ? "관찰 해제 조건" : "무효 조건"} · {event.invalidation}</div>}
     {retest && <div>{retest}</div>}
-    {event.valid_through ? <div>유효 기한 {event.valid_through} 마감까지</div>
-      : event.status !== "ended" && event.stage !== "none" && <div>원본에 고정 기한 없음</div>}
+    {singleBar ? <div>당일 마감에만 표시하는 관찰</div>
+      : event.valid_through ? <div>유효 기한 {event.valid_through} 마감까지</div>
+      : event.status !== "ended" && event.stage !== "none" && <div>{event.status === "maintained" && "선택일에도 유지 · "}원본에 고정 기한 없음</div>}
     {event.evidence.filter((line) => line !== retest).map((line) => <div key={line}>{line}</div>)}
     <div className={styles.meta}>대표 사건 ID · {event.id}</div>
     {event.source_ids.length > 0 && <div className={styles.meta}>원본 사건 ID · {event.source_ids.join(" · ")}</div>}
@@ -146,7 +154,8 @@ function Evidence({ data }: { data: UnifiedSignalsResponse }) {
       if (!events.length) return null;
       return <div key={direction}>
         <h4>{title}</h4>
-        <ul aria-label={title} className={styles.list}>{events.map((event) => <EventEvidence key={event.id} event={event} />)}</ul>
+        <ul aria-label={title} className={styles.list}>{events.map((event) => <EventEvidence key={event.id} event={event}
+          date={data.date} singleBar={explanations?.single_bar_ids?.includes(event.id) ?? false} />)}</ul>
       </div>;
     })}
     {data.decision.event_ids.length > 0 && <div className={styles.meta}>대표 판단 근거 ID · {data.decision.event_ids.join(" · ")}</div>}
@@ -182,14 +191,19 @@ function Summary({ data }: { data: UnifiedSignalsResponse }) {
         {data.cautions.join(" · ") || "해당 없음"}
       </dd></div>
       {primary && !missingSource && decision.stage !== "conflict" && decision.stage !== "unknown" &&
-        <div><dt>사건 상태</dt><dd>{statuses[primary.status]} · {primary.occurred_on} 발생</dd></div>}
+        <div><dt>사건 상태</dt><dd>{eventTiming(primary, data.date)}</dd></div>}
       {decision.stage === "none" && <div><dt>판단 이유</dt><dd>마감봉에서 유효한 방향 신호 없음</dd></div>}
       {decision.stage === "unknown" && <div><dt>보류 이유</dt><dd>{data.warnings.join(" · ") || "원본 판정 근거 미확인"}</dd></div>}
       {decision.stage === "conflict" && groups.slice(0, 2).map(([side, title]) => {
         const sameSide = contributors.filter((event) => event.direction === side);
         const first = sameSide[0];
-        return first && <div key={side}><dt>{title}</dt><dd>{first.label} · {statuses[first.status]}
-          {sameSide.length > 1 && ` 외 ${sameSide.length - 1}건`}</dd></div>;
+        const others = sameSide.slice(1);
+        const fresh = others.filter((event) => event.status === "new").length;
+        return first && <div key={side}><dt>{title}</dt><dd>{first.label}
+          <div className={styles.meta}>{stages[first.stage]} · {eventTiming(first, data.date)}</div>
+          {others.length > 0 && <div className={styles.meta}>그 외 {[
+            fresh > 0 && `신규 ${fresh}건`, others.length > fresh && `유지 ${others.length - fresh}건`,
+          ].filter(Boolean).join(" · ")}</div>}</dd></div>;
       })}
     </dl>
     <Evidence data={data} />
