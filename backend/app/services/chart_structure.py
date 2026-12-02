@@ -60,8 +60,12 @@ class DoubleBottom:
             return 'neckline_retest'
         return None
 
-    def shared_decision(self, kind, breakout_events):
-        """같은 돌파·가격·재시험일의 기존 판단은 원본 사건에 연결한다."""
+    def shared_decision(self, kind, rise_events, breakout_events):
+        """같은 스윙 저점 이탈이나 같은 돌파·가격·재시험일의 원본 사건에 연결한다."""
+        if kind == 'low_broken':
+            return next((e['id'] for e in rise_events
+                         if e['kind'] == 'support_break' and e.get('source') == 'swing_low'
+                         and e['pivot_date'] == self.first['date'] and e['price'] == self.first['price']), None)
         if kind == 'neckline_retest':
             for event in breakout_events:
                 if (event['type'] == 'long_candidate'
@@ -76,7 +80,7 @@ class DoubleBottom:
                          and self.last['linked_event_id'] in e['linked_ids']), None)
         return None
 
-    def issue(self, kind, index, bar, breakout_events, history_available):
+    def issue(self, kind, index, bar, rise_events, breakout_events, history_available):
         day = bar.open_time.date()
         date = day.isoformat()
         if kind == 'double_bottom_confirmed':
@@ -84,7 +88,7 @@ class DoubleBottom:
         structure_id = f"double-bottom:BTCUSDT:1d:{self.first['date']}:{self.retry['date']}"
         limit = STAGE_LIMITS.get(kind)
         floor = self.neckline['price'] if self.breakout_on else self.first['price']
-        linked = self.shared_decision(kind, breakout_events)
+        linked = self.shared_decision(kind, rise_events, breakout_events)
         was_candidate = self.last is not None and self.last['kind'] == 'neckline_retest'
         publication = 'linked' if linked else 'independent'
         if not history_available and (kind == 'neckline_retest' or was_candidate):
@@ -110,7 +114,10 @@ def _observe(index, bars, first, indices, eligible_from, drops):
     bar = bars[index]
     price = first['price']
     lower, upper = price * (1 - LOW_TOLERANCE), price * (1 + LOW_TOLERANCE)
-    if not lower <= bar.low <= upper or bar.close < price or bars[index - 1].close <= upper:
+    if bar.low > upper or bar.high < lower or bars[index - 1].close <= upper:
+        return None
+    # 허용 폭보다 깊은 꼬리만 남긴 회복은 두 저점의 유사성을 충족하지 않는다.
+    if bar.close >= price and bar.low < lower:
         return None
     between = bars[start + 1:index]
     if any(b.close < price or b.low < lower for b in between):
@@ -121,7 +128,7 @@ def _observe(index, bars, first, indices, eligible_from, drops):
     return DoubleBottom(first=dict(date=first['date'], price=price, confirmed_on=first['confirmed_on']),
                         neckline=dict(date=peak.open_time.date().isoformat(), price=float(peak.high)),
                         retry=dict(date=bar.open_time.date().isoformat(), price=float(bar.low)),
-                        after_drop=any(d.regime_phase in DROP_PHASES for d in drops[start:index + 1]))
+                        after_drop=any(d.regime_phase in DROP_PHASES for d in drops[start:index]))
 
 
 def build_timeline(frame, versions=(), *, history_available=True):
@@ -158,12 +165,12 @@ def build_timeline(frame, versions=(), *, history_available=True):
         elif facts['swing_lows']:
             pattern = _observe(index, bars, facts['swing_lows'][-1], indices, eligible_from, drops)
             if pattern is not None:
-                stage = 'low_retry'
+                stage = 'low_broken' if bar.close < pattern.first['price'] else 'low_retry'
 
         signal = None
         events = []
         if stage:
-            signal = pattern.issue(stage, index, bar, breakout['events'], history_available)
+            signal = pattern.issue(stage, index, bar, market['events'], breakout['events'], history_available)
             # 수동 후보와 동일하면 구조에는 연결만 남긴다. 이력 조회 실패 시 독립 후보 발행도 보류한다.
             if signal['publication'] == 'independent':
                 events.append(signal)

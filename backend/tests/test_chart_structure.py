@@ -57,12 +57,14 @@ def test_observation_close_confirmation_then_later_retest_and_invalidation():
 
 
 @pytest.mark.parametrize('test_low,test_close,expected', [
-    (99., 100., True), (101., 101., True), (98.99, 101., False),
-    (101.01, 102., False), (99.9, 99.99, False),
+    (99., 100., 'low_retry'), (101., 101., 'low_retry'), (98.99, 101., None),
+    (101.01, 102., None), (99.9, 99.99, 'low_broken'),
 ])
 def test_low_band_and_defended_close(test_low, test_close, expected):
     row = structure.build_timeline(bars(SETUP[:-1] + [(105, 106, test_low, test_close)]))[-1]
-    assert bool(row['events']) is expected
+    assert [e['kind'] for e in row['events']] == ([expected] if expected else [])
+    if expected == 'low_broken':
+        assert row['signal']['status'] == 'ended' and row['signal']['previous_id'] is None
 
 
 def test_lookalikes_need_a_rebound_and_separate_lows():
@@ -142,6 +144,18 @@ def test_new_first_low_can_start_a_separate_structure_after_failure():
     assert [s['first_low']['date'] for s in watches] == ['2022-01-03', '2022-01-12']
     assert watches[0]['structure_id'] != watches[1]['structure_id']
     assert rows[-1]['signal']['previous_id'] == watches[1]['id']
+
+
+def test_same_confirmed_swing_low_break_is_linked_to_rise_response():
+    # 앞선 95보다 높은 첫 저점 100은 기존 상승 대응에서도 이미 확인한 지지다.
+    prior = [(105, 106, 104, 105), (104, 105, 101, 103), (103, 104, 95, 99),
+             (99, 105, 98, 104), (104, 109, 102, 108), (108, 114, 106, 111)]
+    frame = bars(prior + SETUP[:-1] + [(105, 106, 99, 99.5)])
+    original, = [e for e in rise_response.build_timeline(frame)[-1]['events']
+                 if e['kind'] == 'support_break' and e.get('source') == 'swing_low']
+    row = structure.build_timeline(frame)[-1]
+    assert row['signal']['kind'] == 'low_broken' and row['signal']['linked_event_id'] == original['id']
+    assert row['signal']['first_low']['date'] == original['pivot_date'] and not row['events']
 
 
 def test_future_bars_and_later_drawings_preserve_each_closed_prefix():
