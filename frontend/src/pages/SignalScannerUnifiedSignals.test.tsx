@@ -118,7 +118,7 @@ describe("통합 롱·숏 요약", () => {
     const user = await load();
     expect(toggle()).toBeChecked();
     expect(await within(panel()).findByText("롱 후보 · 재시험 지지")).toBeVisible();
-    expect(within(panel()).getByText(`신규 · ${day} 발생`)).toBeVisible();
+    expect(within(panel()).getByText(`신규 · ${day} 발행 · 0봉 경과`)).toBeVisible();
     vi.mocked(getDashboard).mockRejectedValueOnce(new Error("시세 중단"));
     await user.click(screen.getByRole("button", { name: "데이터 새로고침" }));
     expect(await within(panel()).findByText("시세 갱신 실패 · 통합 판단 보류")).toBeVisible();
@@ -128,7 +128,7 @@ describe("통합 롱·숏 요약", () => {
       date_range: { ...dashboard.date_range, max: later } });
     fetchApi.mockResolvedValueOnce(Response.json(result(later, { signals: [{ ...candidate, status: "maintained" }] })));
     await user.click(screen.getByRole("button", { name: "데이터 새로고침" }));
-    expect(await within(panel()).findByText(`유지 · ${day} 발생`)).toBeVisible();
+    expect(await within(panel()).findByText(`유지 · ${day} 발행 · 1봉 경과`)).toBeVisible();
     expect(panel()).toHaveAttribute("data-date", later);
     expect(fetchApi.mock.calls.map(([url]) => new URL(String(url), "http://localhost").search)).toEqual([`?date=${day}`, `?date=${later}`]);
     await user.click(toggle());
@@ -212,6 +212,34 @@ describe("통합 롱·숏 요약", () => {
     await user.click(region.getByText("판정 근거와 원본 사건"));
     expect(within(region.getByRole("list", { name: "롱 방향 근거" })).getByText(candidate.label)).toBeVisible();
     expect(within(region.getByRole("list", { name: "숏 방향 근거" })).getByText(short.label)).toBeVisible();
+  });
+
+  it("같은 충돌에서 당일 회복과 714봉 유지된 숏 관찰의 발행일·해제 조건을 구분한다", async () => {
+    const date = "2024-01-26";
+    const recovery: UnifiedEvent = { ...candidate, id: "daily", source_ids: ["daily"], sources: ["rise"],
+      occurred_on: date, stage: "watch", label: "이탈 지지 종가 회복", reference_price: 41500,
+      valid_through: null, invalidation: null, retest_on: null, evidence: [] };
+    const old: UnifiedEvent = { ...recovery, id: "prior", source_ids: ["prior"],
+      direction: "short", label: "고점 재시도 실패", status: "maintained", occurred_on: "2022-02-11",
+      reference_price: 47990, invalidation: "종가 48469.9 초과" };
+    const data = result(date, { signals: [recovery, old], context: { ...result().context!, explanations: {
+      single_bar_ids: [recovery.id], support: null, resistance: null, evidence: [], cautions: [],
+      volume: { state: "average", current: 100, prior_mean: 100, ratio: 1, lookback: 3, label: "평균 거래량" },
+      slope: { direction: "flat", change: "steady", label: "횡보" },
+    } }, decision: { stage: "conflict", direction: "neutral",
+      label: "중립 · 롱·숏 근거 충돌", event_ids: [recovery.id, old.id] } });
+    render(<UnifiedSignalsPanel data={data} date={date} lastDate={date} observation loading={false} error={null} suspended={false} />);
+    const summary = within(panel().querySelector("dl")!);
+    expect(summary.getByText("관찰 · 신규 · 2024-01-26 발행 · 0봉 경과")).toBeVisible();
+    expect(summary.getByText("관찰 · 유지 · 2022-02-11 발행 · 714봉 경과")).toBeVisible();
+    await userEvent.click(screen.getByText("판정 근거와 원본 사건"));
+    const long = within(screen.getByRole("list", { name: "롱 방향 근거" }));
+    const short = within(screen.getByRole("list", { name: "숏 방향 근거" }));
+    expect(long.getByText("당일 마감에만 표시하는 관찰")).toBeVisible();
+    expect(long.queryByText(/고정 기한|해제 조건/)).toBeNull();
+    expect(short.getByText("기준 가격 47,990")).toBeVisible();
+    expect(short.getByText("관찰 해제 조건 · 종가 48469.9 초과")).toBeVisible();
+    expect(short.getByText("선택일에도 유지 · 원본에 고정 기한 없음")).toBeVisible();
   });
 
   it.each([

@@ -10,6 +10,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from research.rise_response.browser.check_chart import click_day
 from research.rise_response.browser.run_checks import ROOT, app, isolated, local_server
+from research.rise_response.validation import line
 from app.services import dashboard, unified_signals
 from app.services.unified_decisions import SOURCE_NAMES
 import test_chart_structure as bottom
@@ -91,11 +92,6 @@ def check(page, url, selections):
     expect(toggle).to_have_count(0)
     assert not SOURCE_PATHS.intersection(paths) and paths.count('/api/unified-signals') == len(selections)
     assert not errors, errors
-
-
-def line(identifier, price):
-    return dict(id=identifier, line_type='horizontal', price1=price, price2=None, time1=None, time2=None,
-                symbol='BTCUSDT', interval='1d', created_at='2022-01-01T00:00:00Z')
 
 
 def main():
