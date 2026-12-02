@@ -19,10 +19,11 @@ from triple_examples import frame_for, horizontal
 
 STAGES = ('watch', 'structure', 'long_candidate', 'short_candidate', 'long_exit', 'conflict', 'invalidated', 'expired', 'none', 'unknown')
 RETESTS = {'triple_bottom': 'long_candidate', 'triple_top': 'short_candidate'}
+ROUNDED = {'rounded_bottom': 'long_candidate', 'rounded_top': 'short_candidate'}
 SOURCES = {'rapid_drop': 'long_candidate', 'double_bottom': 'long_candidate', 'double_top': 'short_candidate', **RETESTS}
 
 
-def choose(rows):
+def choose(rows, *, rounded=False):
     # 각 대표 단계와 구조 재시험의 가장 최근 사례. 같은 날은 한 번만 클릭한다.
     picks = {rows[-1]['date']: ['마지막 마감일']}
     for stage in STAGES:
@@ -36,7 +37,60 @@ def choose(rows):
             picks.setdefault(row['date'], []).append(pattern)
             if pattern in RETESTS:
                 triples.add(pattern)
+    if rounded:
+        for pattern, candidate in ROUNDED.items():
+            for stage in ('watch', 'structure', candidate):
+                row = next((r for r in reversed(rows) if any(pattern in s['sources'] and s['stage'] == stage
+                                                             and s['status'] == 'new' for s in r['signals'])), None)
+                if row:
+                    picks.setdefault(row['date'], []).append(f'{pattern}/{stage}')
     return picks, triples
+
+
+def check_explanations(details, data, display_price):
+    context = data['context'].get('explanations')
+    assert bool(context) == dashboard.feature_flags.ENABLE_SIGNAL_CONTEXT_EXPLANATIONS
+    if not context:
+        return
+    for key in ('slope', 'volume'):
+        expect(details).to_contain_text(context[key]['label'])
+    for key, name in [('resistance', '상위 저항'), ('support', '하위 지지')]:
+        item = context[key]
+        if item:
+            expect(details).to_contain_text(f"{name} {display_price(item['price'])} · {item['source']}")
+            expect(details).to_contain_text(f"종가에서 {display_price(item['distance'])} USDT ({display_price(item['distance_pct'])}%)")
+            if item['source_id']:
+                expect(details).to_contain_text(f"근거 ID · {item['source_id']}")
+        else:
+            expect(details).to_contain_text(f'당시 확인된 {name} 없음')
+    for text in context['evidence']:
+        expect(details).to_contain_text(text)
+    for text in set(context['cautions']) - set(data['cautions']):
+        expect(details).to_contain_text('주의 · ' + text)
+
+
+def check_rounded(card, item, display_price):
+    shape = item.get('rounded')
+    if not shape:
+        return
+    assert dashboard.feature_flags.ENABLE_ROUNDED_STRUCTURE and shape['pattern'] in item['sources']
+    bottom = shape['pattern'] == 'rounded_bottom'
+    title = '둥근 바닥' if bottom else '둥근 천장'
+    group = card.get_by_role('group', name=title + ' 형성 과정')
+    expect(group).to_contain_text('형성 시작 ' + shape['started_on'])
+    expect(group).to_contain_text(f"최초 탐지 {shape['detected_on']} · 종가 {display_price(shape['detected_close'])}")
+    expect(group).to_contain_text(f"{'상단' if bottom else '하단'} 경계 {display_price(shape['boundary_price'])} · {shape['boundary_on']}")
+    expect(group).to_contain_text('이 단계의 발행 종가 ' + display_price(shape['issued_close']))
+    expect(group).to_contain_text('구조 ID · ' + shape['structure_id'])
+    if shape['confirmed_on']:
+        expect(group).to_contain_text(f"경계 종가 {'돌파' if bottom else '이탈'} 확인 {shape['confirmed_on']}")
+    if shape['retest_on']:
+        expect(card).to_contain_text('재시험일 ' + shape['retest_on'])
+    for phase in shape['phases']:
+        expect(group).to_contain_text(f"{phase['start_on']} ~ {phase['end_on']} · {display_price(phase['start_price'])} → "
+                                      f"{display_price(phase['end_price'])} ({display_price(phase['change_pct'])}%)")
+    if item['related_ids']:
+        expect(card).to_contain_text('연결 사건 ID · ' + ' · '.join(item['related_ids']))
 
 
 def verify_display(panel, data):
@@ -72,6 +126,10 @@ def verify_display(panel, data):
     for heading in ('지지·저항선, 존, 추세선', '기울기', 'EMA, 캔들패턴, 거래량', '차트 구조'):
         expect(details.get_by_role('heading', name=heading, exact=True)).to_be_visible()
     format_price = "v => new Intl.NumberFormat('ko-KR', {maximumFractionDigits: 6}).format(v)"
+    def display_price(value):
+        return panel.page.evaluate(format_price, value)
+
+    check_explanations(details, data, display_price)
     for swing in data['context']['swing_slopes']:
         name = '고점' if swing['kind'] == 'high' else '저점'
         rate = swing['price_per_bar']
@@ -82,6 +140,7 @@ def verify_display(panel, data):
         expect(details).to_contain_text(level)
     for card in cards.all():
         item = by_id[card.get_attribute('data-event-id')]
+        check_rounded(card, item, display_price)
         expect(card.get_by_text('원본 사건 ID · ' + ' · '.join(item['source_ids']), exact=True)).to_be_visible()
         if item['reference_price'] is not None:
             number = panel.page.evaluate(format_price, item['reference_price'])
@@ -94,6 +153,7 @@ def verify_display(panel, data):
             expect(card.get_by_text('무효 조건 · ' + item['invalidation'], exact=True)).to_be_visible()
         else:
             expect(card.get_by_text('무효 조건 · ', exact=False)).to_have_count(0)
+    assert panel.evaluate('e => e.scrollWidth <= e.clientWidth + 1')
     details.locator('summary').click()
 
 
@@ -119,7 +179,7 @@ def check_refresh(page, url, latest_day, panel=None):
     expect(selected).to_have_text(latest_day)
     if panel is not None:
         expect(panel).to_have_attribute('data-date', latest_day)
-    print(f'고정 시세 새로고침 503 → 200 · {latest_day} 유지 · 복구 안내 해제', flush=True)
+    print(f'시세 새로고침 503 → 200 · {latest_day} 유지 · 복구 안내 해제', flush=True)
 
 
 def check_observation(page, url, days, rows, source):
@@ -139,8 +199,7 @@ def check_observation(page, url, days, rows, source):
     verify_display(panel, first.value.json())
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     assert panel.evaluate('e => e.scrollWidth <= e.clientWidth + 1')
-    if source == 'fixed':
-        check_refresh(page, url, last, panel)
+    check_refresh(page, url, last, panel)
     page.get_by_role('radio', name='최근 3개월').click()
     recent = days[-91:]
     target = next((r['date'] for r in reversed(rows[-91:-1]) if r['decision']['stage'] != rows[-1]['decision']['stage']), days[-2])
@@ -184,7 +243,7 @@ def check_observation(page, url, days, rows, source):
 
 
 def verify_chart(browser, frame, rows, picks, *, source, lines=()):
-    synthetic = source in RETESTS
+    synthetic = source in RETESTS or source in ROUNDED
     tier = 'C' if synthetic else 'B'
     category = 'synthetic_demo' if synthetic else ('fixed_fixture' if source == 'fixed' else 'market')
     with isolated(source, fixture=(frame, lines)), ExitStack() as stack:
@@ -194,7 +253,9 @@ def verify_chart(browser, frame, rows, picks, *, source, lines=()):
         stack.enter_context(patch.object(flags, 'ENABLE_UNIFIED_SIGNALS', True))
         stack.enter_context(patch.object(unified_signals, 'DATA_SOURCE', category))
         url = stack.enter_context(local_server())
-        page = browser.new_page(viewport={'width': 3600, 'height': 1050}, service_workers='block')
+        # 수년치 시세는 넓은 차트로 개별 봉을 고르고, 짧은 구조 사례는 실제 사용 크기로 직접 클릭한다.
+        width, height = {'rounded_bottom': (1366, 768), 'rounded_top': (1920, 1080)}.get(source, (3600, 1050))
+        page = browser.new_page(viewport={'width': width, 'height': height}, service_workers='block')
         stack.callback(page.close)
         paths, errors = [], []
 
@@ -254,8 +315,19 @@ def verify_chart(browser, frame, rows, picks, *, source, lines=()):
             if not synthetic:
                 assert '당시 수동 도형 이력 미확인' in data['context']['levels']
             verify_display(panel, data)
+            rounded = [s for s in data['signals'] if s.get('rounded')]
+            if source in ROUNDED:
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                matches = [s for s in rounded if source in s['sources']]
+                if '탐지 전' in reasons:
+                    assert not matches
+                else:
+                    assert len(matches) == 1 and matches[0]['stage'] in reasons, (source, day, reasons, matches)
+                    if matches[0]['stage'] == ROUNDED[source]:
+                        assert len(matches[0]['source_ids']) > 1 and len(matches[0]['sources']) > 1, (source, day, matches)
             print(json.dumps(dict(source=source, tier=tier, day=day, selection=reasons, market=data['market']['label'],
                                   stage=data['decision']['stage'], decision=data['decision']['label'], cautions=data['cautions'],
+                                  rounded=[(s['rounded']['pattern'], s['stage'], len(s['sources'])) for s in rounded],
                                   events=len(data['signals']), source_ids_checked=sum(len(s['source_ids']) for s in data['signals']),
                                   conditions_checked=sum(bool(s['invalidation']) for s in data['signals'])), ensure_ascii=False), flush=True)
         with page.expect_response(lambda r: urlsplit(r.url).path == '/api/dashboard/weekly') as weekly:
@@ -276,10 +348,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--channel', default='msedge')
     parser.add_argument('--source', choices=('fixed', 'latest', 'both'), default='both')
+    parser.add_argument('--plan-completion', action='store_true', help='둥근 구조 및 확대 설명을 켜고 합성 양방향도 비교')
     args = parser.parse_args()
     app.mount('/', StaticFiles(directory=ROOT / 'frontend/dist', html=True))
     real_triples = set()
-    with sync_playwright() as pw:
+    with sync_playwright() as pw, ExitStack() as flags:
+        for name in ('ENABLE_ROUNDED_STRUCTURE', 'ENABLE_SIGNAL_CONTEXT_EXPLANATIONS'):
+            flags.enter_context(patch.object(dashboard.feature_flags, name, args.plan_completion))
         browser = pw.chromium.launch(channel=args.channel, headless=True)
         try:
             print(f'브라우저 {args.channel} {browser.version}', flush=True)
@@ -288,7 +363,7 @@ def main():
                 print(json.dumps(stats, ensure_ascii=False), flush=True)
                 validate(stats, latest=source == 'latest')
                 rows = unified_signals.build_timeline(frame)
-                picks, triples = choose(rows)
+                picks, triples = choose(rows, rounded=args.plan_completion)
                 verify_chart(browser, frame, rows, picks, source=source)
                 real_triples.update(triples)
             # 실제 시세에서 확인되지 않은 트리플 넥라인 재시험만 합성 시세/도형으로 보완한다.
@@ -299,6 +374,27 @@ def main():
                 rows = unified_signals.build_timeline(frame, [horizontal(level)])
                 row = next(r for r in rows if any(pattern in e['sources'] and e['stage'] == RETESTS[pattern] for e in r['signals']))
                 verify_chart(browser, frame, rows, {row['date']: [pattern]}, source=pattern, lines=[line(7, level)])
+            if args.plan_completion:
+                from rounded_examples import frame_for as rounded_frame
+                for pattern, level in [('rounded_bottom', 111.), ('rounded_top', 109.)]:
+                    frame = rounded_frame(pattern)
+                    if 'close_time' not in frame:
+                        frame['close_time'] = frame.open_time + pd.Timedelta(days=1, milliseconds=-1)
+                    rows = unified_signals.build_timeline(frame, [horizontal(level)])
+                    picks = {'2022-01-16': ['탐지 전']}
+                    for row in rows:
+                        for event in row['signals']:
+                            if pattern in event['sources'] and event['status'] != 'maintained':
+                                picks.setdefault(row['date'], []).append(event['stage'])
+                    covered = {stage for choices in picks.values() for stage in choices}
+                    assert {'watch', 'structure', ROUNDED[pattern], 'invalidated'} <= covered, (pattern, covered)
+                    verify_chart(browser, frame, rows, picks, source=pattern, lines=[line(7, level)])
+                    # 넥라인을 넘지 못한 관찰이 마지막 유효일 다음에 실제 만료 카드로 바뀌는지 확인한다.
+                    waiting = rounded_frame(pattern, [(106.5, 107., 105., 106.5)] * 13)
+                    waiting['close_time'] = waiting.open_time + pd.Timedelta(days=1, milliseconds=-1)
+                    waiting_rows = unified_signals.build_timeline(waiting, [horizontal(level)])
+                    verify_chart(browser, waiting, waiting_rows, {waiting_rows[-1]['date']: ['expired']},
+                                 source=pattern, lines=[line(7, level)])
         finally:
             browser.close()
 

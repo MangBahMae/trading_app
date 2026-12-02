@@ -17,7 +17,7 @@ npm.cmd --prefix frontend ci
 
 휴대용 Node를 쓰려면 `--node "C:\Tools\node.exe"`를 추가한다. 8000 또는 5173 포트가 사용 중이면 실행기가 중단하고 해당 포트를 알려준다. [백엔드 상태](http://127.0.0.1:8000/health)에서 서버를 확인할 수 있다.
 
-실행기는 백엔드 프로세스에 `CCX_ENABLE_UNIFIED_SIGNALS=1`과 `CCX_ENABLE_BREAKOUT_RETEST=1`을 지정한다. 첫 설정은 통합 조회, 둘째는 이후 도형 편집 시 이력 기록을 활성화한다. 기록은 개별 패널의 표시 여부와 독립적이다. 사용 URL의 `?view=observation`은 일봉 통합 패널을 열어 준다. 기본 URL과 전역 실험 기본값은 OFF다.
+실행기는 백엔드 프로세스에 `CCX_ENABLE_UNIFIED_SIGNALS=1`(통합 조회), `CCX_ENABLE_BREAKOUT_RETEST=1`(이후 도형 편집 이력), `CCX_ENABLE_ROUNDED_STRUCTURE=1`(둥근 구조), `CCX_ENABLE_SIGNAL_CONTEXT_EXPLANATIONS=1`(확장 근거)을 지정한다. 기록은 개별 패널의 표시 여부와 독립적이다. 사용 URL의 `?view=observation`은 일봉 통합 패널을 열어 준다. 기본 URL과 전역 실험 기본값은 OFF다.
 
 ## 차트 읽기
 
@@ -28,13 +28,13 @@ npm.cmd --prefix frontend ci
 | 지지·저항선 | `rise_support`, `breakout_retest`의 수평선 위치와 종가 이탈·회복, 후속 재시험 | `context.levels`에 가격·위치·접촉 OHLC, `signals`에 원본 사건. 합성 수평선 재시험·후보 유지 검사 |
 | 지지·저항 존 | `zone_signals`의 기간·상하단·접촉·스윕과 버전별 최초 관찰 | 위치 상세와 캔들 반응. 관찰 전날 종가로 새 존의 이탈이 생기지 않는 사례 검사 |
 | 추세선 | `rise_support`, `breakout_retest`가 이용하는 두 점과 해당 날짜의 투영 가격 | 선 위·아래 위치 및 원본 사건. 등록 전·새 버전 이전·별도 봉 재시험을 합성으로 검증 |
-| 차트 구조 | `chart_structure`, `double_top`, `triple_structure`의 관찰·넥라인 확인·후속 재시험 | 더블·트리플 출처, `retest_on`, 후보·무효·만료. 양방향 수명과 공유 사건 ID 검사 |
+| 차트 구조 | `chart_structure`, `double_top`, `triple_structure`, `rounded_structure`의 관찰·경계 확인·후속 재시험 | 더블·트리플·둥근 구조 출처와 실제 재시험일. 둥근 구조는 형성 시작일·최초 탐지일·4구간·발행 당시 종가를 보존 |
 | 기울기 | `ccx_rapid_drop`의 최근·직전 종가 로그 기울기와 `rise_market`이 이미 확정한 고점·저점 쌍 | 속도·둔화 및 `context.swing_slopes`의 USDT/봉, 기준점·확정일. 후속 봉 전에는 근거가 생기지 않는지 검사 |
-| 캔들패턴 | `candle_patterns`와 급락 엔진의 당일 반전·존 반응 | 캔들 모양과 원본 사건 근거. 위치 조건과 실제 원본 후보를 합성·골든 데이터로 대조 |
+| 캔들패턴 | `candle_patterns`의 일봉 도지·망치형·역망치형과 `pipeline.daily_candle_signals`의 매물소진·장악형 하락 | 해당일의 존 접촉·후보 방향과 비교. 장악형의 시세분출 필터 보존. 주봉 양방향 장악형은 주봉 전용 규칙 |
 | 거래량 | 급락 엔진의 직전 봉 평균 대비 배수, 장대봉·거래량에 근거한 자동 지지 | 거래량 배수·결측 표시. 기준 생성과 실제 가격 반응 후 후보를 구분해 검사 |
 | EMA20·50·200 | `unified_context`의 종가 위치와 방향, `rise_support`의 EMA50·200 접촉·거부 | EMA 값·방향과 반대 근거. 배열만으로 후보가 생성되지 않는 회귀 검사 |
 
-모든 행은 같은 `GET /api/unified-signals?date=YYYY-MM-DD` 응답과 일봉 통합 패널로 연결된다. 대표 판단은 원본 사건의 활성 상태·단계·방향과 연결 ID를 사용한다. 지표 개수를 점수로 더하지 않는다. 실가격에서 당시 실제 도형 이력을 확보하지 못한 기간은 검증 자료 부족이다. 둥근 구조와 새 패턴·종목·시간봉, 모의계좌·자동주문, 수익률 최적화는 보류 범위다.
+모든 행은 같은 `GET /api/unified-signals?date=YYYY-MM-DD` 응답과 일봉 통합 패널로 연결된다. 확장 근거에는 가장 가까운 위·아래 경계의 출처와 종가 대비 USDT·% 거리, 기울기 가속·둔화·전환, 당일 거래량의 비교 기준이 표시된다. 대표 판단은 원본 사건의 활성 상태·단계·방향과 연결 ID를 사용한다. 실가격에서 당시 실제 도형 이력을 확보하지 못한 기간은 검증 자료 부족이다. 새 종목·시간봉, 모의계좌·자동주문, 수익률 최적화는 범위 밖이다. [둥근 구조의 관찰·확인 기준과 재현 방법](research/plan_completion/HANDOFF.md)
 
 ## 개인 데이터 백업과 복원
 

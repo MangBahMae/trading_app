@@ -1,0 +1,165 @@
+{
+  "baseline": "a650f763746c81415a820f3a20d4c12b44cfa179",
+  "source": "fixed",
+  "price_data": {
+    "checked_at": "2026-12-02T14:29:33.376335+00:00",
+    "expected_latest": "2026-12-01",
+    "first": "2022-01-01",
+    "latest": "2026-10-28",
+    "close_time": "2026-10-28T23:59:59.999000+00:00",
+    "closed_bars": 1762,
+    "lag_days": 34,
+    "hours_since_close": 830.493,
+    "missing_dates": [],
+    "duplicates": 0,
+    "sorted": true,
+    "open_aligned": true,
+    "close_aligned": true,
+    "unclosed": 0,
+    "invalid_ohlc": 0,
+    "invalid_volume": 0,
+    "source": "fixed",
+    "tier": "B",
+    "updated_at": null
+  },
+  "result": {
+    "bars": 1762,
+    "first": "2022-01-01",
+    "last": "2026-10-28",
+    "baseline_off_changed": [],
+    "decisions": {
+      "watch": 590,
+      "structure": 25,
+      "long_candidate": 1,
+      "short_candidate": 685,
+      "long_exit": 38,
+      "invalidated": 6,
+      "expired": 1,
+      "conflict": 343,
+      "unknown": 1,
+      "none": 72
+    },
+    "candidates": {
+      "long": {
+        "first_issues": 7,
+        "maintained_rows": 14,
+        "maintained_days": 14
+      },
+      "short": {
+        "first_issues": 35,
+        "maintained_rows": 1482,
+        "maintained_days": 884
+      }
+    },
+    "integrity": {
+      "duplicate_id": 0,
+      "duplicate_alias": 0,
+      "duplicate_representative": 0,
+      "missing_representative": 0,
+      "missing_source": 0,
+      "missing_or_future_event_date": 0,
+      "missing_price": 16,
+      "missing_candidate_or_structure_price": 0,
+      "invalid_price": 0,
+      "reappeared_ended_candidate": 0,
+      "candidate_republished": 0,
+      "invalid_conflict": 0,
+      "missed_conflict": 0
+    },
+    "missing_fixed_prices": {
+      "rapid_drop/watch": 16
+    },
+    "rounded": {
+      "issues": {},
+      "maintained_rows": {},
+      "issue_dates": {}
+    },
+    "changed": {
+      "representative": {
+        "days": 0,
+        "ranges": []
+      },
+      "headline": {
+        "days": 0,
+        "ranges": []
+      },
+      "sources": {
+        "days": 0,
+        "ranges": []
+      },
+      "explanation": {
+        "days": 1762,
+        "ranges": [
+          "2022-01-01..2026-10-28"
+        ]
+      },
+      "market_label": {
+        "days": 76,
+        "ranges": [
+          "2022-02-02",
+          "2022-02-11",
+          "2022-02-17..2022-02-18",
+          "2022-03-03..2022-03-04",
+          "2022-03-11",
+          "2022-03-31",
+          "2022-04-06",
+          "2022-04-22",
+          "2022-04-30",
+          "2022-05-06",
+          "2022-06-01..2022-06-02",
+          "2022-06-17",
+          "2022-08-27",
+          "2022-09-06",
+          "2022-09-13..2022-09-14",
+          "2022-11-13",
+          "2022-11-21",
+          "2022-12-16",
+          "2023-02-09..2023-02-10",
+          "2023-03-03..2023-03-04",
+          "2023-04-20",
+          "2023-05-08",
+          "2023-06-05",
+          "2023-08-31..2023-09-01",
+          "2023-11-21",
+          "2023-12-11",
+          "2024-01-13",
+          "2024-01-18",
+          "2024-01-22",
+          "2024-03-15",
+          "2024-03-22",
+          "2024-04-02..2024-04-03",
+          "2024-04-13",
+          "2024-05-01",
+          "2024-07-03",
+          "2024-08-15",
+          "2024-08-27",
+          "2024-11-01",
+          "2024-12-10",
+          "2024-12-18..2024-12-19",
+          "2024-12-27",
+          "2025-01-08",
+          "2025-02-05",
+          "2025-02-25",
+          "2025-03-04",
+          "2025-03-07..2025-03-08",
+          "2025-04-06..2025-04-07",
+          "2025-06-12",
+          "2025-08-15",
+          "2025-08-25",
+          "2025-10-11",
+          "2025-11-04",
+          "2025-11-12",
+          "2025-12-05",
+          "2026-01-29..2026-01-30",
+          "2026-02-11",
+          "2026-02-23",
+          "2026-03-06..2026-03-07",
+          "2026-03-18..2026-03-19",
+          "2026-03-27",
+          "2026-04-19",
+          "2026-06-02"
+        ]
+      }
+    }
+  }
+}

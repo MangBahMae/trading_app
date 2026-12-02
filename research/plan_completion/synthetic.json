@@ -1,0 +1,206 @@
+{
+  "baseline": "a650f763746c81415a820f3a20d4c12b44cfa179",
+  "source": "synthetic",
+  "rounded_bottom": {
+    "bars": 21,
+    "first": "2022-01-01",
+    "last": "2022-01-21",
+    "baseline_off_changed": null,
+    "decisions": {
+      "watch": 1,
+      "structure": 1,
+      "long_candidate": 2,
+      "short_candidate": 0,
+      "long_exit": 0,
+      "invalidated": 1,
+      "expired": 0,
+      "conflict": 0,
+      "unknown": 1,
+      "none": 15
+    },
+    "candidates": {
+      "long": {
+        "first_issues": 1,
+        "maintained_rows": 1,
+        "maintained_days": 1
+      },
+      "short": {
+        "first_issues": 0,
+        "maintained_rows": 0,
+        "maintained_days": 0
+      }
+    },
+    "integrity": {
+      "duplicate_id": 0,
+      "duplicate_alias": 0,
+      "duplicate_representative": 0,
+      "missing_representative": 0,
+      "missing_source": 0,
+      "missing_or_future_event_date": 0,
+      "missing_price": 0,
+      "missing_candidate_or_structure_price": 0,
+      "invalid_price": 0,
+      "reappeared_ended_candidate": 0,
+      "candidate_republished": 0,
+      "invalid_conflict": 0,
+      "missed_conflict": 0
+    },
+    "missing_fixed_prices": {},
+    "rounded": {
+      "issues": {
+        "rounded_bottom/watch": 1,
+        "rounded_bottom/confirmed": 1,
+        "rounded_bottom/candidate": 1,
+        "rounded_bottom/invalidated": 1
+      },
+      "maintained_rows": {
+        "rounded_bottom/candidate": 1
+      },
+      "issue_dates": {
+        "2022-01-17": [
+          "rounded_bottom/watch"
+        ],
+        "2022-01-18": [
+          "rounded_bottom/confirmed"
+        ],
+        "2022-01-19": [
+          "rounded_bottom/candidate"
+        ],
+        "2022-01-21": [
+          "rounded_bottom/invalidated"
+        ]
+      }
+    },
+    "changed": {
+      "representative": {
+        "days": 5,
+        "ranges": [
+          "2022-01-17..2022-01-21"
+        ]
+      },
+      "headline": {
+        "days": 5,
+        "ranges": [
+          "2022-01-17..2022-01-21"
+        ]
+      },
+      "sources": {
+        "days": 5,
+        "ranges": [
+          "2022-01-17..2022-01-21"
+        ]
+      },
+      "explanation": {
+        "days": 21,
+        "ranges": [
+          "2022-01-01..2022-01-21"
+        ]
+      },
+      "market_label": {
+        "days": 0,
+        "ranges": []
+      }
+    }
+  },
+  "rounded_top": {
+    "bars": 21,
+    "first": "2022-01-01",
+    "last": "2022-01-21",
+    "baseline_off_changed": null,
+    "decisions": {
+      "watch": 1,
+      "structure": 2,
+      "long_candidate": 0,
+      "short_candidate": 1,
+      "long_exit": 0,
+      "invalidated": 1,
+      "expired": 0,
+      "conflict": 0,
+      "unknown": 1,
+      "none": 15
+    },
+    "candidates": {
+      "long": {
+        "first_issues": 0,
+        "maintained_rows": 0,
+        "maintained_days": 0
+      },
+      "short": {
+        "first_issues": 1,
+        "maintained_rows": 0,
+        "maintained_days": 0
+      }
+    },
+    "integrity": {
+      "duplicate_id": 0,
+      "duplicate_alias": 0,
+      "duplicate_representative": 0,
+      "missing_representative": 0,
+      "missing_source": 0,
+      "missing_or_future_event_date": 0,
+      "missing_price": 0,
+      "missing_candidate_or_structure_price": 0,
+      "invalid_price": 0,
+      "reappeared_ended_candidate": 0,
+      "candidate_republished": 0,
+      "invalid_conflict": 0,
+      "missed_conflict": 0
+    },
+    "missing_fixed_prices": {},
+    "rounded": {
+      "issues": {
+        "rounded_top/watch": 1,
+        "rounded_top/confirmed": 1,
+        "rounded_top/candidate": 1,
+        "rounded_top/invalidated": 1
+      },
+      "maintained_rows": {
+        "rounded_top/confirmed": 1
+      },
+      "issue_dates": {
+        "2022-01-17": [
+          "rounded_top/watch"
+        ],
+        "2022-01-18": [
+          "rounded_top/confirmed"
+        ],
+        "2022-01-20": [
+          "rounded_top/candidate"
+        ],
+        "2022-01-21": [
+          "rounded_top/invalidated"
+        ]
+      }
+    },
+    "changed": {
+      "representative": {
+        "days": 5,
+        "ranges": [
+          "2022-01-17..2022-01-21"
+        ]
+      },
+      "headline": {
+        "days": 5,
+        "ranges": [
+          "2022-01-17..2022-01-21"
+        ]
+      },
+      "sources": {
+        "days": 5,
+        "ranges": [
+          "2022-01-17..2022-01-21"
+        ]
+      },
+      "explanation": {
+        "days": 21,
+        "ranges": [
+          "2022-01-01..2022-01-21"
+        ]
+      },
+      "market_label": {
+        "days": 0,
+        "ranges": []
+      }
+    }
+  }
+}
