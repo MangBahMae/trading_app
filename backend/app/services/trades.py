@@ -17,9 +17,9 @@ R배수)은 기능 3(position_sizing.py)의 calculate_position()과 동일한 �
 import json
 import sqlite3
 from datetime import datetime, timezone
-from pathlib import Path
+from app.services.personal_data_paths import personal_directory
 
-DB_PATH = Path(__file__).resolve().parent.parent.parent.parent / "data" / "trades.db"
+DB_PATH = personal_directory() / "trades.db"
 
 WEIGHT_SUM_TOLERANCE = 0.01  # 기능 3(position_sizing.py)과 동일한 톨러런스
 

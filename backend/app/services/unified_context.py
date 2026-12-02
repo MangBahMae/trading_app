@@ -1,4 +1,6 @@
 """원본 엔진이 계산한 가격·속도·거래량을 선택일의 설명과 주의사항으로 옮긴다."""
+from datetime import date
+
 import pandas as pd
 
 from app.services import breakout_retest, chart_structure, dashboard
@@ -39,11 +41,29 @@ def _speed_change(recent, prior):
     return f'종가 기울기 · {trend} 속도 {change}'
 
 
-def _levels(bar, previous_close, day, versions, rise):
+def _swing_slopes(market):
+    # 상승 대응 엔진이 이 날짜까지 확정한 마지막 동종 스윙 사이의 가격 변화다.
+    slopes = []
+    for kind in ('high', 'low'):
+        points = market[f'swing_{kind}s']
+        if len(points) < 2:
+            continue
+        first, last = points[-2:]
+        bars = (date.fromisoformat(last['date']) - date.fromisoformat(first['date'])).days
+        slopes.append(dict(kind=kind, start=first, end=last, bars=bars,
+                           price_per_bar=(last['price'] - first['price']) / bars))
+    return slopes
+
+
+def _levels(bar, previous_close, day, versions, rise, breakout_events):
     values, overhead, support = [], [], []
     states = {}
     for level in rise['details']['drawings']['levels']:
         states.setdefault(level['version'], []).append(level['state'])
+    reactions = {}
+    for event in breakout_events:
+        if event['status'] == 'new':
+            reactions.setdefault(event['version_id'], []).append(event['label'])
     for item in versions:
         if not item['known_from'] <= day <= item['through']:
             continue
@@ -59,18 +79,25 @@ def _levels(bar, previous_close, day, versions, rise):
             position = '종가가 범위 안'
         facts = list(dict.fromkeys(states.get(item['key'], ())))
         if item['kind'] == 'zone':
+            # 최초 관찰일의 전일에는 이 버전이 없었다. 이전 종가로 새 존의 이탈을 소급하지 않는다.
+            prior = previous_close if item['known_from'] < day else None
             reaction = dashboard.zone_signals._classify_day(bar.open, bar.high, bar.low, bar.close,
-                                                           previous_close, hi, lo, first_touch_only=True)
+                                                           prior, hi, lo, first_touch_only=True)
             if reaction:
                 facts.append(reaction[0])
-        if bar.low <= hi and bar.high >= lo:
+        original = reactions.get(item['key'], ())
+        facts.extend(original)
+        touched = bar.low <= hi and bar.high >= lo
+        if touched:
             facts.insert(0, '당일 봉 접촉')
+        if touched or original:
+            facts.append(f'고가 {bar.high:,.2f} · 저가 {bar.low:,.2f} · 종가 {bar.close:,.2f}')
         bounds = f'{lo:,.2f}~{hi:,.2f}' if hi != lo else f'{lo:,.2f}'
-        values.append(' · '.join([f"{name} {item['key']} ({bounds})", position, *facts]))
+        values.append(' · '.join([f"{name} {item['key']} ({bounds})", position, *dict.fromkeys(facts)]))
     return values, min(overhead, default=None), max(support, default=None)
 
 
-def describe(index, averages, bar, rise, facts, versions, decision, signals, *, drawings_known):
+def describe(index, averages, bar, rise, facts, versions, decision, signals, *, drawings_known, breakout_events=()):
     current = averages.iloc[index]
     previous = averages.iloc[index - 1] if index else None
     emas = []
@@ -81,12 +108,12 @@ def describe(index, averages, bar, rise, facts, versions, decision, signals, *, 
                          direction=_comparison(value, previous[key] if previous is not None else None, 'up', 'down', 'flat'),
                          position=_comparison(bar.close, value, 'above', 'below', 'at')))
     prior_close = previous['close'] if previous is not None else None
-    levels, overhead, support = _levels(bar, prior_close, rise['date'], versions, rise)
+    levels, overhead, support = _levels(bar, prior_close, rise['date'], versions, rise, breakout_events)
     if not levels:
         levels.append('당시 기록된 유효 수동 도형 없음' if drawings_known else '당시 수동 도형 이력 미확인')
     context = {key: facts[key] for key in ('slope_recent', 'slope_previous', 'slope_bars',
                                            'volume_ratio', 'volume_bars', 'candle_shape')}
-    context.update(ema=emas, levels=levels)
+    context.update(ema=emas, levels=levels, swing_slopes=_swing_slopes(rise['details']['market']))
     state = current['state']
     phase, price = facts['drop_phase'], facts['price_phase']
     recent, prior = facts['slope_recent'], facts['slope_previous']
@@ -95,7 +122,11 @@ def describe(index, averages, bar, rise, facts, versions, decision, signals, *, 
         evidence.append(speed)
     if isinstance(state, str):
         evidence.insert(0, f'기존 시장 상태 · {state}')
-    if phase in ('sharp_drop', 'post_drop'):
+    if previous is None:
+        # 첫 봉의 몸통은 확인할 수 있어도 이전 방향이 이어졌는지는 판단할 수 없다.
+        label = '시장 방향 미확인 · 첫 마감봉'
+        evidence = ['직전 마감봉 없음', *facts['surge_sources']]
+    elif phase in ('sharp_drop', 'post_drop'):
         label = '급락 진행' if phase == 'sharp_drop' else '급락 후 관찰'
         if facts['accelerating']:
             label += ' · 하락 가속'

@@ -23,6 +23,7 @@ class Fact:
     ends: tuple = ()
     retired: tuple = ()
     evidence: list = field(default_factory=list)
+    retest_on: str | None = None
 
 
 def _until(day, limit):
@@ -71,11 +72,16 @@ def structural(signal, source, day):
         related.append(failure['id'])
         evidence.append(f"고점 재시도 실패 확인 {failure['date']}")
     terminal = stage in ('expired', 'invalidated')
+    retest_on = signal.get('retest_on')
+    if signal['kind'] == 'neckline_retest':
+        # 더블바텀 원본에서는 넥라인 지지 재시험과 롱 후보 발행이 같은 봉이다.
+        retest_on = signal['occurred_on']
     yield Fact(signal['id'], source, stage, side, signal['label'], signal['status'], signal['occurred_on'],
                price=signal.get('reference_price'), invalidation=stop, valid_through=signal.get('valid_through'),
                link=signal.get('linked_event_id'), related=tuple(related),
                ends=(signal.get('previous_id'),) if terminal else (),
-               retired=(signal.get('previous_id'),) if signal['kind'] == 'invalidated' else (), evidence=evidence)
+               retired=(signal.get('previous_id'),) if signal['kind'] == 'invalidated' else (), evidence=evidence,
+               retest_on=retest_on)
     exit_event = signal.get('long_exit')
     if exit_event and signal['status'] == 'new' and exit_event['occurred_on'] == day:
         yield Fact(exit_event['id'], source, 'long_exit', 'neutral', exit_event['label'], 'new', day,
@@ -105,7 +111,17 @@ def _rise_conditions(kind, event, level, watch):
     return None
 
 
-def rising(row, high_retry_origins=None):
+def _rise_retest(event):
+    if event.get('kind') == 'support_retest_touch':
+        return event['date']
+    if event.get('kind') == 'support_retest_short':
+        return event['touch_date']
+    if event.get('kind') == 'high_retry_failed':
+        return event['retry_day']
+    return None
+
+
+def rising(row, rise_origins=None):
     if not row:
         return
     details = row.get('details', {})
@@ -142,14 +158,14 @@ def rising(row, high_retry_origins=None):
                    invalidation=_rise_conditions(kind, e, level, watches.get(e['id'], {})),
                    related=(ref,), ends=(ref,) if terminal or kind == 'support_reclaimed' else (),
                    retired=(ref,) if terminal and kind in ('support_reclaimed', 'support_candidate_ended') else (),
-                   evidence=evidence)
+                   evidence=evidence, retest_on=_rise_retest(e) or _rise_retest((rise_origins or {}).get(ref, {})))
     for state in details.get('lifecycle', ()):
         identity, kind = state['id'], state.get('kind')
         if identity in today or identity in ended or kind not in RISE_STAGES:
             continue
         stage, side = RISE_STAGES[kind]
         snapshot = active.get(identity, {})
-        origin = (high_retry_origins or {}).get(identity, {})
+        origin = (rise_origins or {}).get(identity, {})
         evidence = _fact_values(state, [('source', '판정 기준'), ('started_on', '최초 발행일')])
         evidence.extend(_fact_values(origin, [('first_peak_day', '첫 고점일'), ('retry_day', '재시도일')]))
         level = (resistances if kind == 'resistance_rejected' else supports).get(snapshot.get('version'), {})
@@ -158,7 +174,7 @@ def rising(row, high_retry_origins=None):
                    'ended' if terminal else state['status'], state.get('ended_on') or state['started_on'],
                    price=snapshot.get('price', origin.get('first_peak')), invalidation=_rise_conditions(kind, {}, level, watches.get(identity, {})),
                    retired=(identity,) if terminal and kind == 'support_retest_short' else (),
-                   evidence=evidence)
+                   evidence=evidence, retest_on=_rise_retest(origin))
 
 
 BREAKOUT_STAGES = {
@@ -222,7 +238,8 @@ def breakouts(row):
         evidence.extend(_fact_values(e, [('drawing_id', '도형'), ('version_id', '버전'), ('breakout_date', '돌파·이탈일'),
                                           ('retest_date', '재시험일')]))
         yield Fact(e['id'], 'breakout', stage, side, e['label'], e['status'], e['confirmed_date'], price,
-                   invalidation, valid, related=tuple(e.get('linked_ids', ())), ends=ends, retired=retired, evidence=evidence)
+                   invalidation, valid, related=tuple(e.get('linked_ids', ())), ends=ends, retired=retired, evidence=evidence,
+                   retest_on=e.get('retest_date'))
 
 
 DROP_WATCHES = {
@@ -271,7 +288,8 @@ def falling(row, day):
                 invalid = valid = None
             yield Fact(e['id'], 'rapid_drop', stage, side, e['title'], 'ended' if ends or stage in ('invalidated', 'expired') else status,
                        e['occurred_on'], price, invalid, valid, raw_ids=original[:1], related=related,
-                       ends=ends, retired=ends, evidence=evidence)
+                       ends=ends, retired=ends, evidence=evidence,
+                       retest_on=e['occurred_on'] if kind in ('auto_retest_long', 'manual_retest_long', 'retest_watch') else None)
     for anchor in anchors.values():
         if anchor['id'] in represented:
             continue

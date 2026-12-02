@@ -17,11 +17,9 @@
 import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
-from pathlib import Path
+from personal_data_paths import personal_directory
 
-# [이식 시 기계적 수정] config.py와 동일한 이유로 parent 4번 - Streamlit(scripts/)
-# 쪽과 완전히 같은 manual_lines.db 파일을 가리킨다(DB 파일/스키마 자체는 무변경).
-DB_PATH = Path(__file__).resolve().parent.parent.parent.parent / "data" / "merged" / "manual_lines.db"
+DB_PATH = personal_directory() / "merged" / "manual_lines.db"
 
 _TABLE_SQL = """
 CREATE TABLE {name} (

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   unifiedSignalsTitle, type UnifiedContext, type UnifiedDirection, type UnifiedEvent, type UnifiedSignalsResponse,
 } from "../api/unifiedSignals";
@@ -18,28 +19,68 @@ const stages = {
 };
 const emaDirections = { up: "상승", down: "하락", flat: "보합", unknown: "방향 미확인" };
 const emaPositions = { above: "종가가 선 위", below: "종가가 선 아래", at: "종가가 선과 일치", unknown: "종가 위치 미확인" };
+const dayMs = 86_400_000;
+const lastClosedDay = () => new Date(Date.now() - dayMs).toISOString().slice(0, 10);
+
+function useExpectedDay(live: boolean) {
+  const [day, setDay] = useState(lastClosedDay);
+  useEffect(() => {
+    if (!live) return;
+    let timer: number;
+    const update = () => {
+      setDay(lastClosedDay());
+      window.clearTimeout(timer);
+      timer = window.setTimeout(update, dayMs - Date.now() % dayMs);
+    };
+    update();
+    document.addEventListener("visibilitychange", update);
+    window.addEventListener("focus", update);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", update);
+      window.removeEventListener("focus", update);
+    };
+  }, [live]);
+  return day;
+}
 
 function MarketContext({ context }: { context: UnifiedContext }) {
   const slope = (value: number | null) => value === null ? "미확인" : `${slopePercent.format(value)}/봉`;
   return <>
+    <h4>지지·저항선, 존, 추세선</h4>
+    {context.levels.map((level) => <div key={level}>{level}</div>)}
+    <h4>기울기</h4>
+    <div>종가 로그 기울기 · 최근 {context.slope_bars}봉 {slope(context.slope_recent)} · 직전 {context.slope_bars}봉 {slope(context.slope_previous)}</div>
+    {(["high", "low"] as const).map((kind) => {
+      const name = kind === "high" ? "고점 기울기" : "저점 기울기";
+      const swing = context.swing_slopes?.find((item) => item.kind === kind);
+      if (!swing) return <div key={kind}>{name} · {context.swing_slopes ? "확정점 부족" : "미확인"}</div>;
+      const direction = swing.price_per_bar > 0 ? "상승" : swing.price_per_bar < 0 ? "하락" : "수평";
+      return <div key={kind}>{name} · {direction} {price.format(swing.price_per_bar)} USDT/봉 ({swing.bars}봉)
+        <div className={styles.meta}>{swing.start.date} {price.format(swing.start.price)} → {swing.end.date} {price.format(swing.end.price)}
+          {" · 확정 "}{swing.start.confirmed_on} / {swing.end.confirmed_on}</div>
+      </div>;
+    })}
+    <h4>EMA, 캔들패턴, 거래량</h4>
     {context.ema.map((ema) => <div key={ema.period}>EMA{ema.period} {ema.value === null ? "미확인"
       : `${price.format(ema.value)} · ${emaDirections[ema.direction]} · ${emaPositions[ema.position]}`}</div>)}
-    <div>종가 로그 기울기 · 최근 {context.slope_bars}봉 {slope(context.slope_recent)} · 직전 {context.slope_bars}봉 {slope(context.slope_previous)}</div>
     <div>거래량 · 직전 {context.volume_bars}봉 평균 대비 {context.volume_ratio === null ? "미확인" : `${price.format(context.volume_ratio)}배`}</div>
     <div>캔들 모양 · {context.candle_shape ?? "해당 없음"}</div>
-    {context.levels.map((level) => <div key={level}>{level}</div>)}
   </>;
 }
 
 function EventEvidence({ event }: { event: UnifiedEvent }) {
+  const retest = event.retest_on ? `재시험일 ${event.retest_on}` : null;
   return <li className={styles.signal} data-event-id={event.id}>
     <div>{event.label}</div>
     <div>{event.occurred_on} 발생 · {stages[event.stage]} · {statuses[event.status]}</div>
     {event.sources.length > 0 && <div>출처 · {event.sources.map((source) => sourceNames[source] ?? source).join(" · ")}</div>}
     {event.reference_price !== null && <div>기준 가격 {price.format(event.reference_price)}</div>}
     {event.invalidation && <div>무효 조건 · {event.invalidation}</div>}
-    {event.valid_through && <div>유효 기한 {event.valid_through} 마감까지</div>}
-    {event.evidence.map((line) => <div key={line}>{line}</div>)}
+    {retest && <div>{retest}</div>}
+    {event.valid_through ? <div>유효 기한 {event.valid_through} 마감까지</div>
+      : event.status !== "ended" && event.stage !== "none" && <div>원본에 고정 기한 없음</div>}
+    {event.evidence.filter((line) => line !== retest).map((line) => <div key={line}>{line}</div>)}
     <div className={styles.meta}>대표 사건 ID · {event.id}</div>
     {event.source_ids.length > 0 && <div className={styles.meta}>원본 사건 ID · {event.source_ids.join(" · ")}</div>}
     {event.related_ids.length > 0 && <div className={styles.meta}>연결 사건 ID · {event.related_ids.join(" · ")}</div>}
@@ -47,11 +88,16 @@ function EventEvidence({ event }: { event: UnifiedEvent }) {
 }
 
 function Evidence({ data }: { data: UnifiedSignalsResponse }) {
+  const patterns = [...new Set(data.signals.flatMap((event) => event.sources)
+    .filter((source) => source.startsWith("double_") || source.startsWith("triple_")))];
   return <details className={styles.details}>
     <summary>판정 근거와 원본 사건</summary>
     <h4>시장 근거</h4>
     {data.market?.evidence.map((line) => <div key={line}>{line}</div>)}
     {data.context ? <MarketContext context={data.context} /> : <div>선택일 시장 지표 미확인</div>}
+    <h4>차트 구조</h4>
+    <div>{patterns.length ? patterns.map((source) => sourceNames[source]).join(" · ")
+      : data.decision.stage === "unknown" ? "구조 근거 미확인" : "선택일 더블·트리플 구조 신호 없음"}</div>
     {groups.map(([direction, title]) => {
       const events = data.signals.filter((event) => event.direction === direction);
       if (!events.length) return null;
@@ -66,17 +112,20 @@ function Evidence({ data }: { data: UnifiedSignalsResponse }) {
 
 function Summary({ data }: { data: UnifiedSignalsResponse }) {
   const { decision } = data;
+  const byId = new Map(data.signals.map((event) => [event.id, event]));
+  const contributors = decision.event_ids.map((id) => byId.get(id)).filter((event): event is UnifiedEvent => Boolean(event));
   let candidate: UnifiedDirection | undefined;
   const isCandidate = decision.stage === "long_candidate" || decision.stage === "short_candidate";
   if (isCandidate) {
     const direction = decision.stage === "long_candidate" ? "long" : "short";
     // 시장이나 EMA 문구만으로 후보를 강조하지 않는다. 선택일의 실제 후보와 출처 ID가 함께 있어야 한다.
-    if (decision.direction === direction && data.signals.some((event) =>
+    if (decision.direction === direction && contributors.some((event) =>
       event.stage === decision.stage && event.direction === direction && event.status !== "ended"
-      && event.source_ids.length > 0 && decision.event_ids.includes(event.id))) candidate = direction;
+      && event.source_ids.length > 0)) candidate = direction;
   }
   const missingSource = isCandidate && !candidate;
   const warn = decision.stage === "conflict" || decision.stage === "long_exit";
+  const primary = contributors[0];
   return <>
     <dl className={layout.outcomes}>
       <div><dt>시장 상태</dt><dd>{data.market?.label ?? "시장 상태 미확인"}</dd></div>
@@ -89,22 +138,40 @@ function Summary({ data }: { data: UnifiedSignalsResponse }) {
       <div><dt>주의</dt><dd className={data.cautions.length ? styles.caution : layout.secondary}>
         {data.cautions.join(" · ") || "해당 없음"}
       </dd></div>
+      {primary && !missingSource && decision.stage !== "conflict" && decision.stage !== "unknown" &&
+        <div><dt>사건 상태</dt><dd>{statuses[primary.status]} · {primary.occurred_on} 발생</dd></div>}
+      {decision.stage === "none" && <div><dt>판단 이유</dt><dd>마감봉에서 유효한 방향 신호 없음</dd></div>}
+      {decision.stage === "unknown" && <div><dt>보류 이유</dt><dd>{data.warnings.join(" · ") || "원본 판정 근거 미확인"}</dd></div>}
+      {decision.stage === "conflict" && groups.slice(0, 2).map(([side, title]) => {
+        const sameSide = contributors.filter((event) => event.direction === side);
+        const first = sameSide[0];
+        return first && <div key={side}><dt>{title}</dt><dd>{first.label} · {statuses[first.status]}
+          {sameSide.length > 1 && ` 외 ${sameSide.length - 1}건`}</dd></div>;
+      })}
     </dl>
     <Evidence data={data} />
   </>;
 }
 
-export default function UnifiedSignalsPanel({ data, loading, error }: {
-  data: UnifiedSignalsResponse | null; loading: boolean; error: string | null;
+export default function UnifiedSignalsPanel({ data, date, lastDate, observation, loading, error, suspended }: {
+  data: UnifiedSignalsResponse | null; date: string; lastDate: string; observation: boolean;
+  loading: boolean; error: string | null; suspended: boolean;
 }) {
+  const live = observation && data?.enabled === true && data.data_source === "market";
+  const expected = useExpectedDay(live);
+  const delayed = live && lastDate < expected;
   return <section className={styles.section} aria-labelledby="unified-signals-heading" data-date={data?.date}>
     <h3 id="unified-signals-heading">{unifiedSignalsTitle}</h3>
+    <p className={styles.meta}>UTC 마감 일봉 · <time dateTime={date}>{date}</time></p>
     {loading && <p role="status">선택한 일봉의 통합 요약을 불러오는 중…</p>}
+    {suspended && !loading && <p className={styles.warning}>시세 갱신 실패 · 통합 판단 보류</p>}
     {error && <p role="alert" className={styles.warning}>{error}</p>}
     {data && (data.enabled ? <>
       {data.data_source === "synthetic_demo" && <p className={styles.synthetic}>합성 데이터 · 검증용</p>}
-      <Summary data={data} />
-      {data.warnings.map((message) => <p key={message} className={styles.warning}>{message}</p>)}
+      {delayed && <p role="status" className={styles.warning}>마감 시세 지연 · 차트 마지막 일봉 {lastDate} / 기대 마감일 {expected} UTC.
+        {date === lastDate ? " 현재 판단을 보류합니다." : " 선택한 과거 일봉의 판단을 표시합니다."} 시세를 새로고침하세요.</p>}
+      {(!delayed || date !== lastDate) && <Summary data={data} />}
+      {data.decision.stage !== "unknown" && data.warnings.map((message) => <p key={message} className={styles.warning}>{message}</p>)}
     </> : <p className={styles.note}>서버에서 통합 롱·숏 요약이 꺼져 있습니다.</p>)}
   </section>;
 }

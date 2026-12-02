@@ -64,6 +64,36 @@ def test_bad_exchange_response_preserves_previous_cache(exchange, monkeypatch, p
     assert path.read_bytes() == before
 
 
+@pytest.mark.parametrize('field,value', [('high', 99.5), ('low', 101.), ('close', float('nan')), ('open', 0.)])
+def test_invalid_closed_ohlc_cannot_replace_the_cache(exchange, field, value):
+    candles, path, _ = exchange
+    candles.iloc[:-3].to_parquet(path)
+    before = path.read_bytes()
+    candles.loc[candles.index[-2], field] = value
+    with pytest.raises(data_fetcher.DailyPriceError, match='종가 범위'):
+        ensure_fresh_data()
+    assert path.read_bytes() == before
+
+
+def test_invalid_unclosed_ohlc_does_not_hide_the_last_valid_close(exchange):
+    candles, _, _ = exchange
+    candles.loc[candles.index[-1], 'low'] = 102.
+    assert ensure_fresh_data().open_time.iloc[-1] == candles.open_time.iloc[-2]
+
+
+def test_malformed_exchange_row_is_a_price_error(monkeypatch):
+    class Reply:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return [[1, '읽을 수 없는 가격']]
+
+    monkeypatch.setattr(data_fetcher.requests, 'get', lambda *a, **kw: Reply())
+    with pytest.raises(data_fetcher.DailyPriceError, match='형식'):
+        data_fetcher.fetch_klines('BTCUSDT', '1d')
+
+
 def test_memory_cache_is_rechecked_on_the_next_utc_day(monkeypatch):
     midnight = pd.Timestamp('2026-06-03', tz='UTC').timestamp()
     old, updated = object(), (object(), {}, [])

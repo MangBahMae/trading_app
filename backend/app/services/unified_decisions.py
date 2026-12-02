@@ -56,11 +56,13 @@ def _merge(identity, members):
     linked_labels = [f'{SOURCE_NAMES[f.source]} 원본 · {f.label}' for f in members if f.label != first.label]
     evidence = _unique([*linked_labels, *(line for f in members for line in f.evidence)])
     dates = [f.valid_through for f in members if f.valid_through]
+    retest_on = first.retest_on or next((f.retest_on for f in members if f.retest_on), None)
     return dict(id=identity, source_ids=aliases, related_ids=related, sources=_unique(f.source for f in members),
                 stage=first.stage, direction=first.direction, label=first.label,
                 status='new' if any(f.status == 'new' for f in members) else first.status,
                 occurred_on=first.day, reference_price=next((f.price for f in members if f.price is not None), None),
-                invalidation=' / '.join(stops) or None, valid_through=min(dates, default=None), evidence=evidence)
+                invalidation=' / '.join(stops) or None, valid_through=min(dates, default=None), evidence=evidence,
+                retest_on=retest_on)
 
 
 def _order(s):
@@ -106,10 +108,10 @@ def _represent(signals, complete):
 
 
 def summarize(*, rise, breakout, bottom, top, triples, drop, complete=True, retired_candidate_ids=(), candidate_aliases=None,
-              high_retry_origins=None):
+              rise_origins=None):
     """원본을 변경하지 않는다. 호출자가 이전 마감일까지의 후보 별칭·종료 ID를 누적해 넘길 수 있다."""
     day = (rise or {}).get('date')
-    facts = [*sources.rising(rise, high_retry_origins), *sources.breakouts(breakout), *sources.falling(drop, day)]
+    facts = [*sources.rising(rise, rise_origins), *sources.breakouts(breakout), *sources.falling(drop, day)]
     for source, signal in [('double_bottom', bottom), ('double_top', top), *((t['pattern'], t) for t in triples or ())]:
         selected_day = day or (signal or {}).get('occurred_on')
         facts.extend(sources.structural(signal, source, selected_day))
