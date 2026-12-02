@@ -139,21 +139,26 @@ def _observe(index, bars, first, start, eligible_from, rows):
                         after_drop=any(r['context']['drop_phase'] in DROP_PHASES for r in rows[start:index]))
 
 
+def normalized_volume(frame):
+    """없는 거래량은 결측으로 보존해 가격 구조와 거래량 근거를 독립적으로 평가한다."""
+    if 'volume' not in frame:
+        frame = frame.assign(volume=float('nan'))
+    volume = pd.to_numeric(frame.volume, errors='coerce')
+    return volume.where(volume.between(0, float('inf'), inclusive='left'))
+
+
 def iter_structure_inputs(frame, versions, *, market_fields=('price_phase', 'surge_context', 'surge_sources'),
-                          include_slope=True):
+                          include_slope=True, drop_observations=None):
     """같은 마감봉의 시장·도형·거래량·종가 기울기를 한 번 계산해 각 구조가 공유한다."""
     if frame.empty:
         return
     cfg = rapid_drop_signals.config()
-    # 거래량 결측은 가격 구조를 막지 않는다. 급락 엔진의 가격 국면만 계산할 때 결측을 0으로
-    # 채우고, 분자나 직전 평균에 결측이 있으면 표시할 거래량 배수는 미확인으로 둔다.
-    if 'volume' not in frame:
-        frame = frame.assign(volume=float('nan'))
-    volume = pd.to_numeric(frame.volume, errors='coerce')
-    volume = volume.where(volume.between(0, float('inf'), inclusive='left'))
+    volume = normalized_volume(frame)
     frame = frame.assign(volume=volume)
-    drop_frame = frame.assign(volume=volume.fillna(0)) if volume.hasnans else frame
-    drops = rapid_drop_signals.daily_observations(drop_frame, (), cfg)
+    drops = drop_observations
+    if drops is None:
+        drop_frame = frame.assign(volume=volume.fillna(0)) if volume.hasnans else frame
+        drops = rapid_drop_signals.daily_observations(drop_frame, (), cfg)
     ratio_window = cfg.volume_bars + 1
     known_volume = volume.rolling(ratio_window).count().eq(ratio_window).tolist()
     versions = tuple(versions)

@@ -8,6 +8,7 @@ import { breakoutTitle, getBreakoutRetest } from "../api/breakoutRetest";
 import { chartStructureTitle, getChartStructure } from "../api/chartStructure";
 import { doubleTopTitle, getDoubleTop } from "../api/doubleTop";
 import { getTripleStructure, tripleStructureTitle } from "../api/tripleStructure";
+import { getUnifiedSignals, unifiedSignalsTitle } from "../api/unifiedSignals";
 import { getRiseResponse } from "../api/riseResponse";
 import { useDayExperiment } from "../hooks/useDayExperiment";
 import { useRapidDrop } from "../hooks/useRapidDrop";
@@ -26,6 +27,7 @@ import BreakoutRetestPanel from "../components/BreakoutRetestPanel";
 import ChartStructurePanel from "../components/ChartStructurePanel";
 import DoubleTopPanel from "../components/DoubleTopPanel";
 import TripleStructurePanel from "../components/TripleStructurePanel";
+import UnifiedSignalsPanel from "../components/UnifiedSignalsPanel";
 import ToolRail from "../components/ToolRail";
 import type { DashboardResponse, DrawMode, MarketStateBlock, MarketStateResponse, Timeframe } from "../types";
 import styles from "./SignalScanner.module.css";
@@ -85,11 +87,13 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
   const [showChartStructure, setShowChartStructure] = useState(false);
   const [showDoubleTop, setShowDoubleTop] = useState(false);
   const [showTriple, setShowTriple] = useState(false);
+  const [showUnified, setShowUnified] = useState(false);
   const rise = useDayExperiment(getRiseResponse, showRiseResponse && timeframe === "1D" ? selectedDate : null, dailyData);
   const breakout = useDayExperiment(getBreakoutRetest, showBreakout && timeframe === "1D" ? selectedDate : null, dailyData);
   const top = useDayExperiment(getDoubleTop, showDoubleTop && timeframe === "1D" ? selectedDate : null, dailyData);
   const bottom = useDayExperiment(getChartStructure, showChartStructure && timeframe === "1D" ? selectedDate : null, dailyData);
   const triple = useDayExperiment(getTripleStructure, showTriple && timeframe === "1D" ? selectedDate : null, dailyData);
+  const unified = useDayExperiment(getUnifiedSignals, showUnified && timeframe === "1D" ? selectedDate : null, dailyData);
   const topSignal = top.data?.enabled ? top.data.signal : null;
   const topShortCandidate = (topSignal?.kind === "neckline_retest_short" && topSignal.publication !== "pending")
     || Boolean(triple.data?.enabled && triple.data.signals.some((signal) =>
@@ -308,8 +312,10 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
       }]
       : []),
     ...(timeframe === "1D"
-      ? [{ key: "rapid-drop", label: "급락 대응 · 실험", color: "#efad76", active: showRapidDrop,
-        onToggle: () => setShowRapidDrop((value) => !value) },
+      ? [{ key: "unified-signals", label: unifiedSignalsTitle, color: THEME.text, active: showUnified,
+        onToggle: () => setShowUnified((value) => !value) },
+        { key: "rapid-drop", label: "급락 대응 · 실험", color: "#efad76", active: showRapidDrop,
+          onToggle: () => setShowRapidDrop((value) => !value) },
         { key: "rise-response", label: "상승·급등 대응 · 실험", color: THEME.up, active: showRiseResponse,
           onToggle: () => setShowRiseResponse((value) => !value) },
         { key: "breakout-retest", label: breakoutTitle, color: "#70d9b5", active: showBreakout,
@@ -401,6 +407,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
             rapidDropLoading={rapidDrop.loading}
             rapidDropError={rapidDrop.error}
           >
+            {timeframe === "1D" && showUnified && selectedDate ? <UnifiedSignalsPanel {...unified} /> : null}
             {timeframe === "1D" && showBreakout && selectedDate
               ? <BreakoutRetestPanel {...breakout} /> : null}
             {timeframe === "1D" && showChartStructure && selectedDate

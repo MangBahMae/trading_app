@@ -199,7 +199,7 @@ def _anchor(snapshot):
                 support_id=snapshot.support_id, support_version_id=snapshot.support_version_id)
 
 
-def project_observations(observations, cfg, prices=None):
+def project_observations(observations, cfg, prices=None, *, include_history=True):
     """엔진이 확정한 사건만 표시 모델로 변환한다. 유지 여부와 과거 발행 이력은 분리한다."""
     issued, history, by_date = {}, [], {}
     last_acceleration = None
@@ -219,7 +219,8 @@ def project_observations(observations, cfg, prices=None):
                 today.append(signal)
                 if signal['type'] in CANDIDATE_TYPES:
                     issued[signal['id']] = signal
-        history.extend(today)
+        if include_history:
+            history.extend(today)
         maintained = [issued[c.id] for c in row.active_candidates if issued[c.id]['occurred_on'] != row.day.isoformat()]
         anchors = [_anchor(a) for a in row.active_anchors]
         by_date[row.day.isoformat()] = dict(market=_market(row, cfg, last_acceleration), raw_events=[_wire(e) for e in row.events],
@@ -228,10 +229,13 @@ def project_observations(observations, cfg, prices=None):
     return by_date
 
 
-def daily_observations(frame, levels, cfg):
+def daily_observations(frame, levels, cfg, *, fill_missing_volume=False):
     """마감봉별 원래 급락 상태·거래량 근거. 표시용 신호 이력은 여기서 만들지 않는다."""
     research = engine()
     shaped = dashboard.candle_patterns.compute_candle_shape(frame)
+    if fill_missing_volume:
+        # 거래량 조건부 도지는 원래의 결측으로 판정하고 가격 엔진의 입력만 채운다.
+        shaped = shaped.assign(volume=shaped.volume.fillna(0))
     bars = [research.Bar(r.open_time.date(), r.open, r.high, r.low, r.close, r.volume, r.shape)
             for r in shaped.itertuples()]
     return research.analyze(bars, levels, cfg)
