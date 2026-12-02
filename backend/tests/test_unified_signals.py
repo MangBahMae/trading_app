@@ -124,6 +124,17 @@ def test_same_retest_touch_and_recovery_keep_the_touch_as_history_on_the_closing
     assert (row['decision']['stage'], row['decision']['direction']) == ('watch', 'long')
     assert row['decision']['event_ids'] == [recovered['id']]
     assert touch in recovered['related_ids']
+    assert recovered['valid_through']
+    # 같은 종가 회복도 PR #2 단독이면 당일 관찰, 돌파 엔진과 공유하면 재시험 대기다.
+    source = rise_response.build_timeline(frame, drawings)[-1]
+    from app.services import unified_decisions
+    isolated = unified_decisions.summarize(rise=source, breakout=None, drop=None, triples=(), bottom=None, top=None,
+                                           explain_lifetimes=True)
+    standalone = group_for(isolated, recovery, 'watch')
+    assert standalone['id'] in isolated['single_bar_ids'] and standalone['valid_through'] is None
+    linked = unified_decisions.summarize(rise=source, breakout=breakout_signals.build_timeline(frame, drawings)[-1],
+                                         drop=None, triples=(), bottom=None, top=None, explain_lifetimes=True)
+    assert recovered['id'] not in linked['single_bar_ids']
     assert all(touch not in signal['source_ids'] for signal in row['signals'])
 
 

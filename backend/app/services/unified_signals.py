@@ -111,17 +111,18 @@ def _rows(frame, versions, history_available, *, last_only=False, recorded_from=
         result = unified_decisions.summarize(rise=rise, breakout=breakout, drop=drop_day, triples=triples, rounded=rounds,
                                              bottom=doubles[0], top=doubles[1],
                                              complete=history_available, retired_candidate_ids=retired, candidate_aliases=aliases,
-                                             rise_origins=rise_origins)
+                                             rise_origins=rise_origins, explain_lifetimes=explain)
         for state in rise['details']['lifecycle']:
             if state.get('ended_on'):
                 rise_origins.pop(state['id'], None)
         retired.update(result.pop('retired_candidate_ids'))
         aliases.update(result.pop('candidate_aliases'))
+        single_bar_ids = result.pop('single_bar_ids', ())
         if last_only and index != len(frame) - 1:
             continue
         market, context, cautions = unified_context.describe(index, averages, bar, rise, facts, versions,
                                                              **result, drawings_known=known, breakout_events=breakout['events'],
-                                                             extended=explain)
+                                                             extended=explain, candles=candles.get(index, ()))
         for candle in candles.get(index, ()):
             location = ' · 당시 존 접촉' if candle.near_zone else ''
             market['evidence'].append(f'캔들 판정 · {candle.text}{location}')
@@ -136,6 +137,7 @@ def _rows(frame, versions, history_available, *, last_only=False, recorded_from=
                 bars=bars, rise=rise, breakout=breakout, structures=[s for s in (*doubles, *triples, *rounds) if s],
                 versions=versions, context=context, decision=result['decision'], signals=result['signals'],
                 candles=candles.get(index, ()), volume_multiple=cfg.volume_multiple)
+            context['explanations']['single_bar_ids'] = single_bar_ids
         elif facts['volume_ratio'] is not None:
             volume_label = '고거래량 확인' if facts['volume_ratio'] >= cfg.volume_multiple else '고거래량 기준 미충족'
             market['evidence'].append(f"직전 {cfg.volume_bars}봉 평균 대비 {facts['volume_ratio']:.2f}배 · {volume_label}")
