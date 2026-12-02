@@ -1,0 +1,158 @@
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getDashboard } from "../api/dashboard";
+import { unifiedSignalsTitle, type UnifiedEvent, type UnifiedSignalsResponse } from "../api/unifiedSignals";
+import type { DashboardResponse } from "../types";
+import SignalScanner from "./SignalScanner";
+
+vi.mock("../api/dashboard", () => ({ getDashboard: vi.fn() }));
+vi.mock("../components/chart/TvChart", () => ({
+  default: ({ onSelectDate }: { onSelectDate: (day: string) => void }) =>
+    <button onClick={() => onSelectDate("2022-01-05")}>이전 일봉 선택</button>,
+}));
+
+const day = "2022-01-06";
+const dashboard: DashboardResponse = {
+  candles: ["2022-01-05", day].map((date) => ({
+    date, open: 110, high: 112, low: 108, close: 110, volume: 120,
+    ema9: null, ema20: null, ema50: null, ema200: null, rsi: null,
+  })),
+  date_range: { min: "2022-01-05", max: day }, signals: {}, manual_lines: [], divergence_markers: [],
+};
+const candidate: UnifiedEvent = {
+  id: "shared-retest", source_ids: ["breakout-1", "triple-1"], related_ids: ["neckline-1"],
+  sources: ["breakout", "triple_bottom"], stage: "long_candidate", direction: "long",
+  label: "넥라인 지지 재시험 확인", status: "new", occurred_on: day, reference_price: 108,
+  invalidation: "종가 108 미만", valid_through: "2022-01-14", evidence: ["저가 107.9에서 지지 회복"],
+};
+function result(activeDay = day, fields: Partial<UnifiedSignalsResponse> = {}): UnifiedSignalsResponse {
+  return {
+    enabled: true, symbol: "BTCUSDT", interval: "1d", date: activeDay, data_source: "synthetic_demo",
+    market: { label: "하락 후 반등", evidence: ["급락 가속 해제"] },
+    decision: { stage: "long_candidate", direction: "long", label: "롱 후보 · 재시험 지지", event_ids: [candidate.id] },
+    cautions: ["장기 EMA 하락"], signals: [candidate], warnings: [],
+    context: {
+      ema: [{ period: 20, value: 109, direction: "up", position: "above" },
+        { period: 50, value: 111, direction: "flat", position: "below" },
+        { period: 200, value: null, direction: "unknown", position: "unknown" }],
+      slope_recent: .0025, slope_previous: -.001, slope_bars: 3, volume_ratio: 1.4, volume_bars: 3,
+      candle_shape: "도지", levels: ["넥라인 108"],
+    },
+    ...fields,
+  };
+}
+
+const fetchApi = vi.fn<typeof fetch>();
+const panel = () => screen.getByRole("region", { name: unifiedSignalsTitle });
+const toggle = () => screen.getByRole("checkbox", { name: unifiedSignalsTitle });
+async function load() {
+  const user = userEvent.setup();
+  render(<SignalScanner nav={null} />);
+  await screen.findByRole("checkbox", { name: unifiedSignalsTitle });
+  return user;
+}
+
+describe("통합 롱·숏 요약", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", fetchApi.mockReset());
+    vi.mocked(getDashboard).mockResolvedValue(dashboard);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("기본 OFF이고 한 번의 선택일 조회로 요약 세 줄과 합쳐진 원본 사건을 표시한다", async () => {
+    fetchApi.mockResolvedValueOnce(Response.json(result()));
+    const user = await load();
+    expect(toggle()).not.toBeChecked();
+    expect(fetchApi).not.toHaveBeenCalled();
+    await user.click(toggle());
+    const region = within(panel());
+    const decision = await region.findByText("롱 후보 · 재시험 지지");
+    expect(decision).toHaveAttribute("data-direction", "long");
+    expect(panel().parentElement!.querySelector("section")).toBe(panel());
+    expect(region.getByText("하락 후 반등")).toBeVisible();
+    expect(region.getByText("장기 EMA 하락")).toBeVisible();
+    expect(region.getByText("저가 107.9에서 지지 회복")).not.toBeVisible();
+    await user.click(region.getByText("판정 근거와 원본 사건"));
+    expect(region.getByText("EMA20 109 · 상승 · 종가가 선 위")).toBeVisible();
+    expect(region.getByText("EMA200 미확인")).toBeVisible();
+    expect(region.getByText(/최근 3봉 \+0.25%\/봉 · 직전 3봉 -0.1%\/봉/)).toBeVisible();
+    expect(region.getByText(/직전 3봉 평균 대비 1.4배/)).toBeVisible();
+    expect(region.getByText("캔들 모양 · 도지")).toBeVisible();
+    const events = within(region.getByRole("list", { name: "롱 방향 근거" }));
+    expect(events.getAllByRole("listitem")).toHaveLength(1);
+    expect(events.getByText("출처 · 돌파·재시험 · 트리플바텀")).toBeVisible();
+    expect(events.getByText("원본 사건 ID · breakout-1 · triple-1")).toBeVisible();
+    expect(events.getByText("연결 사건 ID · neckline-1")).toBeVisible();
+    expect(events.getByText("무효 조건 · 종가 108 미만")).toBeVisible();
+    expect(fetchApi.mock.calls.map(([url]) => new URL(String(url), "http://localhost").pathname))
+      .toEqual(["/api/unified-signals"]);
+    await user.click(screen.getByRole("radio", { name: "1W" }));
+    await waitFor(() => expect(screen.queryByRole("checkbox", { name: unifiedSignalsTitle })).toBeNull());
+    expect(screen.queryByRole("region", { name: unifiedSignalsTitle })).toBeNull();
+    expect(fetchApi).toHaveBeenCalledTimes(1);
+  });
+
+  it("충돌일에는 방향별 근거를 모두 남기고 대표 줄은 후보 색을 사용하지 않는다", async () => {
+    const short: UnifiedEvent = { ...candidate, id: "short-watch", direction: "short", stage: "watch", label: "고점 재시도 실패" };
+    fetchApi.mockResolvedValueOnce(Response.json(result(day, {
+      signals: [candidate, short],
+      decision: { stage: "conflict", direction: "neutral", label: "롱·숏 근거 충돌", event_ids: [candidate.id, short.id] },
+    })));
+    const user = await load();
+    await user.click(toggle());
+    const region = within(panel());
+    expect(await region.findByText("롱·숏 근거 충돌")).toHaveAttribute("data-direction", "warning");
+    await user.click(region.getByText("판정 근거와 원본 사건"));
+    expect(within(region.getByRole("list", { name: "롱 방향 근거" })).getByText(candidate.label)).toBeVisible();
+    expect(within(region.getByRole("list", { name: "숏 방향 근거" })).getByText(short.label)).toBeVisible();
+  });
+
+  it.each([
+    ["동일한 사건 없음", []],
+    ["원본 ID 없음", [{ ...candidate, source_ids: [] }]],
+    ["종료된 원본", [{ ...candidate, status: "ended" }]],
+    ["다른 방향 원본", [{ ...candidate, direction: "short" }]],
+  ] satisfies [string, UnifiedEvent[]][])("후보의 원본 근거를 확인할 수 없으면 보류한다 · %s", async (_case, signals) => {
+    fetchApi.mockResolvedValueOnce(Response.json(result(day, { signals })));
+    const user = await load();
+    await user.click(toggle());
+    const decision = await within(panel()).findByText("판단 보류 · 후보 원본 미확인");
+    expect(decision).toHaveAttribute("data-stage", "unknown");
+    expect(decision).not.toHaveAttribute("data-direction");
+    expect(within(panel()).queryByText("롱 후보 · 재시험 지지")).toBeNull();
+  });
+
+  it("선택일이 바뀌면 늦은 응답을 취소하고 새 날의 판단 보류 사유를 보여준다", async () => {
+    let finish!: (response: Response) => void;
+    fetchApi.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    fetchApi.mockResolvedValueOnce(Response.json(result("2022-01-05", {
+      market: null, context: null, signals: [], cautions: [], warnings: ["도형 이력 조회 보류"],
+      decision: { stage: "unknown", direction: "neutral", label: "근거 미확인", event_ids: [] },
+    })));
+    const user = await load();
+    await user.click(toggle());
+    expect(within(panel()).getByRole("status")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "이전 일봉 선택" }));
+    await within(panel()).findByText("근거 미확인");
+    expect(within(panel()).getByText("도형 이력 조회 보류")).toBeVisible();
+    expect(fetchApi.mock.calls[0][1]?.signal?.aborted).toBe(true);
+    await act(async () => finish(Response.json(result())));
+    expect(panel()).toHaveAttribute("data-date", "2022-01-05");
+    expect(within(panel()).queryByText("롱 후보 · 재시험 지지")).toBeNull();
+  });
+
+  it("서버 OFF, 다른 날짜의 응답, 요청 오류를 각각 표시한다", async () => {
+    fetchApi.mockResolvedValueOnce(Response.json(result(day, { enabled: false })));
+    fetchApi.mockResolvedValueOnce(Response.json(result()));
+    fetchApi.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    const user = await load();
+    await user.click(toggle());
+    await within(panel()).findByText("서버에서 통합 롱·숏 요약이 꺼져 있습니다.");
+    await user.click(screen.getByRole("button", { name: "이전 일봉 선택" }));
+    expect(await within(panel()).findByRole("alert")).toHaveTextContent("선택한 BTCUSDT 일봉");
+    await user.click(toggle());
+    await user.click(toggle());
+    expect(await within(panel()).findByRole("alert")).toHaveTextContent("조회 실패 (503)");
+  });
+});
