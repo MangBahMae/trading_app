@@ -359,6 +359,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
   return (
     <div className={styles.page}>
       {topBar}
+      {error && <div role="alert" className={styles.msError}>조회 실패 · 마지막으로 받은 {timeframe} 차트 표시 중 ({data.date_range.max}) · {error}</div>}
       <div className={styles.body}>
         <ToolRail mode={drawMode} onChange={setDrawMode} drawingEnabled={timeframe === "1D"} />
         <div className={styles.chartColumn}>

@@ -105,10 +105,11 @@ def _represent(signals, complete):
     return dict(stage=best['stage'], direction=best['direction'], label=_headline(best), event_ids=ids)
 
 
-def summarize(*, rise, breakout, bottom, top, triples, drop, complete=True, retired_candidate_ids=(), candidate_aliases=None):
+def summarize(*, rise, breakout, bottom, top, triples, drop, complete=True, retired_candidate_ids=(), candidate_aliases=None,
+              high_retry_origins=None):
     """원본을 변경하지 않는다. 호출자가 이전 마감일까지의 후보 별칭·종료 ID를 누적해 넘길 수 있다."""
     day = (rise or {}).get('date')
-    facts = [*sources.rising(rise), *sources.breakouts(breakout), *sources.falling(drop, day)]
+    facts = [*sources.rising(rise, high_retry_origins), *sources.breakouts(breakout), *sources.falling(drop, day)]
     for source, signal in [('double_bottom', bottom), ('double_top', top), *((t['pattern'], t) for t in triples or ())]:
         selected_day = day or (signal or {}).get('occurred_on')
         facts.extend(sources.structural(signal, source, selected_day))

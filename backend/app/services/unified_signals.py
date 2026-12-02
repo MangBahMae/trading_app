@@ -50,7 +50,8 @@ def _drop_inputs(frame, versions, cfg):
 
 def _valid_prefix(frame):
     """결측·시간 단절을 넘겨 패턴을 잇지 않는다. 오류 전 날짜의 판정은 그대로 보존한다."""
-    prices = frame[['open', 'high', 'low', 'close']].apply(pd.to_numeric, errors='coerce')
+    # 이후 소수 가격의 봉이 추가돼도 과거 근거 문구·자료형이 달라지지 않게 한다.
+    prices = frame[['open', 'high', 'low', 'close']].apply(pd.to_numeric, errors='coerce').astype(float)
     valid = np.isfinite(prices).all(axis=1) & prices.gt(0).all(axis=1)
     valid &= prices.low.le(prices[['open', 'close']].min(axis=1)) & prices.high.ge(prices[['open', 'close']].max(axis=1))
     times = frame.open_time
@@ -77,6 +78,7 @@ def _rows(frame, versions, history_available, *, last_only=False, recorded_from=
     candles = unified_context.candle_reactions(prefix, versions) if not prefix.empty else {}
     trackers = [triple_structure.TripleTracker(top=False), triple_structure.TripleTracker(top=True)]
     bars, rows, retired, aliases = [], [], set(), {}
+    high_retry_origins = {}
     for index, bar, rise, breakout, facts in chart_structure.iter_structure_inputs(prefix, versions, drop_observations=observations):
         day = rise['date']
         known = history_available and drawings_recorded and (not recorded_from or day >= recorded_from)
@@ -85,9 +87,15 @@ def _rows(frame, versions, history_available, *, last_only=False, recorded_from=
                    if (signal := tracker.advance(index, bars, rise, breakout, facts, history_available)) is not None]
         drop_day = projected[day]
         drop_day['max_age'] = cfg.max_age
+        for event in rise['events']:
+            if event['kind'] == 'high_retry_failed':
+                high_retry_origins[event['id']] = event
+            elif event['kind'] == 'high_watch_released':
+                high_retry_origins.pop(event['related_id'], None)
         result = unified_decisions.summarize(rise=rise, breakout=breakout, drop=drop_day, triples=triples,
                                              bottom=trackers[0].double.rows[-1]['signal'], top=trackers[1].double.rows[-1]['signal'],
-                                             complete=history_available, retired_candidate_ids=retired, candidate_aliases=aliases)
+                                             complete=history_available, retired_candidate_ids=retired, candidate_aliases=aliases,
+                                             high_retry_origins=high_retry_origins)
         retired.update(result.pop('retired_candidate_ids'))
         aliases.update(result.pop('candidate_aliases'))
         if last_only and index != len(frame) - 1:

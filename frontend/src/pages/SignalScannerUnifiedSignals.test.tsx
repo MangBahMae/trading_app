@@ -60,6 +60,17 @@ describe("통합 롱·숏 요약", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
+  it("새로고침 실패 시 남아 있는 차트의 마지막 날짜와 오류를 함께 표시한다", async () => {
+    const user = await load();
+    vi.mocked(getDashboard).mockRejectedValueOnce(new Error("마감 시세를 확인할 수 없습니다."));
+    await user.click(screen.getByRole("button", { name: "데이터 새로고침" }));
+    const warning = await screen.findByRole("alert");
+    expect(warning).toHaveTextContent(day);
+    expect(warning).toHaveTextContent("마감 시세를 확인할 수 없습니다.");
+    await user.click(screen.getByRole("button", { name: "데이터 새로고침" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
   it("기본 OFF이고 한 번의 선택일 조회로 요약 세 줄과 합쳐진 원본 사건을 표시한다", async () => {
     fetchApi.mockResolvedValueOnce(Response.json(result()));
     const user = await load();

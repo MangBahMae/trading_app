@@ -15,6 +15,7 @@
                  신호 판정에는 쓰이지 않는다(manual_lines.py가 건너뜀).
 """
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -170,13 +171,14 @@ def update_zone(line_id: int, time1: str, time2: str, price1: float, price2: flo
         return cur.rowcount > 0
 
 
-def list_lines(symbol: str, interval: str) -> list:
-    with _connect() as conn:
+def list_lines(symbol: str, interval: str, *, read_only: bool = False) -> list:
+    if read_only and not DB_PATH.is_file():
+        return []
+    # 차트를 열기만 해서는 사용자 DB를 생성하거나 구 스키마를 이관하지 않는다.
+    conn = sqlite3.connect(DB_PATH.resolve().as_uri() + '?mode=ro', uri=True) if read_only else _connect()
+    with closing(conn):
         conn.row_factory = sqlite3.Row
-        rows = conn.execute(
-            "SELECT * FROM lines WHERE symbol = ? AND interval = ? ORDER BY id",
-            (symbol, interval),
-        ).fetchall()
+        rows = conn.execute("SELECT * FROM lines WHERE symbol = ? AND interval = ? ORDER BY id", (symbol, interval))
         return [dict(r) for r in rows]
 
 
