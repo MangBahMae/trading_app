@@ -4,7 +4,7 @@ main에 push하면 `.github/workflows/deploy.yml`이 실행된다.
 
 1. **backend-test**: `backend/` pytest (고정 데이터, 네트워크 없음)
 2. **frontend-build**: `npm ci && npm run build` (tsc 타입 검사 + vite 빌드). vitest는 CI에서 돌리지 않는다.
-3. **deploy** (1, 2 모두 통과 시)
+3. **deploy**는 Actions에서 수동 실행하고 1, 2가 모두 통과했을 때 진행한다.
    - 백엔드: `deploy/deploy_backend.sh`를 SSH로 실행 → manual_lines.db 백업 → 테스트한 커밋으로 `git merge --ff-only` → requirements.txt가 바뀌었으면 pip → `systemctl restart` → `/health` 확인
    - 프런트: 빌드한 `dist/`를 `FRONTEND_DIR`에 `rsync --delete-after`로 덮어쓰기 (백엔드가 성공했을 때만)
 
@@ -101,7 +101,7 @@ mkdir -p ~/backups/manual_lines && cp data/merged/manual_lines.db ~/backups/manu
 
 ### 5. 첫 배포
 
-변수까지 넣었으면 Actions 탭 → CI/CD → **Run workflow**로 수동 실행해서 확인 → 이후는 main push 때마다 자동.
+EC2에 배포할 때 Actions 탭 → CI/CD → **Run workflow**에서 `main`을 선택한다. 평소 `main`에 병합하면 테스트와 빌드만 실행된다.
 
 ---
 
@@ -120,7 +120,7 @@ ls -lt ~/backups/manual_lines | head    # 방금 백업이 있음
 
 ### 롤백
 
-- 백엔드+프런트: 로컬에서 `git revert <커밋>` 후 push → 같은 파이프라인으로 재배포
+- 백엔드와 프런트는 되돌림 커밋을 `main`에 반영한 뒤 CI/CD를 수동 실행해 재배포한다.
 - DB 복구: `~/backups/manual_lines/`의 파일을 서비스 중지 후 `data/merged/manual_lines.db`로 복사
 
 ### 수동 실행 (서버에서)
