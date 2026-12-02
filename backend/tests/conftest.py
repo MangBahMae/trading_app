@@ -64,8 +64,8 @@ def pytest_sessionstart(session):
     session.config._real_lines_db_hash = _sha256(REAL_DB_PATH)
     session.config._real_trades_db_hash = _sha256(REAL_TRADES_DB_PATH)
     # 개인 지지 이력과 SQLite 보조 파일도 존재/부재까지 보호한다.
-    history = Path(os.environ.get('CCX_RAPID_DROP_SUPPORT_HISTORY',
-                   REAL_TRADES_DB_PATH.parent / 'rapid_drop_support_versions.jsonl'))
+    history = Path(os.environ.get('CCX_RAPID_DROP_SUPPORT_HISTORY') or
+                   REAL_TRADES_DB_PATH.parent / 'rapid_drop_support_versions.jsonl')
     related = [Path(str(db) + suffix) for db in (REAL_DB_PATH, REAL_TRADES_DB_PATH)
                for suffix in ('-wal', '-shm', '-journal')]
     related += [history, Path(str(history) + '.lock')]

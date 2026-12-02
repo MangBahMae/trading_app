@@ -17,8 +17,9 @@ import os
 from pathlib import Path
 from threading import RLock
 from typing import Iterator
+from app.services.personal_data_paths import personal_directory
 
-DEFAULT_PATH = Path(__file__).resolve().parents[3] / "data" / "rapid_drop_support_versions.jsonl"
+DEFAULT_PATH = personal_directory() / "rapid_drop_support_versions.jsonl"
 ENV_PATH = "CCX_RAPID_DROP_SUPPORT_HISTORY"
 SCHEMA_VERSION = 2
 # 여러 실험 패널의 동시 요청은 같은 프로세스 안에서 차례로 처리한다.
@@ -30,7 +31,7 @@ class SupportHistoryError(ValueError):
 
 
 def _path(path: str | Path | None) -> Path:
-    return Path(path) if path is not None else Path(os.environ.get(ENV_PATH, DEFAULT_PATH))
+    return Path(path) if path is not None else Path(os.environ.get(ENV_PATH) or DEFAULT_PATH)
 
 
 def _utc(value: datetime | str) -> datetime:

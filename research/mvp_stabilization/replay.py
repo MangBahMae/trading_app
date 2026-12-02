@@ -218,8 +218,11 @@ def write_json(path, value):
 
 def check_paths(parser, args, history):
     outputs = [p for p in (args.capture_base, args.output, args.report) if p is not None]
-    protected = [history, ROOT/'data/rapid_drop_support_versions.jsonl', ROOT/'data/merged/manual_lines.db',
-                 ROOT/'data/trades.db']
+    data_root = Path(os.environ.get('CCX_PERSONAL_DATA_DIR', ROOT/'data'))
+    protected = [history]
+    for directory in {data_root, ROOT/'data'}:
+        protected.extend(directory / name for name in
+                         ('rapid_drop_support_versions.jsonl', 'merged/manual_lines.db', 'trades.db'))
     if args.compare:
         protected.append(args.compare)
     for out in outputs:
@@ -242,7 +245,8 @@ def main():
     p.add_argument('--snapshot', action='store_true', help='기준 스냅숏을 생성하는 내부 실행')
     p.add_argument('--skip-ohlc', action='store_true', help='OHLC 독립 검사 없이 집계만 디버그')
     args = p.parse_args()
-    history = args.history or Path(os.environ.get('CCX_RAPID_DROP_SUPPORT_HISTORY', ROOT/'data/rapid_drop_support_versions.jsonl'))
+    data_root = Path(os.environ.get('CCX_PERSONAL_DATA_DIR', ROOT/'data'))
+    history = args.history or Path(os.environ.get('CCX_RAPID_DROP_SUPPORT_HISTORY') or data_root/'rapid_drop_support_versions.jsonl')
     check_paths(p, args, history)
     if args.capture_base:
         paths = subprocess.check_output(['git', 'archive', BASE, *ARCHIVE_PATHS], cwd=ROOT)

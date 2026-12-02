@@ -53,9 +53,11 @@ def cleanup_test_lines():
     _cleanup()
 
 
-def test_original_and_ported_point_to_same_db_file():
+def test_original_and_ported_point_to_same_db_file_by_default(monkeypatch):
     # 파일을 열지 않고 경로만 비교한다 (실제 DB는 읽지도 쓰지도 않음)
-    assert REAL_DB_PATHS[0] == REAL_DB_PATHS[1]
+    monkeypatch.delenv('CCX_PERSONAL_DATA_DIR', raising=False)
+    default_port = _load_module("default_ported_lines_store", REPO_ROOT / "backend/app/services/lines_store.py")
+    assert REAL_DB_PATHS[0] == default_port.DB_PATH
     assert REAL_DB_PATHS[0] == REPO_ROOT / "data" / "merged" / "manual_lines.db"
 
 
