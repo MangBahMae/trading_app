@@ -109,31 +109,18 @@ def _emit_bearish_signal(
     signals[i].append(Signal(text, "short"))
 
 
-def build_signals_by_date(
-    base_df: pd.DataFrame,
-    regime_df: pd.DataFrame | None = None,
-    invalidated_log: list | None = None,
-) -> dict:
-    base_df = base_df.reset_index(drop=True)
+def daily_candle_signals(base_df, invalidated_log=None, *, require_known_volume=False):
+    """일봉 장악형·매물소진 원본을 계산한다. 통합 설명에서는 거래량이 확인된 소진만 쓴다."""
     n = len(base_df)
-
-    if regime_df is None:
-        regime_df = ma_regime.compute_ma_regime(base_df)
-    touch_df = sr_touch.compute_sr_touch(regime_df)
-
     bearish_engulfing_df = bearish_engulfing.compute_bearish_engulfing(base_df)
     vol_exp_df = volatility_expansion.compute_volatility_expansion(base_df)
     exhaustion_df = exhaustion.compute_exhaustion(base_df)
 
-    # RSI 과매도는 플래그가 꺼져 있으면 계산도 호출하지 않는다(feature_flags.py).
-    ob_os_df = None
-    if feature_flags.ENABLE_RSI_OVERSOLD_SIGNAL:
-        rsi_df = rsi.compute_rsi_signals(base_df)
-        ob_os_df = rsi_overbought_oversold.compute_ob_os_signals(rsi_df)
-
     signals = {i: [] for i in range(n)}
-
+    volume_known = base_df['volume'].gt(0)
     for i in range(n):
+        if require_known_volume and (not i or not (volume_known.iloc[i-1] and volume_known.iloc[i])):
+            continue
         sig = exhaustion_df["exhaustion_signal"].iloc[i]
         if sig == "buy":
             signals[i].append(Signal("매물소진 - 매수 신호", "long"))
@@ -143,6 +130,26 @@ def build_signals_by_date(
     for i in range(n):
         if bearish_engulfing_df["is_bearish_engulfing"].iloc[i]:
             _emit_bearish_signal(i, "장악형 하락 - 숏 신호", base_df, vol_exp_df, signals, invalidated_log)
+    return signals
+
+
+def build_signals_by_date(
+    base_df: pd.DataFrame,
+    regime_df: pd.DataFrame | None = None,
+    invalidated_log: list | None = None,
+) -> dict:
+    base_df = base_df.reset_index(drop=True)
+    n = len(base_df)
+    if regime_df is None:
+        regime_df = ma_regime.compute_ma_regime(base_df)
+    touch_df = sr_touch.compute_sr_touch(regime_df)
+    signals = daily_candle_signals(base_df, invalidated_log)
+
+    # RSI 과매도는 플래그가 꺼져 있으면 계산도 호출하지 않는다(feature_flags.py).
+    ob_os_df = None
+    if feature_flags.ENABLE_RSI_OVERSOLD_SIGNAL:
+        rsi_df = rsi.compute_rsi_signals(base_df)
+        ob_os_df = rsi_overbought_oversold.compute_ob_os_signals(rsi_df)
 
     for i in range(n):
         if regime_df["bullish_state"].iloc[i]:

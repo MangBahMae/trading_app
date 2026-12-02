@@ -9,7 +9,7 @@ import pandas as pd
 from requests import RequestException
 
 from app.services import chart_structure, dashboard, rapid_drop_signals as drop, rapid_drop_support_history as journal
-from app.services import rise_response, triple_structure, unified_context, unified_decisions
+from app.services import rise_response, rounded_structure, triple_structure, unified_context, unified_decisions
 from data_fetcher import daily_ohlc
 
 DATA_SOURCE = 'market'
@@ -76,21 +76,40 @@ def _rows(frame, versions, history_available, *, last_only=False, recorded_from=
     averages = unified_context.market_frame(prefix) if not prefix.empty else None
     candles = unified_context.candle_reactions(prefix, versions) if not prefix.empty else {}
     trackers = [triple_structure.TripleTracker(top=False), triple_structure.TripleTracker(top=True)]
+    rounded_trackers = ([rounded_structure.RoundedTracker(top=side) for side in (False, True)]
+                        if dashboard.feature_flags.ENABLE_ROUNDED_STRUCTURE else [])
+    explain = dashboard.feature_flags.ENABLE_SIGNAL_CONTEXT_EXPLANATIONS
+    if explain and not prefix.empty:
+        candle_input = prefix.assign(volume=chart_structure.normalized_volume(prefix))
+        for i, extra in dashboard.pipeline.daily_candle_signals(candle_input, require_known_volume=True).items():
+            if extra:
+                candles.setdefault(i, []).extend(extra)
     bars, rows, retired, aliases = [], [], set(), {}
     rise_origins = {}
     for index, bar, rise, breakout, facts in chart_structure.iter_structure_inputs(prefix, versions, drop_observations=observations):
         day = rise['date']
         known = history_available and drawings_recorded and (not recorded_from or day >= recorded_from)
         bars.append(bar)
-        triples = [signal for tracker in trackers
-                   if (signal := tracker.advance(index, bars, rise, breakout, facts, history_available)) is not None]
+        doubles, triples, rounds = [], [], []
+        for side, tracker in enumerate(trackers):
+            triple = tracker.advance(index, bars, rise, breakout, facts, history_available)
+            double = tracker.double.rows[-1]['signal']
+            doubles.append(double)
+            if triple:
+                triples.append(triple)
+            if rounded_trackers:
+                originals = tuple(item for item in (double, triple) if item)
+                rounded = rounded_trackers[side].advance(index, bars, rise, breakout, facts, history_available,
+                                                         originals=originals)
+                if rounded:
+                    rounds.append(rounded)
         drop_day = projected[day]
         drop_day['max_age'] = cfg.max_age
         for event in rise['events']:
             if event['kind'] in rise_response.ISSUED:
                 rise_origins[event['id']] = event
-        result = unified_decisions.summarize(rise=rise, breakout=breakout, drop=drop_day, triples=triples,
-                                             bottom=trackers[0].double.rows[-1]['signal'], top=trackers[1].double.rows[-1]['signal'],
+        result = unified_decisions.summarize(rise=rise, breakout=breakout, drop=drop_day, triples=triples, rounded=rounds,
+                                             bottom=doubles[0], top=doubles[1],
                                              complete=history_available, retired_candidate_ids=retired, candidate_aliases=aliases,
                                              rise_origins=rise_origins)
         for state in rise['details']['lifecycle']:
@@ -101,7 +120,8 @@ def _rows(frame, versions, history_available, *, last_only=False, recorded_from=
         if last_only and index != len(frame) - 1:
             continue
         market, context, cautions = unified_context.describe(index, averages, bar, rise, facts, versions,
-                                                             **result, drawings_known=known, breakout_events=breakout['events'])
+                                                             **result, drawings_known=known, breakout_events=breakout['events'],
+                                                             extended=explain)
         for candle in candles.get(index, ()):
             location = ' · 당시 존 접촉' if candle.near_zone else ''
             market['evidence'].append(f'캔들 판정 · {candle.text}{location}')
@@ -111,7 +131,12 @@ def _rows(frame, versions, history_available, *, last_only=False, recorded_from=
         if result['decision']['stage'] == 'none' and facts['drop_phase'] == 'insufficient' and index == 0:
             result['decision'] = _unavailable(day, None)['decision']
             warnings.append('첫 마감봉으로 이전 가격 반응을 확인할 수 없습니다.')
-        if facts['volume_ratio'] is not None:
+        if explain:
+            context['explanations'] = unified_context.explain(
+                bars=bars, rise=rise, breakout=breakout, structures=[s for s in (*doubles, *triples, *rounds) if s],
+                versions=versions, context=context, decision=result['decision'], signals=result['signals'],
+                candles=candles.get(index, ()), volume_multiple=cfg.volume_multiple)
+        elif facts['volume_ratio'] is not None:
             volume_label = '고거래량 확인' if facts['volume_ratio'] >= cfg.volume_multiple else '고거래량 기준 미충족'
             market['evidence'].append(f"직전 {cfg.volume_bars}봉 평균 대비 {facts['volume_ratio']:.2f}배 · {volume_label}")
         rows.append(dict(date=day, **result, market=market, context=context, cautions=cautions, warnings=warnings))
