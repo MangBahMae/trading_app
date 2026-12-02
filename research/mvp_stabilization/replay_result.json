@@ -1,0 +1,1827 @@
+{
+  "baseline": "bfbaec6",
+  "classes": {
+    "A": "실제 시세·당시 관찰된 도형 이력",
+    "B": "실제 시세·당시 도형 이력 미확인",
+    "C": "합성 시세·합성 도형"
+  },
+  "totals": {
+    "A": {
+      "cases": 0,
+      "days": 0,
+      "warning_days": 0,
+      "candidates": {
+        "long": {
+          "first_issues": 0,
+          "maintained_rows": 0,
+          "maintained_days": 0
+        },
+        "short": {
+          "first_issues": 0,
+          "maintained_rows": 0,
+          "maintained_days": 0
+        }
+      },
+      "decision_days": {
+        "conflict": 0,
+        "expired": 0,
+        "invalidated": 0,
+        "long_candidate": 0,
+        "long_exit": 0,
+        "none": 0,
+        "short_candidate": 0,
+        "structure": 0,
+        "unknown": 0,
+        "watch": 0
+      },
+      "unique_event_issues": {},
+      "signal_rows_by_stage_direction_status": {},
+      "checks": {
+        "candidate_republished": 0,
+        "duplicate_alias": 0,
+        "duplicate_id": 0,
+        "duplicate_representative": 0,
+        "invalid_conflict": 0,
+        "invalid_price": 0,
+        "missed_conflict": 0,
+        "missing_candidate_or_structure_price": 0,
+        "missing_or_future_event_date": 0,
+        "missing_price": 0,
+        "missing_representative": 0,
+        "missing_source": 0,
+        "reappeared_ended_candidate": 0
+      },
+      "missing_representative_prices": {}
+    },
+    "B": {
+      "cases": 1,
+      "days": 1762,
+      "warning_days": 1762,
+      "candidates": {
+        "long": {
+          "first_issues": 7,
+          "maintained_rows": 14,
+          "maintained_days": 14
+        },
+        "short": {
+          "first_issues": 35,
+          "maintained_rows": 1482,
+          "maintained_days": 884
+        }
+      },
+      "decision_days": {
+        "conflict": 343,
+        "expired": 1,
+        "invalidated": 6,
+        "long_candidate": 1,
+        "long_exit": 38,
+        "none": 72,
+        "short_candidate": 685,
+        "structure": 25,
+        "unknown": 1,
+        "watch": 590
+      },
+      "unique_event_issues": {
+        "expired/long": 13,
+        "expired/short": 11,
+        "invalidated/long": 47,
+        "invalidated/short": 137,
+        "long_candidate/long": 7,
+        "long_exit/neutral": 93,
+        "none/neutral": 88,
+        "short_candidate/short": 35,
+        "structure/long": 14,
+        "structure/short": 14,
+        "watch/long": 97,
+        "watch/neutral": 342,
+        "watch/short": 166
+      },
+      "signal_rows_by_stage_direction_status": {
+        "expired/long/ended": 13,
+        "expired/short/ended": 11,
+        "invalidated/long/ended": 47,
+        "invalidated/short/ended": 137,
+        "long_candidate/long/maintained": 14,
+        "long_candidate/long/new": 7,
+        "long_exit/neutral/new": 93,
+        "none/neutral/new": 88,
+        "short_candidate/short/maintained": 1482,
+        "short_candidate/short/new": 35,
+        "structure/long/maintained": 42,
+        "structure/long/new": 14,
+        "structure/short/maintained": 43,
+        "structure/short/new": 14,
+        "watch/long/maintained": 222,
+        "watch/long/new": 97,
+        "watch/neutral/maintained": 98,
+        "watch/neutral/new": 342,
+        "watch/short/maintained": 7149,
+        "watch/short/new": 166
+      },
+      "checks": {
+        "candidate_republished": 0,
+        "duplicate_alias": 0,
+        "duplicate_id": 0,
+        "duplicate_representative": 0,
+        "invalid_conflict": 0,
+        "invalid_price": 0,
+        "missed_conflict": 0,
+        "missing_candidate_or_structure_price": 0,
+        "missing_or_future_event_date": 0,
+        "missing_price": 16,
+        "missing_representative": 0,
+        "missing_source": 0,
+        "reappeared_ended_candidate": 0
+      },
+      "missing_representative_prices": {
+        "rapid_drop/watch": 16
+      }
+    },
+    "C": {
+      "cases": 6,
+      "days": 94,
+      "warning_days": 4,
+      "candidates": {
+        "long": {
+          "first_issues": 4,
+          "maintained_rows": 4,
+          "maintained_days": 4
+        },
+        "short": {
+          "first_issues": 5,
+          "maintained_rows": 11,
+          "maintained_days": 10
+        }
+      },
+      "decision_days": {
+        "conflict": 15,
+        "expired": 0,
+        "invalidated": 0,
+        "long_candidate": 6,
+        "long_exit": 3,
+        "none": 21,
+        "short_candidate": 13,
+        "structure": 10,
+        "unknown": 4,
+        "watch": 22
+      },
+      "unique_event_issues": {
+        "expired/short": 1,
+        "invalidated/long": 2,
+        "invalidated/short": 5,
+        "long_candidate/long": 4,
+        "long_exit/neutral": 7,
+        "none/neutral": 11,
+        "short_candidate/short": 5,
+        "structure/long": 1,
+        "structure/short": 3,
+        "watch/long": 7,
+        "watch/neutral": 35,
+        "watch/short": 22
+      },
+      "signal_rows_by_stage_direction_status": {
+        "expired/short/ended": 1,
+        "invalidated/long/ended": 2,
+        "invalidated/short/ended": 5,
+        "long_candidate/long/maintained": 4,
+        "long_candidate/long/new": 4,
+        "long_exit/neutral/new": 7,
+        "none/neutral/new": 11,
+        "short_candidate/short/maintained": 11,
+        "short_candidate/short/new": 5,
+        "structure/long/maintained": 1,
+        "structure/long/new": 1,
+        "structure/short/maintained": 6,
+        "structure/short/new": 3,
+        "watch/long/maintained": 11,
+        "watch/long/new": 7,
+        "watch/neutral/new": 35,
+        "watch/short/maintained": 49,
+        "watch/short/new": 22
+      },
+      "checks": {
+        "candidate_republished": 0,
+        "duplicate_alias": 0,
+        "duplicate_id": 0,
+        "duplicate_representative": 0,
+        "invalid_conflict": 0,
+        "invalid_price": 0,
+        "missed_conflict": 0,
+        "missing_candidate_or_structure_price": 0,
+        "missing_or_future_event_date": 0,
+        "missing_price": 6,
+        "missing_representative": 0,
+        "missing_source": 0,
+        "reappeared_ended_candidate": 0
+      },
+      "missing_representative_prices": {
+        "rapid_drop/watch": 6
+      }
+    }
+  },
+  "history": {
+    "state": "absent",
+    "error": null,
+    "coverage": {
+      "recorded_with_applicable_geometry": 0,
+      "recorded_without_applicable_geometry": 0,
+      "unrecorded": 1762,
+      "unreadable": 0
+    }
+  },
+  "cases": {
+    "BTCUSDT_1D": {
+      "groups": {
+        "A": {
+          "days": 0,
+          "first": null,
+          "last": null
+        },
+        "B": {
+          "days": 1762,
+          "first": "2022-01-01",
+          "last": "2026-10-28"
+        }
+      },
+      "prefix": {
+        "end_dates": [
+          "2022-01-01",
+          "2022-01-02",
+          "2022-01-05",
+          "2022-01-17",
+          "2022-01-19",
+          "2022-01-20",
+          "2022-01-31",
+          "2022-02-04",
+          "2022-02-28",
+          "2022-03-09",
+          "2022-03-14",
+          "2022-04-06",
+          "2022-04-17",
+          "2022-07-01",
+          "2022-07-07",
+          "2022-07-18",
+          "2022-07-19",
+          "2022-07-21",
+          "2022-10-23",
+          "2023-05-08",
+          "2023-05-10",
+          "2023-05-11",
+          "2023-06-11",
+          "2023-06-14",
+          "2023-07-19",
+          "2024-02-12",
+          "2024-02-26",
+          "2024-03-06",
+          "2024-03-17",
+          "2024-06-14",
+          "2024-12-08",
+          "2024-12-09",
+          "2024-12-27",
+          "2025-01-06",
+          "2025-01-07",
+          "2025-01-12",
+          "2025-07-10",
+          "2025-07-11",
+          "2025-08-01",
+          "2025-10-27",
+          "2025-11-03",
+          "2026-10-14",
+          "2026-10-18",
+          "2026-10-28"
+        ],
+        "compared_rows": 27462,
+        "changed_dates": []
+      },
+      "future": {
+        "appended_bars": 3,
+        "later_drawings": 1,
+        "future_bars_changed_dates": [],
+        "later_drawing_changed_dates": [],
+        "combined_changed_dates": []
+      },
+      "ohlc": {
+        "B": {
+          "unique_events": 1064,
+          "counts": {
+            "pass": 9014,
+            "failed": 0,
+            "insufficient": 1,
+            "not_applicable": 2830
+          },
+          "rules": {
+            "conflict_current_id_long": {
+              "pass": 375
+            },
+            "conflict_current_id_short": {
+              "pass": 2224
+            },
+            "conflict_displayed_ema_boundary": {
+              "pass": 48
+            },
+            "conflict_maintained_candidate_deadline": {
+              "not_applicable": 411,
+              "pass": 13
+            },
+            "conflict_maintained_candidate_price": {
+              "pass": 424
+            },
+            "conflict_maintained_observation_deadline": {
+              "not_applicable": 1685,
+              "pass": 339
+            },
+            "conflict_maintained_observation_price": {
+              "pass": 2024
+            },
+            "conflict_two_live_sides": {
+              "pass": 343
+            },
+            "formation_invalidated": {
+              "pass": 71
+            },
+            "high_retry_failure": {
+              "pass": 64
+            },
+            "high_watch_invalidation": {
+              "pass": 57
+            },
+            "manual_drawing_coordinates": {
+              "insufficient": 1
+            },
+            "neckline_close_down": {
+              "pass": 28
+            },
+            "neckline_close_up": {
+              "pass": 14
+            },
+            "neckline_from_intervening_bars": {
+              "pass": 271
+            },
+            "neckline_invalidated_long": {
+              "pass": 8
+            },
+            "neckline_invalidated_short": {
+              "pass": 10
+            },
+            "neckline_long_retest": {
+              "pass": 6
+            },
+            "neckline_short_retest": {
+              "pass": 2
+            },
+            "published_candidate_deadline": {
+              "not_applicable": 33,
+              "pass": 9
+            },
+            "published_reference_price": {
+              "not_applicable": 309,
+              "pass": 755
+            },
+            "rapid_candidate_reference": {
+              "pass": 1
+            },
+            "rapid_expiry": {
+              "pass": 1
+            },
+            "rapid_long_retest": {
+              "pass": 1
+            },
+            "rapid_other_rule": {
+              "not_applicable": 266
+            },
+            "resistance_close_up": {
+              "pass": 44
+            },
+            "resistance_rejection": {
+              "pass": 12
+            },
+            "resistance_touch": {
+              "pass": 44
+            },
+            "rise_other_rule": {
+              "not_applicable": 126
+            },
+            "source_ids_on_issue_date": {
+              "pass": 1064
+            },
+            "structure_expiry": {
+              "pass": 23
+            },
+            "structure_reference_price": {
+              "pass": 271
+            },
+            "support_close_down": {
+              "pass": 83
+            },
+            "support_close_recovery": {
+              "pass": 80
+            },
+            "support_short_retest": {
+              "pass": 34
+            },
+            "test_extremes_and_dates": {
+              "pass": 271
+            }
+          },
+          "examples": {
+            "conflict_current_id_long": "2022-02-28",
+            "conflict_current_id_short": "2022-02-28",
+            "conflict_displayed_ema_boundary": "2022-04-17",
+            "conflict_maintained_candidate_deadline": "2022-07-22",
+            "conflict_maintained_candidate_price": "2022-07-13",
+            "conflict_maintained_observation_deadline": "2022-03-09",
+            "conflict_maintained_observation_price": "2022-02-28",
+            "conflict_two_live_sides": "2022-02-28",
+            "formation_invalidated": "2022-02-04",
+            "high_retry_failure": "2022-01-17",
+            "high_watch_invalidation": "2022-02-04",
+            "neckline_close_down": "2022-07-01",
+            "neckline_close_up": "2022-07-19",
+            "neckline_from_intervening_bars": "2022-01-31",
+            "neckline_invalidated_long": "2022-07-23",
+            "neckline_invalidated_short": "2022-07-04",
+            "neckline_long_retest": "2022-07-21",
+            "neckline_short_retest": "2023-05-10",
+            "published_candidate_deadline": "2022-07-21",
+            "published_reference_price": "2022-01-17",
+            "rapid_candidate_reference": "2023-06-11",
+            "rapid_expiry": "2023-06-14",
+            "rapid_long_retest": "2023-06-11",
+            "resistance_close_up": "2022-03-09",
+            "resistance_rejection": "2022-04-11",
+            "resistance_touch": "2022-03-09",
+            "source_ids_on_issue_date": "2022-01-05",
+            "structure_expiry": "2022-03-14",
+            "structure_reference_price": "2022-01-31",
+            "support_close_down": "2022-01-19",
+            "support_close_recovery": "2022-02-06",
+            "support_short_retest": "2022-01-20",
+            "test_extremes_and_dates": "2022-01-31"
+          },
+          "failures": []
+        }
+      },
+      "before_after": {
+        "A": {},
+        "B": {
+          "checks": [
+            {
+              "duplicate_id": 0,
+              "duplicate_alias": 0,
+              "duplicate_representative": 0,
+              "missing_representative": 0,
+              "missing_source": 0,
+              "missing_or_future_event_date": 0,
+              "missing_price": 3173,
+              "missing_candidate_or_structure_price": 0,
+              "invalid_price": 0,
+              "reappeared_ended_candidate": 0,
+              "candidate_republished": 0,
+              "invalid_conflict": 0,
+              "missed_conflict": 0
+            },
+            {
+              "duplicate_id": 0,
+              "duplicate_alias": 0,
+              "duplicate_representative": 0,
+              "missing_representative": 0,
+              "missing_source": 0,
+              "missing_or_future_event_date": 0,
+              "missing_price": 16,
+              "missing_candidate_or_structure_price": 0,
+              "invalid_price": 0,
+              "reappeared_ended_candidate": 0,
+              "candidate_republished": 0,
+              "invalid_conflict": 0,
+              "missed_conflict": 0
+            }
+          ]
+        }
+      },
+      "changed_dates_inclusive": {
+        "decision": {
+          "days": 0,
+          "ranges": []
+        },
+        "signals": {
+          "days": 1638,
+          "ranges": [
+            "2022-01-05..2022-01-06",
+            "2022-01-08..2022-01-09",
+            "2022-01-18..2024-02-12",
+            "2024-02-24..2024-02-26",
+            "2024-03-15..2024-03-16",
+            "2024-03-19",
+            "2024-03-22..2024-03-23",
+            "2024-04-02..2024-11-06",
+            "2024-11-25..2024-11-26",
+            "2024-11-28",
+            "2024-12-10",
+            "2024-12-18..2024-12-20",
+            "2024-12-23",
+            "2024-12-27",
+            "2025-01-08..2025-05-22",
+            "2025-05-30..2025-07-10",
+            "2025-07-21..2026-10-28"
+          ]
+        },
+        "context": {
+          "days": 0,
+          "ranges": []
+        },
+        "market": {
+          "days": 0,
+          "ranges": []
+        },
+        "warnings": {
+          "days": 0,
+          "ranges": []
+        },
+        "cautions": {
+          "days": 0,
+          "ranges": []
+        },
+        "signal_identity_and_lifecycle": {
+          "days": 0,
+          "ranges": []
+        },
+        "signal_reference_price": {
+          "days": 1616,
+          "ranges": [
+            "2022-01-18..2024-02-12",
+            "2024-02-26",
+            "2024-04-03..2024-11-06",
+            "2025-01-09..2025-05-22",
+            "2025-05-30..2025-07-10",
+            "2025-07-21..2026-10-28"
+          ]
+        },
+        "signal_invalidation_display": {
+          "days": 219,
+          "ranges": [
+            "2022-04-11..2022-07-27",
+            "2023-06-10..2023-06-18",
+            "2023-09-01..2023-09-18",
+            "2024-04-28..2024-05-03",
+            "2024-06-18..2024-07-14",
+            "2024-09-01..2024-09-12",
+            "2025-04-06..2025-04-20",
+            "2025-10-14..2025-10-25",
+            "2026-05-07..2026-05-09",
+            "2026-07-16..2026-07-19",
+            "2026-07-31..2026-08-04"
+          ]
+        },
+        "signal_evidence": {
+          "days": 1638,
+          "ranges": [
+            "2022-01-05..2022-01-06",
+            "2022-01-08..2022-01-09",
+            "2022-01-18..2024-02-12",
+            "2024-02-24..2024-02-26",
+            "2024-03-15..2024-03-16",
+            "2024-03-19",
+            "2024-03-22..2024-03-23",
+            "2024-04-02..2024-11-06",
+            "2024-11-25..2024-11-26",
+            "2024-11-28",
+            "2024-12-10",
+            "2024-12-18..2024-12-20",
+            "2024-12-23",
+            "2024-12-27",
+            "2025-01-08..2025-05-22",
+            "2025-05-30..2025-07-10",
+            "2025-07-21..2026-10-28"
+          ]
+        }
+      }
+    },
+    "triple_bottom": {
+      "groups": {
+        "C": {
+          "days": 20,
+          "first": "2022-01-01",
+          "last": "2022-01-20"
+        }
+      },
+      "prefix": {
+        "end_dates": [
+          "2022-01-01",
+          "2022-01-02",
+          "2022-01-03",
+          "2022-01-04",
+          "2022-01-05",
+          "2022-01-06",
+          "2022-01-07",
+          "2022-01-08",
+          "2022-01-09",
+          "2022-01-10",
+          "2022-01-11",
+          "2022-01-12",
+          "2022-01-13",
+          "2022-01-14",
+          "2022-01-15",
+          "2022-01-16",
+          "2022-01-17",
+          "2022-01-18",
+          "2022-01-19",
+          "2022-01-20"
+        ],
+        "compared_rows": 210,
+        "changed_dates": []
+      },
+      "future": {
+        "appended_bars": 3,
+        "later_drawings": 1,
+        "future_bars_changed_dates": [],
+        "later_drawing_changed_dates": [],
+        "combined_changed_dates": []
+      },
+      "ohlc": {
+        "C": {
+          "unique_events": 22,
+          "counts": {
+            "pass": 160,
+            "failed": 0,
+            "insufficient": 0,
+            "not_applicable": 15
+          },
+          "rules": {
+            "conflict_current_id_long": {
+              "pass": 11
+            },
+            "conflict_current_id_short": {
+              "pass": 12
+            },
+            "conflict_maintained_observation_deadline": {
+              "not_applicable": 6,
+              "pass": 10
+            },
+            "conflict_maintained_observation_price": {
+              "pass": 16
+            },
+            "conflict_two_live_sides": {
+              "pass": 8
+            },
+            "drawing_bounds_at_close": {
+              "pass": 8
+            },
+            "drawing_candidate_invalidation": {
+              "pass": 1
+            },
+            "drawing_close_down": {
+              "pass": 2
+            },
+            "drawing_close_up": {
+              "pass": 1
+            },
+            "drawing_false_break": {
+              "pass": 1
+            },
+            "drawing_long_retest": {
+              "pass": 1
+            },
+            "formation_invalidated": {
+              "pass": 1
+            },
+            "high_retry_failure": {
+              "pass": 1
+            },
+            "high_watch_invalidation": {
+              "pass": 1
+            },
+            "neckline_close_up": {
+              "pass": 2
+            },
+            "neckline_from_intervening_bars": {
+              "pass": 11
+            },
+            "neckline_invalidated_long": {
+              "pass": 2
+            },
+            "neckline_long_retest": {
+              "pass": 2
+            },
+            "one_sided_wick_sweep": {
+              "pass": 2
+            },
+            "published_candidate_deadline": {
+              "pass": 1
+            },
+            "published_reference_price": {
+              "not_applicable": 4,
+              "pass": 18
+            },
+            "rapid_other_rule": {
+              "not_applicable": 3
+            },
+            "resistance_close_up": {
+              "pass": 1
+            },
+            "resistance_rejection": {
+              "pass": 1
+            },
+            "resistance_touch": {
+              "pass": 1
+            },
+            "rise_other_rule": {
+              "not_applicable": 2
+            },
+            "source_ids_on_issue_date": {
+              "pass": 22
+            },
+            "structure_reference_price": {
+              "pass": 11
+            },
+            "support_close_down": {
+              "pass": 1
+            },
+            "test_extremes_and_dates": {
+              "pass": 11
+            }
+          },
+          "examples": {
+            "conflict_current_id_long": "2022-01-08",
+            "conflict_current_id_short": "2022-01-08",
+            "conflict_maintained_observation_deadline": "2022-01-09",
+            "conflict_maintained_observation_price": "2022-01-09",
+            "conflict_two_live_sides": "2022-01-08",
+            "drawing_bounds_at_close": "2022-01-14",
+            "drawing_candidate_invalidation": "2022-01-20",
+            "drawing_close_down": "2022-01-20",
+            "drawing_close_up": "2022-01-15",
+            "drawing_false_break": "2022-01-20",
+            "drawing_long_retest": "2022-01-17",
+            "formation_invalidated": "2022-01-16",
+            "high_retry_failure": "2022-01-13",
+            "high_watch_invalidation": "2022-01-16",
+            "neckline_close_up": "2022-01-15",
+            "neckline_from_intervening_bars": "2022-01-08",
+            "neckline_invalidated_long": "2022-01-20",
+            "neckline_long_retest": "2022-01-17",
+            "one_sided_wick_sweep": "2022-01-14",
+            "published_candidate_deadline": "2022-01-17",
+            "published_reference_price": "2022-01-06",
+            "resistance_close_up": "2022-01-15",
+            "resistance_rejection": "2022-01-08",
+            "resistance_touch": "2022-01-06",
+            "source_ids_on_issue_date": "2022-01-06",
+            "structure_reference_price": "2022-01-08",
+            "support_close_down": "2022-01-20",
+            "test_extremes_and_dates": "2022-01-08"
+          },
+          "failures": []
+        }
+      },
+      "before_after": {
+        "C": {}
+      },
+      "changed_dates_inclusive": {
+        "decision": {
+          "days": 0,
+          "ranges": []
+        },
+        "signals": {
+          "days": 5,
+          "ranges": [
+            "2022-01-08",
+            "2022-01-13..2022-01-16"
+          ]
+        },
+        "context": {
+          "days": 0,
+          "ranges": []
+        },
+        "market": {
+          "days": 0,
+          "ranges": []
+        },
+        "warnings": {
+          "days": 0,
+          "ranges": []
+        },
+        "cautions": {
+          "days": 0,
+          "ranges": []
+        },
+        "signal_identity_and_lifecycle": {
+          "days": 0,
+          "ranges": []
+        },
+        "signal_reference_price": {
+          "days": 1,
+          "ranges": [
+            "2022-01-16"
+          ]
+        },
+        "signal_invalidation_display": {
+          "days": 0,
+          "ranges": []
+        },
+        "signal_evidence": {
+          "days": 5,
+          "ranges": [
+            "2022-01-08",
+            "2022-01-13..2022-01-16"
+          ]
+        }
+      }
+    },
+    "triple_top": {
+      "groups": {
+        "C": {
+          "days": 20,
+          "first": "2022-01-01",
+          "last": "2022-01-20"
+        }
+      },
+      "prefix": {
+        "end_dates": [
+          "2022-01-01",
+          "2022-01-02",
+          "2022-01-03",
+          "2022-01-04",
+          "2022-01-05",
+          "2022-01-06",
+          "2022-01-07",
+          "2022-01-08",
+          "2022-01-09",
+          "2022-01-10",
+          "2022-01-11",
+          "2022-01-12",
+          "2022-01-13",
+          "2022-01-14",
+          "2022-01-15",
+          "2022-01-16",
+          "2022-01-17",
+          "2022-01-18",
+          "2022-01-19",
+          "2022-01-20"
+        ],
+        "compared_rows": 210,
+        "changed_dates": []
+      },
+      "future": {
+        "appended_bars": 3,
+        "later_drawings": 1,
+        "future_bars_changed_dates": [],
+        "later_drawing_changed_dates": [],
+        "combined_changed_dates": []
+      },
+      "ohlc": {
+        "C": {
+          "unique_events": 25,
+          "counts": {
+            "pass": 151,
+            "failed": 0,
+            "insufficient": 0,
+            "not_applicable": 13
+          },
+          "rules": {
+            "conflict_current_id_long": {
+              "pass": 5
+            },
+            "conflict_current_id_short": {
+              "pass": 7
+            },
+            "conflict_maintained_observation_deadline": {
+              "not_applicable": 1,
+              "pass": 7
+            },
+            "conflict_maintained_observation_price": {
+              "pass": 8
+            },
+            "conflict_two_live_sides": {
+              "pass": 5
+            },
+            "drawing_bounds_at_close": {
+              "pass": 8
+            },
+            "drawing_candidate_invalidation": {
+              "pass": 1
+            },
+            "drawing_close_down": {
+              "pass": 2
+            },
+            "drawing_false_break": {
+              "pass": 1
+            },
+            "drawing_short_retest": {
+              "pass": 1
+            },
+            "formation_invalidated": {
+              "pass": 1
+            },
+            "high_retry_failure": {
+              "pass": 1
+            },
+            "neckline_close_down": {
+              "pass": 4
+            },
+            "neckline_from_intervening_bars": {
+              "pass": 13
+            },
+            "neckline_invalidated_short": {
+              "pass": 2
+            },
+            "neckline_short_retest": {
+              "pass": 2
+            },
+            "one_sided_wick_sweep": {
+              "pass": 2
+            },
+            "published_candidate_deadline": {
+              "not_applicable": 1,
+              "pass": 1
+            },
+            "published_reference_price": {
+              "not_applicable": 4,
+              "pass": 21
+            },
+            "rapid_other_rule": {
+              "not_applicable": 4
+            },
+            "resistance_close_up": {
+              "pass": 1
+            },
+            "resistance_touch": {
+              "pass": 1
+            },
+            "rise_other_rule": {
+              "not_applicable": 3
+            },
+            "source_ids_on_issue_date": {
+              "pass": 25
+            },
+            "structure_reference_price": {
+              "pass": 13
+            },
+            "support_close_down": {
+              "pass": 2
+            },
+            "support_close_recovery": {
+              "pass": 2
+            },
+            "support_short_retest": {
+              "pass": 2
+            },
+            "test_extremes_and_dates": {
+              "pass": 13
+            }
+          },
+          "examples": {
+            "conflict_current_id_long": "2022-01-11",
+            "conflict_current_id_short": "2022-01-11",
+            "conflict_maintained_observation_deadline": "2022-01-12",
+            "conflict_maintained_observation_price": "2022-01-12",
+            "conflict_two_live_sides": "2022-01-11",
+            "drawing_bounds_at_close": "2022-01-14",
+            "drawing_candidate_invalidation": "2022-01-20",
+            "drawing_close_down": "2022-01-15",
+            "drawing_false_break": "2022-01-20",
+            "drawing_short_retest": "2022-01-18",
+            "formation_invalidated": "2022-01-15",
+            "high_retry_failure": "2022-01-11",
+            "neckline_close_down": "2022-01-15",
+            "neckline_from_intervening_bars": "2022-01-08",
+            "neckline_invalidated_short": "2022-01-20",
+            "neckline_short_retest": "2022-01-18",
+            "one_sided_wick_sweep": "2022-01-14",
+            "published_candidate_deadline": "2022-01-18",
+            "published_reference_price": "2022-01-08",
+            "resistance_close_up": "2022-01-20",
+            "resistance_touch": "2022-01-20",
+            "source_ids_on_issue_date": "2022-01-03",
+            "structure_reference_price": "2022-01-08",
+            "support_close_down": "2022-01-15",
+            "support_close_recovery": "2022-01-20",
+            "support_short_retest": "2022-01-18",
+            "test_extremes_and_dates": "2022-01-08"
+          },
+          "failures": []
+        }
+      },
+      "before_after": {
+        "C": {
+          "checks": [
+            {
+              "duplicate_id": 0,
+              "duplicate_alias": 0,
+              "duplicate_representative": 0,
+              "missing_representative": 0,
+              "missing_source": 0,
+              "missing_or_future_event_date": 0,
+              "missing_price": 2,
+              "missing_candidate_or_structure_price": 0,
+              "invalid_price": 0,
+              "reappeared_ended_candidate": 0,
+              "candidate_republished": 0,
+              "invalid_conflict": 0,
+              "missed_conflict": 0
+            },
+            {
+              "duplicate_id": 0,
+              "duplicate_alias": 0,
+              "duplicate_representative": 0,
+              "missing_representative": 0,
+              "missing_source": 0,
+              "missing_or_future_event_date": 0,
+              "missing_price": 1,
+              "missing_candidate_or_structure_price": 0,
+              "invalid_price": 0,
+              "reappeared_ended_candidate": 0,
+              "candidate_republished": 0,
+              "invalid_conflict": 0,
+              "missed_conflict": 0
+            }
+          ]
+        }
+      },
+      "changed_dates_inclusive": {
+        "decision": {
+          "days": 0,
+          "ranges": []
+        },
+        "signals": {
+          "days": 10,
+          "ranges": [
+            "2022-01-05",
+            "2022-01-12..2022-01-20"
+          ]
+        },
+        "context": {
+          "days": 0,
+          "ranges": []
+        },
+        "market": {
+          "days": 0,
+          "ranges": []
+        },
+        "warnings": {
+          "days": 0,
+          "ranges": []
+        },
+        "cautions": {
+          "days": 0,
+          "ranges": []
+        },
+        "signal_identity_and_lifecycle": {
+          "days": 0,
+          "ranges": []
+        },
+        "signal_reference_price": {
+          "days": 6,
+          "ranges": [
+            "2022-01-15..2022-01-20"
+          ]
+        },
+        "signal_invalidation_display": {
+          "days": 0,
+          "ranges": []
+        },
+        "signal_evidence": {
+          "days": 10,
+          "ranges": [
+            "2022-01-05",
+            "2022-01-12..2022-01-20"
+          ]
+        }
+      }
+    },
+    "opposite_candidates": {
+      "groups": {
+        "C": {
+          "days": 5,
+          "first": "2022-01-01",
+          "last": "2022-01-05"
+        }
+      },
+      "prefix": {
+        "end_dates": [
+          "2022-01-01",
+          "2022-01-02",
+          "2022-01-03",
+          "2022-01-04",
+          "2022-01-05"
+        ],
+        "compared_rows": 15,
+        "changed_dates": []
+      },
+      "future": {
+        "appended_bars": 3,
+        "later_drawings": 1,
+        "future_bars_changed_dates": [],
+        "later_drawing_changed_dates": [],
+        "combined_changed_dates": []
+      },
+      "ohlc": {
+        "C": {
+          "unique_events": 13,
+          "counts": {
+            "pass": 58,
+            "failed": 0,
+            "insufficient": 0,
+            "not_applicable": 6
+          },
+          "rules": {
+            "conflict_current_id_long": {
+              "pass": 2
+            },
+            "conflict_current_id_short": {
+              "pass": 3
+            },
+            "conflict_maintained_observation_deadline": {
+              "not_applicable": 1
+            },
+            "conflict_maintained_observation_price": {
+              "not_applicable": 1
+            },
+            "conflict_two_live_sides": {
+              "pass": 2
+            },
+            "drawing_bounds_at_close": {
+              "pass": 10
+            },
+            "drawing_close_down": {
+              "pass": 4
+            },
+            "drawing_false_break": {
+              "pass": 1
+            },
+            "drawing_long_retest": {
+              "pass": 1
+            },
+            "drawing_short_retest": {
+              "pass": 1
+            },
+            "one_sided_wick_sweep": {
+              "pass": 2
+            },
+            "published_candidate_deadline": {
+              "pass": 2
+            },
+            "published_reference_price": {
+              "not_applicable": 1,
+              "pass": 12
+            },
+            "rapid_other_rule": {
+              "not_applicable": 1
+            },
+            "resistance_touch": {
+              "pass": 1
+            },
+            "rise_other_rule": {
+              "not_applicable": 2
+            },
+            "source_ids_on_issue_date": {
+              "pass": 13
+            },
+            "support_close_down": {
+              "pass": 2
+            },
+            "support_close_recovery": {
+              "pass": 1
+            },
+            "support_short_retest": {
+              "pass": 1
+            }
+          },
+          "examples": {
+            "conflict_current_id_long": "2022-01-04",
+            "conflict_current_id_short": "2022-01-04",
+            "conflict_two_live_sides": "2022-01-04",
+            "drawing_bounds_at_close": "2022-01-02",
+            "drawing_close_down": "2022-01-02",
+            "drawing_false_break": "2022-01-04",
+            "drawing_long_retest": "2022-01-05",
+            "drawing_short_retest": "2022-01-05",
+            "one_sided_wick_sweep": "2022-01-05",
+            "published_candidate_deadline": "2022-01-05",
+            "published_reference_price": "2022-01-02",
+            "resistance_touch": "2022-01-05",
+            "source_ids_on_issue_date": "2022-01-02",
+            "support_close_down": "2022-01-02",
+            "support_close_recovery": "2022-01-04",
+            "support_short_retest": "2022-01-05"
+          },
+          "failures": []
+        }
+      },
+      "before_after": {
+        "C": {}
+      },
+      "changed_dates_inclusive": {
+        "decision": {
+          "days": 0,
+          "ranges": []
+        },
+        "signals": {
+          "days": 0,
+          "ranges": []
+        },
+        "context": {
+          "days": 0,
+          "ranges": []
+        },
+        "market": {
+          "days": 0,
+          "ranges": []
+        },
+        "warnings": {
+          "days": 0,
+          "ranges": []
+        },
+        "cautions": {
+          "days": 0,
+          "ranges": []
+        },
+        "signal_identity_and_lifecycle": {
+          "days": 0,
+          "ranges": []
+        },
+        "signal_reference_price": {
+          "days": 0,
+          "ranges": []
+        },
+        "signal_invalidation_display": {
+          "days": 0,
+          "ranges": []
+        },
+        "signal_evidence": {
+          "days": 0,
+          "ranges": []
+        }
+      }
+    },
+    "draw_expiry": {
+      "groups": {
+        "C": {
+          "days": 25,
+          "first": "2022-01-01",
+          "last": "2022-01-25"
+        }
+      },
+      "prefix": {
+        "end_dates": [
+          "2022-01-01",
+          "2022-01-02",
+          "2022-01-03",
+          "2022-01-04",
+          "2022-01-05",
+          "2022-01-06",
+          "2022-01-07",
+          "2022-01-08",
+          "2022-01-09",
+          "2022-01-10",
+          "2022-01-11",
+          "2022-01-12",
+          "2022-01-13",
+          "2022-01-14",
+          "2022-01-15",
+          "2022-01-16",
+          "2022-01-17",
+          "2022-01-18",
+          "2022-01-19",
+          "2022-01-20",
+          "2022-01-21",
+          "2022-01-22",
+          "2022-01-23",
+          "2022-01-24",
+          "2022-01-25"
+        ],
+        "compared_rows": 325,
+        "changed_dates": []
+      },
+      "future": {
+        "appended_bars": 3,
+        "later_drawings": 1,
+        "future_bars_changed_dates": [],
+        "later_drawing_changed_dates": [],
+        "combined_changed_dates": []
+      },
+      "ohlc": {
+        "C": {
+          "unique_events": 17,
+          "counts": {
+            "pass": 66,
+            "failed": 0,
+            "insufficient": 0,
+            "not_applicable": 15
+          },
+          "rules": {
+            "drawing_bounds_at_close": {
+              "pass": 7
+            },
+            "drawing_close_down": {
+              "pass": 2
+            },
+            "drawing_expiry": {
+              "pass": 1
+            },
+            "drawing_short_retest": {
+              "pass": 1
+            },
+            "high_retry_failure": {
+              "pass": 1
+            },
+            "neckline_close_down": {
+              "pass": 2
+            },
+            "neckline_from_intervening_bars": {
+              "pass": 6
+            },
+            "neckline_short_retest": {
+              "pass": 1
+            },
+            "one_sided_wick_sweep": {
+              "pass": 2
+            },
+            "published_candidate_deadline": {
+              "pass": 1
+            },
+            "published_reference_price": {
+              "not_applicable": 7,
+              "pass": 10
+            },
+            "rapid_other_rule": {
+              "not_applicable": 4
+            },
+            "rise_other_rule": {
+              "not_applicable": 4
+            },
+            "source_ids_on_issue_date": {
+              "pass": 17
+            },
+            "structure_expiry": {
+              "pass": 1
+            },
+            "structure_reference_price": {
+              "pass": 6
+            },
+            "support_close_down": {
+              "pass": 1
+            },
+            "support_short_retest": {
+              "pass": 1
+            },
+            "test_extremes_and_dates": {
+              "pass": 6
+            }
+          },
+          "examples": {
+            "drawing_bounds_at_close": "2022-01-01",
+            "drawing_close_down": "2022-01-10",
+            "drawing_expiry": "2022-01-22",
+            "drawing_short_retest": "2022-01-13",
+            "high_retry_failure": "2022-01-09",
+            "neckline_close_down": "2022-01-10",
+            "neckline_from_intervening_bars": "2022-01-08",
+            "neckline_short_retest": "2022-01-13",
+            "one_sided_wick_sweep": "2022-01-01",
+            "published_candidate_deadline": "2022-01-13",
+            "published_reference_price": "2022-01-01",
+            "source_ids_on_issue_date": "2022-01-01",
+            "structure_expiry": "2022-01-22",
+            "structure_reference_price": "2022-01-08",
+            "support_close_down": "2022-01-10",
+            "support_short_retest": "2022-01-13",
+            "test_extremes_and_dates": "2022-01-08"
+          },
+          "failures": []
+        }
+      },
+      "before_after": {
+        "C": {
+          "checks": [
+            {
+              "duplicate_id": 0,
+              "duplicate_alias": 0,
+              "duplicate_representative": 0,
+              "missing_representative": 0,
+              "missing_source": 0,
+              "missing_or_future_event_date": 0,
+              "missing_price": 6,
+              "missing_candidate_or_structure_price": 0,
+              "invalid_price": 0,
+              "reappeared_ended_candidate": 0,
+              "candidate_republished": 0,
+              "invalid_conflict": 0,
+              "missed_conflict": 0
+            },
+            {
+              "duplicate_id": 0,
+              "duplicate_alias": 0,
+              "duplicate_representative": 0,
+              "missing_representative": 0,
+              "missing_source": 0,
+              "missing_or_future_event_date": 0,
+              "missing_price": 2,
+              "missing_candidate_or_structure_price": 0,
+              "invalid_price": 0,
+              "reappeared_ended_candidate": 0,
+              "candidate_republished": 0,
+              "invalid_conflict": 0,
+              "missed_conflict": 0
+            }
+          ]
+        }
+      },
+      "changed_dates_inclusive": {
+        "decision": {
+          "days": 0,
+          "ranges": []
+        },
+        "signals": {
+          "days": 18,
+          "ranges": [
+            "2022-01-05..2022-01-06",
+            "2022-01-10..2022-01-25"
+          ]
+        },
+        "context": {
+          "days": 0,
+          "ranges": []
+        },
+        "market": {
+          "days": 0,
+          "ranges": []
+        },
+        "warnings": {
+          "days": 0,
+          "ranges": []
+        },
+        "cautions": {
+          "days": 0,
+          "ranges": []
+        },
+        "signal_identity_and_lifecycle": {
+          "days": 0,
+          "ranges": []
+        },
+        "signal_reference_price": {
+          "days": 16,
+          "ranges": [
+            "2022-01-10..2022-01-25"
+          ]
+        },
+        "signal_invalidation_display": {
+          "days": 0,
+          "ranges": []
+        },
+        "signal_evidence": {
+          "days": 18,
+          "ranges": [
+            "2022-01-05..2022-01-06",
+            "2022-01-10..2022-01-25"
+          ]
+        }
+      }
+    },
+    "drawing_ended": {
+      "groups": {
+        "C": {
+          "days": 16,
+          "first": "2022-01-01",
+          "last": "2022-01-16"
+        }
+      },
+      "prefix": {
+        "end_dates": [
+          "2022-01-01",
+          "2022-01-02",
+          "2022-01-03",
+          "2022-01-04",
+          "2022-01-05",
+          "2022-01-06",
+          "2022-01-07",
+          "2022-01-08",
+          "2022-01-09",
+          "2022-01-10",
+          "2022-01-11",
+          "2022-01-12",
+          "2022-01-13",
+          "2022-01-14",
+          "2022-01-15",
+          "2022-01-16"
+        ],
+        "compared_rows": 136,
+        "changed_dates": []
+      },
+      "future": {
+        "appended_bars": 3,
+        "later_drawings": 1,
+        "future_bars_changed_dates": [],
+        "later_drawing_changed_dates": [],
+        "combined_changed_dates": []
+      },
+      "ohlc": {
+        "C": {
+          "unique_events": 17,
+          "counts": {
+            "pass": 61,
+            "failed": 0,
+            "insufficient": 0,
+            "not_applicable": 16
+          },
+          "rules": {
+            "drawing_bounds_at_close": {
+              "pass": 6
+            },
+            "drawing_close_down": {
+              "pass": 2
+            },
+            "drawing_short_retest": {
+              "pass": 1
+            },
+            "drawing_version_end": {
+              "pass": 1
+            },
+            "high_retry_failure": {
+              "pass": 1
+            },
+            "neckline_close_down": {
+              "pass": 2
+            },
+            "neckline_from_intervening_bars": {
+              "pass": 5
+            },
+            "neckline_short_retest": {
+              "pass": 1
+            },
+            "one_sided_wick_sweep": {
+              "pass": 2
+            },
+            "published_candidate_deadline": {
+              "pass": 1
+            },
+            "published_reference_price": {
+              "not_applicable": 7,
+              "pass": 10
+            },
+            "rapid_other_rule": {
+              "not_applicable": 4
+            },
+            "rise_other_rule": {
+              "not_applicable": 5
+            },
+            "source_ids_on_issue_date": {
+              "pass": 17
+            },
+            "structure_reference_price": {
+              "pass": 5
+            },
+            "support_close_down": {
+              "pass": 1
+            },
+            "support_short_retest": {
+              "pass": 1
+            },
+            "test_extremes_and_dates": {
+              "pass": 5
+            }
+          },
+          "examples": {
+            "drawing_bounds_at_close": "2022-01-01",
+            "drawing_close_down": "2022-01-10",
+            "drawing_short_retest": "2022-01-13",
+            "drawing_version_end": "2022-01-15",
+            "high_retry_failure": "2022-01-09",
+            "neckline_close_down": "2022-01-10",
+            "neckline_from_intervening_bars": "2022-01-08",
+            "neckline_short_retest": "2022-01-13",
+            "one_sided_wick_sweep": "2022-01-01",
+            "published_candidate_deadline": "2022-01-13",
+            "published_reference_price": "2022-01-01",
+            "source_ids_on_issue_date": "2022-01-01",
+            "structure_reference_price": "2022-01-08",
+            "support_close_down": "2022-01-10",
+            "support_short_retest": "2022-01-13",
+            "test_extremes_and_dates": "2022-01-08"
+          },
+          "failures": []
+        }
+      },
+      "before_after": {
+        "C": {
+          "checks": [
+            {
+              "duplicate_id": 0,
+              "duplicate_alias": 0,
+              "duplicate_representative": 0,
+              "missing_representative": 0,
+              "missing_source": 0,
+              "missing_or_future_event_date": 0,
+              "missing_price": 4,
+              "missing_candidate_or_structure_price": 0,
+              "invalid_price": 0,
+              "reappeared_ended_candidate": 0,
+              "candidate_republished": 0,
+              "invalid_conflict": 0,
+              "missed_conflict": 0
+            },
+            {
+              "duplicate_id": 0,
+              "duplicate_alias": 0,
+              "duplicate_representative": 0,
+              "missing_representative": 0,
+              "missing_source": 0,
+              "missing_or_future_event_date": 0,
+              "missing_price": 2,
+              "missing_candidate_or_structure_price": 0,
+              "invalid_price": 0,
+              "reappeared_ended_candidate": 0,
+              "candidate_republished": 0,
+              "invalid_conflict": 0,
+              "missed_conflict": 0
+            }
+          ]
+        }
+      },
+      "changed_dates_inclusive": {
+        "decision": {
+          "days": 0,
+          "ranges": []
+        },
+        "signals": {
+          "days": 9,
+          "ranges": [
+            "2022-01-05..2022-01-06",
+            "2022-01-10..2022-01-16"
+          ]
+        },
+        "context": {
+          "days": 0,
+          "ranges": []
+        },
+        "market": {
+          "days": 0,
+          "ranges": []
+        },
+        "warnings": {
+          "days": 0,
+          "ranges": []
+        },
+        "cautions": {
+          "days": 0,
+          "ranges": []
+        },
+        "signal_identity_and_lifecycle": {
+          "days": 0,
+          "ranges": []
+        },
+        "signal_reference_price": {
+          "days": 7,
+          "ranges": [
+            "2022-01-10..2022-01-16"
+          ]
+        },
+        "signal_invalidation_display": {
+          "days": 0,
+          "ranges": []
+        },
+        "signal_evidence": {
+          "days": 9,
+          "ranges": [
+            "2022-01-05..2022-01-06",
+            "2022-01-10..2022-01-16"
+          ]
+        }
+      }
+    },
+    "rapid_drop": {
+      "groups": {
+        "C": {
+          "days": 8,
+          "first": "2022-01-01",
+          "last": "2022-01-08"
+        }
+      },
+      "prefix": {
+        "end_dates": [
+          "2022-01-01",
+          "2022-01-02",
+          "2022-01-03",
+          "2022-01-04",
+          "2022-01-05",
+          "2022-01-06",
+          "2022-01-07",
+          "2022-01-08"
+        ],
+        "compared_rows": 36,
+        "changed_dates": []
+      },
+      "future": {
+        "appended_bars": 3,
+        "later_drawings": 1,
+        "future_bars_changed_dates": [],
+        "later_drawing_changed_dates": [],
+        "combined_changed_dates": []
+      },
+      "ohlc": {
+        "C": {
+          "unique_events": 9,
+          "counts": {
+            "pass": 25,
+            "failed": 0,
+            "insufficient": 0,
+            "not_applicable": 7
+          },
+          "rules": {
+            "drawing_bounds_at_close": {
+              "pass": 2
+            },
+            "drawing_close_up": {
+              "pass": 1
+            },
+            "published_candidate_deadline": {
+              "pass": 2
+            },
+            "published_reference_price": {
+              "not_applicable": 2,
+              "pass": 7
+            },
+            "rapid_candidate_reference": {
+              "pass": 2
+            },
+            "rapid_first_support": {
+              "pass": 1
+            },
+            "rapid_long_retest": {
+              "pass": 1
+            },
+            "rapid_other_rule": {
+              "not_applicable": 4
+            },
+            "rise_other_rule": {
+              "not_applicable": 1
+            },
+            "source_ids_on_issue_date": {
+              "pass": 9
+            }
+          },
+          "examples": {
+            "drawing_bounds_at_close": "2022-01-07",
+            "drawing_close_up": "2022-01-07",
+            "published_candidate_deadline": "2022-01-06",
+            "published_reference_price": "2022-01-06",
+            "rapid_candidate_reference": "2022-01-06",
+            "rapid_first_support": "2022-01-06",
+            "rapid_long_retest": "2022-01-08",
+            "source_ids_on_issue_date": "2022-01-05"
+          },
+          "failures": []
+        }
+      },
+      "before_after": {
+        "C": {}
+      },
+      "changed_dates_inclusive": {
+        "decision": {
+          "days": 0,
+          "ranges": []
+        },
+        "signals": {
+          "days": 4,
+          "ranges": [
+            "2022-01-05..2022-01-08"
+          ]
+        },
+        "context": {
+          "days": 0,
+          "ranges": []
+        },
+        "market": {
+          "days": 0,
+          "ranges": []
+        },
+        "warnings": {
+          "days": 0,
+          "ranges": []
+        },
+        "cautions": {
+          "days": 0,
+          "ranges": []
+        },
+        "signal_identity_and_lifecycle": {
+          "days": 0,
+          "ranges": []
+        },
+        "signal_reference_price": {
+          "days": 0,
+          "ranges": []
+        },
+        "signal_invalidation_display": {
+          "days": 0,
+          "ranges": []
+        },
+        "signal_evidence": {
+          "days": 4,
+          "ranges": [
+            "2022-01-05..2022-01-08"
+          ]
+        }
+      }
+    }
+  },
+  "A_status": "자료 부족 · 고정 구간에 당시 적용 가능했던 실제 수동 도형을 확인할 수 없습니다."
+}

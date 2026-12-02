@@ -74,6 +74,10 @@ if __name__ == '__main__':
     if '--snapshot' in sys.argv:
         snapshot(unified_on='--unified-on' in sys.argv)
     else:
+        from argparse import ArgumentParser
         from research.triple_structure.check_regression import compare
 
-        compare(base=BASE, routes=(*DAILY, *DASHBOARDS), script=Path(__file__).resolve(), after_options=('--unified-on',))
+        parser = ArgumentParser(description=__doc__)
+        parser.add_argument('--base', default=BASE, help='기존 API 전체 응답을 대조할 기준 Git 커밋')
+        compare(base=parser.parse_args().base, routes=(*DAILY, *DASHBOARDS),
+                script=Path(__file__).resolve(), after_options=('--unified-on',))
