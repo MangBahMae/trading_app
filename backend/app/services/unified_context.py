@@ -122,7 +122,11 @@ def describe(index, averages, bar, rise, facts, versions, decision, signals, *, 
         evidence.append(speed)
     if isinstance(state, str):
         evidence.insert(0, f'기존 시장 상태 · {state}')
-    if phase in ('sharp_drop', 'post_drop'):
+    if previous is None:
+        # 첫 봉의 몸통은 확인할 수 있어도 이전 방향이 이어졌는지는 판단할 수 없다.
+        label = '시장 방향 미확인 · 첫 마감봉'
+        evidence = ['직전 마감봉 없음', *facts['surge_sources']]
+    elif phase in ('sharp_drop', 'post_drop'):
         label = '급락 진행' if phase == 'sharp_drop' else '급락 후 관찰'
         if facts['accelerating']:
             label += ' · 하락 가속'

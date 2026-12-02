@@ -8,6 +8,17 @@ from test_rapid_drop_signals import BOUNCE, DOJI, HAMMER, synthetic_frame
 from triple_examples import horizontal
 
 
+def test_first_close_preserves_candle_facts_without_asserting_a_continuing_trend():
+    frame = bars([(100, 106, 99, 105), (105, 108, 104, 107)])
+    rows = unified_signals.build_timeline(frame)
+    first = rows[0]
+    assert first['market']['label'] == '시장 방향 미확인 · 첫 마감봉'
+    assert '장대양봉' in first['market']['evidence']
+    assert not any('유지' in item for item in first['market']['evidence'])
+    assert rows[1]['market']['label'] != first['market']['label']
+    assert unified_signals.build_timeline(frame.iloc[:1]) == [first]
+
+
 def test_swing_slopes_use_only_pivots_confirmed_by_the_selected_close():
     closes = [110, 108, 100, 105, 111, 115, 111, 107, 103, 105, 112, 116, 114, 110, 106]
     frame = bars([(p, p+1, p-1, p) for p in closes])
