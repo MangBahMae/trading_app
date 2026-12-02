@@ -24,6 +24,7 @@ class Fact:
     retired: tuple = ()
     evidence: list = field(default_factory=list)
     retest_on: str | None = None
+    rounded: dict | None = None
 
 
 def _until(day, limit):
@@ -64,7 +65,15 @@ def structural(signal, source, day):
     for turn in signal.get('turns', ()):
         evidence.append(f"중간 {'고점' if bottom else '저점'} {turn['date']} · {turn['price']:g}")
     neck = signal.get('neckline')
-    if neck:
+    formation = None
+    if source in ('rounded_bottom', 'rounded_top'):
+        formation = dict(pattern=source, structure_id=signal['structure_id'], event_id=signal['id'],
+                         started_on=signal['formation_start'], detected_on=signal['detected_on'],
+                         detected_close=signal['detected_close'], boundary_on=neck['date'],
+                         boundary_price=neck['price'], confirmed_on=signal['breakout_on'],
+                         retest_on=signal['retest_on'], issued_close=signal['close'],
+                         extreme=signal['extreme'], phases=signal['phases'])
+    elif neck:
         evidence.append(f"넥라인 {neck['date']} · {neck['price']:g}")
     evidence.extend(_fact_values(signal, [('breakout_on', '돌파·이탈일'), ('breakdown_on', '이탈일'), ('retest_on', '재시험일')]))
     related = [signal.get('previous_id'), *signal.get('related_event_ids', ())]
@@ -81,7 +90,7 @@ def structural(signal, source, day):
                link=signal.get('linked_event_id'), related=tuple(related),
                ends=(signal.get('previous_id'),) if terminal else (),
                retired=(signal.get('previous_id'),) if signal['kind'] == 'invalidated' else (), evidence=evidence,
-               retest_on=retest_on)
+               retest_on=retest_on, rounded=formation)
     exit_event = signal.get('long_exit')
     if exit_event and signal['status'] == 'new' and exit_event['occurred_on'] == day:
         yield Fact(exit_event['id'], source, 'long_exit', 'neutral', exit_event['label'], 'new', day,

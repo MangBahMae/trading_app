@@ -4,9 +4,9 @@ from datetime import date
 import pandas as pd
 
 from app.services import breakout_retest, chart_structure, dashboard
+from app.services.plan_context import DRAWING_NAMES, describe_slope, explain
 
 EMA_PERIODS = (20, 50, 200)
-DRAWING_NAMES = {'horizontal': '수평선', 'zone': '존', 'trend': '추세선'}
 
 
 def market_frame(frame):
@@ -97,7 +97,7 @@ def _levels(bar, previous_close, day, versions, rise, breakout_events):
     return values, min(overhead, default=None), max(support, default=None)
 
 
-def describe(index, averages, bar, rise, facts, versions, decision, signals, *, drawings_known, breakout_events=()):
+def describe(index, averages, bar, rise, facts, versions, decision, signals, *, drawings_known, breakout_events=(), extended=False):
     current = averages.iloc[index]
     previous = averages.iloc[index - 1] if index else None
     emas = []
@@ -118,7 +118,7 @@ def describe(index, averages, bar, rise, facts, versions, decision, signals, *, 
     phase, price = facts['drop_phase'], facts['price_phase']
     recent, prior = facts['slope_recent'], facts['slope_previous']
     evidence = [rise['market'], price]
-    if speed := _speed_change(recent, prior):
+    if not extended and (speed := _speed_change(recent, prior)):
         evidence.append(speed)
     if isinstance(state, str):
         evidence.insert(0, f'기존 시장 상태 · {state}')
@@ -128,9 +128,10 @@ def describe(index, averages, bar, rise, facts, versions, decision, signals, *, 
         evidence = ['직전 마감봉 없음', *facts['surge_sources']]
     elif phase in ('sharp_drop', 'post_drop'):
         label = '급락 진행' if phase == 'sharp_drop' else '급락 후 관찰'
-        if facts['accelerating']:
+        change = describe_slope(context)['change'] if extended else None
+        if facts['accelerating'] and (not extended or change == 'accelerating'):
             label += ' · 하락 가속'
-        elif recent is not None and prior is not None and prior < recent < 0:
+        elif recent is not None and prior is not None and prior < recent < 0 and (not extended or change == 'slowing'):
             label += ' · 하락 둔화'
     elif facts['surge_sources']:
         label = '급등 · ' + ' · '.join(facts['surge_sources'])
@@ -158,7 +159,7 @@ def describe(index, averages, bar, rise, facts, versions, decision, signals, *, 
     if rise['long_exit'] != '해당 없음':
         caution.append(rise['long_exit'])
     if decision['stage'] == 'watch' and any(
-            s['id'] in decision['event_ids'] and any(src.startswith(('double_', 'triple_')) for src in s['sources'])
+            s['id'] in decision['event_ids'] and any(src.startswith(('double_', 'triple_', 'rounded_')) for src in s['sources'])
             for s in signals):
         caution.append('넥라인 종가 돌파 전' if direction == 'long' else '넥라인 종가 이탈 전')
     return market, context, list(dict.fromkeys(caution))

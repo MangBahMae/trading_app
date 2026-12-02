@@ -7,8 +7,10 @@ from app.services import unified_sources as sources
 
 CANDIDATES = ('long_candidate', 'short_candidate')
 DIRECTIONAL = ('watch', 'structure', *CANDIDATES)
-SOURCE_ORDER = ('breakout', 'rise', 'rapid_drop', 'double_bottom', 'double_top', 'triple_bottom', 'triple_top')
-SOURCE_NAMES = dict(zip(SOURCE_ORDER, ('돌파·재시험', '상승 대응', '급락 대응', '더블바텀', '더블탑', '트리플바텀', '트리플탑')))
+SOURCE_ORDER = ('breakout', 'rise', 'rapid_drop', 'double_bottom', 'double_top', 'triple_bottom', 'triple_top',
+                'rounded_bottom', 'rounded_top')
+SOURCE_NAMES = dict(zip(SOURCE_ORDER, ('돌파·재시험', '상승 대응', '급락 대응', '더블바텀', '더블탑', '트리플바텀', '트리플탑',
+                                       '둥근 바닥', '둥근 천장'), strict=True))
 PRIORITY = {'long_candidate': 0, 'short_candidate': 0, 'structure': 1, 'long_exit': 2,
             'watch': 3, 'invalidated': 4, 'expired': 5, 'unknown': 6, 'none': 7}
 
@@ -57,12 +59,17 @@ def _merge(identity, members):
     evidence = _unique([*linked_labels, *(line for f in members for line in f.evidence)])
     dates = [f.valid_through for f in members if f.valid_through]
     retest_on = first.retest_on or next((f.retest_on for f in members if f.retest_on), None)
-    return dict(id=identity, source_ids=aliases, related_ids=related, sources=_unique(f.source for f in members),
-                stage=first.stage, direction=first.direction, label=first.label,
-                status='new' if any(f.status == 'new' for f in members) else first.status,
-                occurred_on=first.day, reference_price=next((f.price for f in members if f.price is not None), None),
-                invalidation=' / '.join(stops) or None, valid_through=min(dates, default=None), evidence=evidence,
-                retest_on=retest_on)
+    signal = dict(id=identity, source_ids=aliases, related_ids=related, sources=_unique(f.source for f in members),
+                  stage=first.stage, direction=first.direction, label=first.label,
+                  status='new' if any(f.status == 'new' for f in members) else first.status,
+                  occurred_on=first.day, reference_price=next((f.price for f in members if f.price is not None), None),
+                  invalidation=' / '.join(stops) or None, valid_through=min(dates, default=None), evidence=evidence,
+                  retest_on=retest_on)
+    for member in members:
+        if member.rounded:
+            signal['rounded'] = member.rounded
+            break
+    return signal
 
 
 def _order(s):
@@ -74,7 +81,7 @@ def _order(s):
 
 def _headline(signal):
     # 같은 사건을 실제로 발행한 구조만 붙인다. 이전 더블/수동선의 관련 ID는 이름 선택에 쓰지 않는다.
-    for source in ('triple_bottom', 'triple_top', 'double_bottom', 'double_top'):
+    for source in ('triple_bottom', 'triple_top', 'double_bottom', 'double_top', 'rounded_bottom', 'rounded_top'):
         if source in signal['sources']:
             name = SOURCE_NAMES[source]
             if name in signal['label']:
@@ -108,11 +115,14 @@ def _represent(signals, complete):
 
 
 def summarize(*, rise, breakout, bottom, top, triples, drop, complete=True, retired_candidate_ids=(), candidate_aliases=None,
-              rise_origins=None):
+              rise_origins=None, rounded=()):
     """원본을 변경하지 않는다. 호출자가 이전 마감일까지의 후보 별칭·종료 ID를 누적해 넘길 수 있다."""
     day = (rise or {}).get('date')
     facts = [*sources.rising(rise, rise_origins), *sources.breakouts(breakout), *sources.falling(drop, day)]
-    for source, signal in [('double_bottom', bottom), ('double_top', top), *((t['pattern'], t) for t in triples or ())]:
+    structures = [('double_bottom', bottom), ('double_top', top)]
+    structures.extend((s['pattern'], s) for s in (triples or ()))
+    structures.extend((s['pattern'], s) for s in rounded)
+    for source, signal in structures:
         selected_day = day or (signal or {}).get('occurred_on')
         facts.extend(sources.structural(signal, source, selected_day))
     signals = [_merge(identity, members) for (identity, _), members in _groups(facts).items()]
