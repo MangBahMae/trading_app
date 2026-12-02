@@ -181,7 +181,8 @@ class _Direction:
                 closest.append(w)
                 if len(closest) == 5:
                     break
-        return dict(funnel=funnel, failed_independently=fails, watch_dates=self.expected,
+        last_gate = next((s['stage'] for s in funnel if s['entered'] and not s['passed']), None)
+        return dict(funnel=funnel, reached_zero_at=last_gate, failed_independently=fails, watch_dates=self.expected,
                     actual_watch_dates=self.actual, lifecycle=dict(self.lifecycle),
                     nearest=[_details(w, bars) for w in closest])
 
