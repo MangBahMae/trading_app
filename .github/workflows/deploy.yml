@@ -6,13 +6,20 @@
 name: CI/CD
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
-  workflow_dispatch: # Actions 탭에서 수동 재배포용
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: '서버 반영을 승인한 main 커밋의 전체 SHA'
+        required: true
+        type: string
 
 # 배포가 겹치지 않게 한 번에 하나씩 (진행 중인 배포는 취소하지 않고 다음 것을 대기시킨다)
 concurrency:
-  group: production-deploy
+  group: ${{ github.event_name == 'pull_request' && format('pr-ci-{0}', github.event.pull_request.number) || 'production-deploy' }}
   cancel-in-progress: false
 
 permissions:
@@ -59,7 +66,7 @@ jobs:
           retention-days: 7
 
   deploy:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: [backend-test, frontend-build]
     runs-on: ubuntu-24.04
     environment: production
@@ -70,7 +77,13 @@ jobs:
       SERVICE_NAME: ${{ vars.SERVICE_NAME }}
       FRONTEND_DIR: ${{ vars.FRONTEND_DIR }}
       HEALTH_URL: ${{ vars.HEALTH_URL || 'http://127.0.0.1:8000/health' }}
+      CCX_PERSONAL_DATA_DIR: ${{ vars.CCX_PERSONAL_DATA_DIR }}
+      CCX_RAPID_DROP_SUPPORT_HISTORY: ${{ vars.CCX_RAPID_DROP_SUPPORT_HISTORY }}
     steps:
+      - name: 승인한 코드와 빌드 SHA 대조
+        env:
+          APPROVED_SHA: ${{ inputs.release_sha }}
+        run: test "$APPROVED_SHA" = "$GITHUB_SHA"
       - uses: actions/checkout@v5 # deploy/deploy_backend.sh를 쓰기 위해
 
       - uses: actions/download-artifact@v4
@@ -118,8 +131,8 @@ jobs:
       # 백엔드 먼저: 실패하면 프런트는 올리지 않는다(새 화면 + 옛 API 조합 방지)
       - name: 백엔드 배포 (git ff + pip + restart + health)
         run: |
-          remote_env=$(printf 'APP_DIR=%q VENV_DIR=%q SERVICE_NAME=%q DEPLOY_SHA=%q HEALTH_URL=%q' \
-            "$APP_DIR" "$VENV_DIR" "$SERVICE_NAME" "$GITHUB_SHA" "$HEALTH_URL")
+          remote_env=$(printf 'APP_DIR=%q VENV_DIR=%q SERVICE_NAME=%q DEPLOY_SHA=%q HEALTH_URL=%q FRONTEND_DIR=%q CCX_PERSONAL_DATA_DIR=%q CCX_RAPID_DROP_SUPPORT_HISTORY=%q' \
+            "$APP_DIR" "$VENV_DIR" "$SERVICE_NAME" "$GITHUB_SHA" "$HEALTH_URL" "$FRONTEND_DIR" "$CCX_PERSONAL_DATA_DIR" "$CCX_RAPID_DROP_SUPPORT_HISTORY")
           ssh prod "$remote_env bash -s" < deploy/deploy_backend.sh
 
       - name: 프런트 배포 (dist rsync 덮어쓰기)

@@ -5,10 +5,10 @@ main에 push하면 `.github/workflows/deploy.yml`이 실행된다.
 1. **backend-test**: `backend/` pytest (고정 데이터, 네트워크 없음)
 2. **frontend-build**: `npm ci && npm run build` (tsc 타입 검사 + vite 빌드). vitest는 CI에서 돌리지 않는다.
 3. **deploy**는 Actions에서 수동 실행하고 1, 2가 모두 통과했을 때 진행한다.
-   - 백엔드: `deploy/deploy_backend.sh`를 SSH로 실행 → manual_lines.db 백업 → 테스트한 커밋으로 `git merge --ff-only` → requirements.txt가 바뀌었으면 pip → `systemctl restart` → `/health` 확인
+   - 백엔드: SSH에서 개인 DB·도형 이력을 백업하고 별도 임시 폴더로 복원 검사 → 승인한 SHA로 fast-forward → 필요 시 pip 설치 → 서비스 재시작과 `/health` 확인
    - 프런트: 빌드한 `dist/`를 `FRONTEND_DIR`에 `rsync --delete-after`로 덮어쓰기 (백엔드가 성공했을 때만)
 
-서버 환경: Ubuntu, `ubuntu` 사용자, 22번 포트 0.0.0.0/0 개방 + **키 인증만**.
+기존 대상은 Ubuntu EC2의 systemd 백엔드와 nginx 정적 프런트다. 실제 주소, 인증 경계와 서비스 설정은 배포 전 현장에서 확인한다.
 
 ---
 
@@ -31,7 +31,7 @@ cd <저장소 경로> && git remote -v && git status --short && git log --onelin
 ```bash
 ssh-keygen -t ed25519 -C "github-actions-deploy" -f ~/.ssh/trading_deploy -N ""
 cat ~/.ssh/trading_deploy.pub     # → 서버 authorized_keys에 추가
-cat ~/.ssh/trading_deploy         # → GitHub Secret EC2_SSH_KEY (BEGIN/END 줄 포함 전체)
+# 전용 개인키는 관리자의 보안 채널로 GitHub Secret EC2_SSH_KEY에 등록한다.
 ssh-keyscan -t ed25519,ecdsa,rsa <EC2 주소>   # → GitHub Secret EC2_KNOWN_HOSTS (출력 전체)
 ```
 
@@ -60,20 +60,18 @@ sudo -n systemctl restart <서비스이름> && echo OK  # 비밀번호 없이 �
 cd <저장소 경로>
 git remote set-url origin https://github.com/MangBahMae/trading_app.git
 git status --short
-git fetch origin main && git merge --ff-only origin/main   # 지금 한 번 최신으로 맞춰 두기
+git fetch origin main
+git diff --name-status HEAD origin/main -- data/merged/manual_lines.db data/trades.db data/rapid_drop_support_versions.jsonl
 
 # (5) 프런트 경로에 ubuntu가 쓸 수 있어야 한다 (nginx root가 /var/www/... 처럼 root 소유인 경우)
 ls -ld <FRONTEND_DIR>
 sudo chown -R ubuntu:ubuntu <FRONTEND_DIR>   # 필요할 때만. nginx(www-data)는 읽기만 하면 된다
 
-# (6) 첫 백업 (수동)
-mkdir -p ~/backups/manual_lines && cp data/merged/manual_lines.db ~/backups/manual_lines/manual_lines_initial.db
 ```
 
 ### 3. AWS 콘솔
 
-- EC2 → 보안 그룹 → 인바운드: **22/TCP 0.0.0.0/0** (A안). 80/443은 기존대로.
-- (권장) 키 인증만 쓰는지 위 (2)에서 확인했는지 다시 체크. 이 방식은 다음에 B안(배포 시에만 러너 IP 허용)으로 바꿀 예정.
+- SSH 접근 범위는 운영자가 승인한 배포 경로로 제한하고 키 인증을 확인한다. 외부 서비스는 기존 HTTPS 프록시와 접근 정책을 사용한다.
 
 ### 4. GitHub (저장소 Settings)
 
@@ -99,9 +97,13 @@ mkdir -p ~/backups/manual_lines && cp data/merged/manual_lines.db ~/backups/manu
 | `PYTHON_VERSION` | `3.12` | 선택. 서버 venv 버전과 맞춤 (기본 3.12) |
 | `HEALTH_URL` | `http://127.0.0.1:8000/health` | 선택. uvicorn 포트가 다르면 |
 
-### 5. 첫 배포
+### 5. 운영자 확인과 수동 배포
 
-EC2에 배포할 때 Actions 탭 → CI/CD → **Run workflow**에서 `main`을 선택한다. 평소 `main`에 병합하면 테스트와 빌드만 실행된다.
+1. 승인한 전체 `main` SHA, 대상 URL, 유지보수 시간, 되돌릴 서버 HEAD와 프런트 배포본을 기록한다. 데이터 쓰기를 중단하고 서비스가 실제 사용하는 DB·이력 경로를 확인한다. 기본은 `APP_DIR/data`다. 별도 경로이면 Actions Variables의 `CCX_PERSONAL_DATA_DIR`, `CCX_RAPID_DROP_SUPPORT_HISTORY`를 서비스와 일치시킨다. 새 경로로 바꾸면 먼저 [개인 데이터 복원 절차](../README.md#개인-데이터-백업과-복원)를 따른다.
+2. 백엔드는 루프백에 바인딩하고 기존 nginx 인증 또는 VPN 등 운영 접근제어 뒤에서 서비스한다. 프런트와 `/api/` 전체에 같은 보호를 적용한다. 앱 자체에는 사용자 인증이 없고 CORS는 인증을 제공하지 않는다. 익명 요청이 개인 정보가 담긴 대시보드·매매 API에 도달하지 않는지, 도형 편집 경로에도 동일 정책이 적용되는지 기존 프록시 설정과 무변경 요청으로 확인한다. 공개 8000/5173 포트로 개발 서버를 제공하지 않는다.
+3. systemd의 서비스 환경 파일 또는 drop-in에 `CCX_ENABLE_UNIFIED_SIGNALS=1`, `CCX_ENABLE_BREAKOUT_RETEST=1`을 지정하고 변경 시 daemon-reload를 수행한다. 터미널의 환경변수는 systemd 서비스에 자동 반영되지 않는다.
+4. Actions → CI/CD → **Run workflow**에서 `main`과 승인한 **40자리 release_sha**를 입력한다. 빌드 SHA·원격 main이 승인값과 일치해야 배포할 수 있다. 서버상 개인 파일을 바꿀 Git 차이, 코드 분기, 백업·복원 검사 실패가 있으면 코드 반영을 중단한다. PR과 main push는 검사만 실행한다.
+5. 승인된 URL의 `/?view=observation`에서 최신 마감일·후보·근거와 인증된 API 응답을 대조한다. 재시작 후 플래그·도형·이력과 서비스 HEAD를 재확인하고 쓰기를 재개한다. 인증 실패·데이터 경로·보관 공간을 확인하지 못하면 배포를 보류한다.
 
 ---
 
@@ -116,17 +118,17 @@ cd <APP_DIR>
 git status --short
 ls -lt ~/backups/manual_lines | head    # 방금 백업이 있음
 ```
-어느 쪽 DB를 살릴지 정한 뒤 직접 처리한다 (예: 서버 쪽을 살린다면 서버 DB를 로컬로 가져와 커밋하는 식). **`git reset --hard`/`git checkout -- data/` 로 서버 DB를 지우지 말 것.**
+기존 서버 데이터와 백업을 보존한다. 새 체크아웃과 별도의 복원 폴더를 준비한 뒤 서비스 경로를 전환한다. 개인 자료는 GitHub에 올리지 않는다.
 
 ### 롤백
 
-- 백엔드와 프런트는 되돌림 커밋을 `main`에 반영한 뒤 CI/CD를 수동 실행해 재배포한다.
-- DB 복구: `~/backups/manual_lines/`의 파일을 서비스 중지 후 `data/merged/manual_lines.db`로 복사
+- 배포 전 이전 SHA의 코드·venv와 이전 프런트 정적 파일을 별도의 비공개 위치에 보관한다. nginx가 서빙하는 디렉터리에는 개인 데이터나 백업을 두지 않는다. 새 버전 점검이 실패하면 nginx/서비스를 이전 코드·venv·정적 파일 경로로 되돌려 재시작하고 헬스를 확인한다. 이후 Git의 되돌림도 일반 PR과 수동 배포를 거친다.
+- 백업에는 `~/backups/manual_lines/release-*/before.sha`와 검증한 `data/` 사본이 남는다. 데이터 복구가 필요할 때만 새 개인 폴더에 복원하고 서비스의 데이터 경로를 지정한다. 구버전 앱이 별도 데이터 경로를 지원하지 않으면 새 격리 체크아웃에서 복구한다. 기존 원본과 배포 이후 편집 이력은 유지한다.
 
 ### 수동 실행 (서버에서)
 
 ```bash
 cd <APP_DIR>
-APP_DIR=$PWD VENV_DIR=<venv> SERVICE_NAME=<서비스> DEPLOY_SHA=$(git rev-parse origin/main) \
+APP_DIR="$PWD" VENV_DIR='/설정된/venv' SERVICE_NAME='trading-app.service' DEPLOY_SHA='승인한_40자리_SHA' \
   bash deploy/deploy_backend.sh
 ```
