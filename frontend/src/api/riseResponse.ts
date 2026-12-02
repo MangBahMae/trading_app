@@ -1,5 +1,9 @@
 const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? "";
 
+export const priceDirections = {
+  up: "고점·저점 상승", down: "고점·저점 하락", mixed: "고점·저점 엇갈림", unknown: "방향 미확인",
+};
+
 export interface RiseEvent {
   kind: string;
   label: string;

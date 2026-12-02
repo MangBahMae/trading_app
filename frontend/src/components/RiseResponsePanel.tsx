@@ -1,4 +1,4 @@
-import type { RiseResponse } from "../api/riseResponse";
+import { priceDirections, type RiseResponse } from "../api/riseResponse";
 import type { BreakoutResponse } from "../api/breakoutRetest";
 import styles from "./RapidDropPanel.module.css";
 import layout from "./RiseResponsePanel.module.css";
@@ -9,9 +9,6 @@ const levelKinds: Record<string, string> = {
   trend: "추세선", horizontal: "수평선", zone: "지지 존", swing_low: "확정 스윙 저점", resistance: "저항",
 };
 const regimes = { bullish: "정배열", bearish: "역배열", convergence: "수렴", mixed: "혼조" };
-const priceDirections = {
-  up: "고점·저점 상승", down: "고점·저점 하락", mixed: "고점·저점 엇갈림", unknown: "방향 미확인",
-};
 const stages = { new: "신규", maintained: "유지", released: "해제", invalidated: "무효" };
 
 function hasSignal(text: string) {
@@ -142,9 +139,10 @@ interface Props {
   error: string | null;
   breakout: BreakoutResponse | null;
   breakoutPending: boolean;
+  topShortCandidate: boolean;
 }
 
-export default function RiseResponsePanel({ data, loading, error, breakout, breakoutPending }: Props) {
+export default function RiseResponsePanel({ data, loading, error, breakout, breakoutPending, topShortCandidate }: Props) {
   const breakoutRows = breakout?.enabled ? [...breakout.events, ...breakout.active] : [];
   const sharedIds = new Set(breakoutRows.filter((item) => item.origin === "rise_response").map((item) => item.id));
   // 무효 사건은 자체 ID가 있지만 상승 패널의 종료 상태는 원래 후보 ID에 달려 있다.
@@ -164,7 +162,7 @@ export default function RiseResponsePanel({ data, loading, error, breakout, brea
   const exitText = hasSharedExit ? breakout?.remaining_long_exits.join(" / ") : data?.long_exit;
   const adverse = breakoutRows.some((item) => item.status !== "ended"
     && ["short_candidate", "breakout_failed", "reclaim_failed", "long_exit"].includes(item.type));
-  const caution = data?.enabled && !breakoutPending && !adverse ? shortCautionReason(data) : null;
+  const caution = data?.enabled && !breakoutPending && !adverse && !topShortCandidate ? shortCautionReason(data) : null;
   return (
     <section aria-labelledby="rise-response-heading" className={styles.section} data-testid="rise-response-panel"
       data-date={data?.date}>
