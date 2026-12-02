@@ -6,6 +6,20 @@ export type UnifiedDirection = "long" | "short" | "neutral";
 export type UnifiedStage = "watch" | "structure" | "long_candidate" | "short_candidate" | "long_exit"
   | "invalidated" | "expired" | "none" | "conflict" | "unknown";
 
+export interface RoundedStructure {
+  pattern: "rounded_bottom" | "rounded_top";
+  structure_id: string;
+  started_on: string;
+  detected_on: string;
+  detected_close: number;
+  boundary_price: number;
+  boundary_on: string;
+  confirmed_on: string | null;
+  retest_on: string | null;
+  issued_close: number;
+  phases: { stage: string; start_on: string; end_on: string; start_price: number; end_price: number; change_pct: number }[];
+}
+
 export interface UnifiedEvent {
   id: string;
   source_ids: string[];
@@ -21,6 +35,15 @@ export interface UnifiedEvent {
   invalidation: string | null;
   valid_through: string | null;
   evidence: string[];
+  rounded?: RoundedStructure;
+}
+
+export interface ContextLevel {
+  price: number;
+  distance: number;
+  distance_pct: number;
+  source: string;
+  source_id: string | null;
 }
 
 export interface UnifiedContext {
@@ -44,6 +67,14 @@ export interface UnifiedContext {
   volume_bars: number;
   candle_shape: string | null;
   levels: string[];
+  explanations?: {
+    volume: { state: string; current: number | null; prior_mean: number | null; ratio: number | null; lookback: number; label: string };
+    slope: { direction: "up" | "down" | "flat" | "unknown"; change: string; label: string };
+    resistance: ContextLevel | null;
+    support: ContextLevel | null;
+    evidence: string[];
+    cautions: string[];
+  };
 }
 
 export interface UnifiedSignalsResponse {

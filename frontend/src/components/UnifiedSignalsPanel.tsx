@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  unifiedSignalsTitle, type UnifiedContext, type UnifiedDirection, type UnifiedEvent, type UnifiedSignalsResponse,
+  unifiedSignalsTitle, type ContextLevel, type RoundedStructure, type UnifiedContext, type UnifiedDirection, type UnifiedEvent, type UnifiedSignalsResponse,
 } from "../api/unifiedSignals";
 import styles from "./RapidDropPanel.module.css";
 import layout from "./RiseResponsePanel.module.css";
@@ -11,7 +11,7 @@ const groups = [["long", "롱 방향 근거"], ["short", "숏 방향 근거"], [
 const statuses = { new: "신규", maintained: "유지", ended: "종료" };
 const sourceNames: Record<string, string> = {
   rapid_drop: "급락 대응", rise: "상승 대응", breakout: "돌파·재시험", double_bottom: "더블바텀",
-  double_top: "더블탑", triple_bottom: "트리플바텀", triple_top: "트리플탑",
+  double_top: "더블탑", triple_bottom: "트리플바텀", triple_top: "트리플탑", rounded_bottom: "둥근 바닥", rounded_top: "둥근 천장",
 };
 const stages = {
   watch: "관찰", structure: "구조 확인", long_candidate: "롱 후보", short_candidate: "숏 후보",
@@ -44,12 +44,26 @@ function useExpectedDay(live: boolean) {
   return day;
 }
 
+function NearbyLevel({ name, level }: { name: string; level: ContextLevel | null }) {
+  if (!level) return <div>당시 확인된 {name} 없음</div>;
+  return <div>{name} {price.format(level.price)} · {level.source}
+    <div>종가에서 {price.format(level.distance)} USDT ({price.format(level.distance_pct)}%)</div>
+    {level.source_id && <div className={styles.meta}>근거 ID · {level.source_id}</div>}
+  </div>;
+}
+
 function MarketContext({ context }: { context: UnifiedContext }) {
   const slope = (value: number | null) => value === null ? "미확인" : `${slopePercent.format(value)}/봉`;
+  const explanations = context.explanations;
   return <>
     <h4>지지·저항선, 존, 추세선</h4>
     {context.levels.map((level) => <div key={level}>{level}</div>)}
+    {explanations && <>
+      <NearbyLevel name="상위 저항" level={explanations.resistance} />
+      <NearbyLevel name="하위 지지" level={explanations.support} />
+    </>}
     <h4>기울기</h4>
+    {explanations && <div>{explanations.slope.label}</div>}
     <div>종가 로그 기울기 · 최근 {context.slope_bars}봉 {slope(context.slope_recent)} · 직전 {context.slope_bars}봉 {slope(context.slope_previous)}</div>
     {(["high", "low"] as const).map((kind) => {
       const name = kind === "high" ? "고점 기울기" : "저점 기울기";
@@ -64,18 +78,42 @@ function MarketContext({ context }: { context: UnifiedContext }) {
     <h4>EMA, 캔들패턴, 거래량</h4>
     {context.ema.map((ema) => <div key={ema.period}>EMA{ema.period} {ema.value === null ? "미확인"
       : `${price.format(ema.value)} · ${emaDirections[ema.direction]} · ${emaPositions[ema.position]}`}</div>)}
-    <div>거래량 · 직전 {context.volume_bars}봉 평균 대비 {context.volume_ratio === null ? "미확인" : `${price.format(context.volume_ratio)}배`}</div>
+    <div>{explanations?.volume.label ?? `거래량 · 직전 ${context.volume_bars}봉 평균 대비 ${context.volume_ratio === null ? "미확인" : `${price.format(context.volume_ratio)}배`}`}</div>
     <div>캔들 모양 · {context.candle_shape ?? "해당 없음"}</div>
   </>;
 }
 
+function RoundedEvidence({ rounded }: { rounded: RoundedStructure }) {
+  const bottom = rounded.pattern === "rounded_bottom";
+  const phaseNames: Record<string, string> = {
+    trend: bottom ? "하락 진행" : "상승 진행", slowing: bottom ? "하락 둔화" : "상승 둔화",
+    flat: "횡보", turn: bottom ? "상승 전환" : "하락 전환",
+  };
+  return <div role="group" aria-label={`${sourceNames[rounded.pattern]} 형성 과정`}>
+    <div>형성 시작 {rounded.started_on}</div>
+    <div>최초 탐지 {rounded.detected_on} · 종가 {price.format(rounded.detected_close)}</div>
+    <div>{bottom ? "상단" : "하단"} 경계 {price.format(rounded.boundary_price)} · {rounded.boundary_on}</div>
+    <div>{rounded.confirmed_on ? `경계 종가 ${bottom ? "돌파" : "이탈"} 확인 ${rounded.confirmed_on}` : "경계 종가 확인 기록 없음"}</div>
+    <div>이 단계의 발행 종가 {price.format(rounded.issued_close)}</div>
+    {rounded.phases.map((phase) => <div key={phase.stage} className={styles.meta}>
+      {phaseNames[phase.stage] ?? phase.stage} · {phase.start_on} ~ {phase.end_on} · {price.format(phase.start_price)} → {price.format(phase.end_price)}
+      {` (${price.format(phase.change_pct)}%)`}
+    </div>)}
+    <div className={styles.meta}>구조 ID · {rounded.structure_id}</div>
+  </div>;
+}
+
 function EventEvidence({ event }: { event: UnifiedEvent }) {
-  const retest = event.retest_on ? `재시험일 ${event.retest_on}` : null;
-  return <li className={styles.signal} data-event-id={event.id}>
+  const retestOn = event.retest_on ?? event.rounded?.retest_on;
+  const retest = retestOn ? `재시험일 ${retestOn}` : null;
+  return <li className={styles.signal} data-event-id={event.id} data-rounded-pattern={event.rounded?.pattern}>
     <div>{event.label}</div>
     <div>{event.occurred_on} 발생 · {stages[event.stage]} · {statuses[event.status]}</div>
     {event.sources.length > 0 && <div>출처 · {event.sources.map((source) => sourceNames[source] ?? source).join(" · ")}</div>}
     {event.reference_price !== null && <div>기준 가격 {price.format(event.reference_price)}</div>}
+    {event.rounded && <RoundedEvidence rounded={event.rounded} />}
+    {event.rounded?.retest_on && event.retest_on && event.rounded.retest_on !== event.retest_on &&
+      <div>둥근 구조 재시험일 {event.rounded.retest_on}</div>}
     {event.invalidation && <div>무효 조건 · {event.invalidation}</div>}
     {retest && <div>{retest}</div>}
     {event.valid_through ? <div>유효 기한 {event.valid_through} 마감까지</div>
@@ -89,7 +127,10 @@ function EventEvidence({ event }: { event: UnifiedEvent }) {
 
 function Evidence({ data }: { data: UnifiedSignalsResponse }) {
   const patterns = [...new Set(data.signals.flatMap((event) => event.sources)
-    .filter((source) => source.startsWith("double_") || source.startsWith("triple_")))];
+    .filter((source) => source.startsWith("double_") || source.startsWith("triple_") || source.startsWith("rounded_")))];
+  const explanations = data.context?.explanations;
+  const notes = explanations?.evidence.filter((line) => !data.market?.evidence.includes(line)) ?? [];
+  const cautions = explanations?.cautions.filter((line) => !data.cautions.includes(line)) ?? [];
   return <details className={styles.details}>
     <summary>판정 근거와 원본 사건</summary>
     <h4>시장 근거</h4>
@@ -97,7 +138,9 @@ function Evidence({ data }: { data: UnifiedSignalsResponse }) {
     {data.context ? <MarketContext context={data.context} /> : <div>선택일 시장 지표 미확인</div>}
     <h4>차트 구조</h4>
     <div>{patterns.length ? patterns.map((source) => sourceNames[source]).join(" · ")
-      : data.decision.stage === "unknown" ? "구조 근거 미확인" : "선택일 더블·트리플 구조 신호 없음"}</div>
+      : data.decision.stage === "unknown" ? "구조 근거 미확인" : "선택일 차트 구조 신호 없음"}</div>
+    {notes.map((line) => <div key={line}>{line}</div>)}
+    {cautions.map((line) => <div key={line} className={styles.caution}>주의 · {line}</div>)}
     {groups.map(([direction, title]) => {
       const events = data.signals.filter((event) => event.direction === direction);
       if (!events.length) return null;
