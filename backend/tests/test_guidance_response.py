@@ -87,6 +87,13 @@ def test_manual_resistance_contact_end_watch_invalidation_and_price_release():
     assert prices(price_exit) == [('close', 'gt', 102)] and recovered['confirmation_close'] == 103
     assert version_exit['stage'] == 'invalidated' and not prices(version_exit)
 
+    # 같은 봉의 종가는 옛 상단을 넘지만, 버전이 먼저 끝났으면 가격 돌파로 해제되지 않는다.
+    manual = dict(drawings[0], through='2022-01-04', end='2022-01-20')
+    removed = rise_response.build_timeline(frame, [manual])
+    rule = rise_guide(removed[3], 'resistance_rejected', drawings=[manual])
+    assert '같은 수동 저항 버전이 유효' in rule['exits'][0]['sequence']
+    assert [e['kind'] for e in removed[4]['events'] if e.get('version') == 'z'] == ['resistance_watch_ended']
+
 
 def test_trend_wick_uses_selected_day_projection_not_tomorrows(tmp_path):
     frame, path, _ = example(tmp_path, 'trendline')
@@ -186,3 +193,30 @@ def test_last_manual_candidate_bar_accounts_for_version_change_before_max_age_ex
         if prior_guidance is not None:
             assert rule == prior_guidance
         prior_guidance = rule
+
+
+def test_manual_version_termination_precedes_simultaneous_price_failure_before_deadline():
+    frame = synthetic_frame(DOJI, BOUNCE, RED)
+    cutoff = known_support(through=date(2022, 1, 7))
+    replacement = known_support(key='zone:v2', known_from=date(2022, 1, 8))
+    before = None
+    for levels, expected in [
+        ((cutoff, replacement), 'support_version_replaced'),
+        ((cutoff,), 'support_version_ended'),
+        ((known_support(),), 'manual_zone_or_first_low_broken'),
+    ]:
+        rows = drop.build_timeline(frame, levels)
+        prior = rows['2022-01-07']
+        candidate, = prior['maintained_candidates']
+        event, = (e for e in rows['2022-01-08']['raw_events'] if e['candidate_id'] == candidate['id'])
+        assert RED[3] < min(candidate['reaction_low'], cutoff.bottom)
+        assert event['terminal_reason'] == expected
+        rule = drop_guide(prior, '2022-01-07', 'manual_first_long')
+        version_change, version_end, expiry, lower, initial, reaction = rule['exits']
+        assert [s['stage'] for s in (version_change, version_end, expiry)] == ['invalidated', 'expired', 'expired']
+        assert '교체·종료를 먼저' in expiry['sequence']
+        assert all('같은 수동 버전과 기한이 유효' in s['sequence'] for s in (lower, initial))
+        assert '기준대가 유효' in reaction['sequence']
+        if before:
+            assert rule == before
+        before = rule

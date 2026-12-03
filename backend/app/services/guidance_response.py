@@ -25,10 +25,10 @@ def _rise_support(kind, event, level, day, versions, selected_close):
     through = _zone_end(versions, event['version'])
     end_stage = 'invalidated' if kind == 'support_retest_short' else 'released'
     if through and day >= through:
-        return guide('이 존의 마지막 유효 봉입니다. 같은 버전의 지지 추적은 이 봉에서 끝납니다.',
+        return guide('이 존은 오늘 마감까지 유효합니다. 다음 봉부터 이 버전의 지지를 적용하지 않습니다.',
                      exits=[transition(end_stage, condition('수동 존의 적용 기간이 끝납니다.'), through=through)])
     exits = [transition(end_stage, _level('close', 'gte', hi, '지지 상단'), through=through,
-                        sequence='지지 회복으로 이번 이탈 추적을 종료합니다.')]
+                        sequence='같은 지지 기준이 유효한 봉에서 회복하면 이번 이탈 추적을 종료합니다.')]
     if event.get('source') == 'manual':
         exits.append(transition(end_stage, condition('같은 수동 도형 버전이 교체되거나 종료됩니다.'), through=through))
     if kind == 'support_retest_short':
@@ -37,11 +37,12 @@ def _rise_support(kind, event, level, day, versions, selected_close):
     if kind == 'support_break':
         next_steps.append(transition('retest_touch',
             _level('previous_close', 'lt', lo, '지지 하단'), _level('open', 'lte', lo, '지지 하단'),
-            _level('high', 'gte', lo, '지지 하단'), through=through, sequence='이탈일 이후 별도 봉에서 접촉을 확인합니다.'))
+            _level('high', 'gte', lo, '지지 하단'), through=through,
+            sequence='이탈일 이후 같은 지지 기준이 유효한 별도 봉에서 접촉을 확인합니다.'))
     next_steps.append(transition('short_candidate', _level('close', 'lt', lo, '지지 하단'),
         _level('close', 'lt', selected_close, '판정일 직전 마감 종가', dynamic=True), through=through,
-        sequence=('접촉봉 또는 이후 봉에서 두 조건을 함께 확인합니다.' if kind == 'support_break'
-                  else '접촉을 이미 확인했습니다. 상단 회복 전 후속 봉에서 두 조건을 함께 확인합니다.')))
+        sequence=('같은 지지의 접촉봉 또는 이후 봉에서 두 조건을 함께 확인합니다.' if kind == 'support_break'
+                  else '접촉을 이미 확인했습니다. 같은 지지의 상단 회복 전 후속 봉에서 두 조건을 함께 확인합니다.')))
     summary = ('롱 보유 시 지지 이탈에 따른 종료 검토입니다. 별도 봉의 아래쪽 재시험과 재하락을 확인합니다.'
                if kind == 'support_break' else '아래쪽 재시험을 확인했습니다. 같은 지지에서 종가 재하락을 확인합니다.')
     return guide(summary, next_steps=next_steps, exits=exits)
@@ -79,7 +80,9 @@ def rising(fact, row, day, *, origins, versions, **state):
         upper = level['current_price'] if ema else level['top']
         through = _zone_end(versions, event['version'])
         exits = [transition('released', _level('close', 'gt', upper, name, dynamic=ema),
-                            sequence='접촉 또는 거부 관찰을 해제합니다.', through=through)]
+                            sequence=('접촉 또는 거부 관찰을 해제합니다.' if ema else
+                                      '같은 수동 저항 버전이 유효한 봉에서 상단을 돌파하면 해제합니다.'),
+                            through=through)]
         if not ema:
             rejected = kind == 'resistance_rejected'
             version_end = transition('invalidated' if rejected else 'released',
@@ -99,7 +102,7 @@ def rising(fact, row, day, *, origins, versions, **state):
             checks.append(_level('close', 'lt', level['current_price'], name, dynamic=True))
         return guide('접촉일 이후 봉이 저항 아래에서 거부를 확인하면 숏 관찰을 발행합니다.',
                      next_steps=[transition('watch', *checks, through=through,
-                                            sequence='접촉봉 이후 별도 마감봉에서 모두 확인합니다.')], exits=exits)
+                                            sequence='접촉봉 이후 같은 기준이 유효한 별도 마감봉에서 모두 확인합니다.')], exits=exits)
     if kind == 'trendline_wick_recovery':
         level = next((l for l in levels if l['kind'] == 'trend'), None)
         if not level:
@@ -118,17 +121,21 @@ def rising(fact, row, day, *, origins, versions, **state):
 def _anchor_endings(anchor, through, candidate):
     lo = anchor['bottom']
     end_stage = 'invalidated' if candidate else 'released'
-    exits = [transition(end_stage, _level('close', 'lt', lo, '기준대 하단'), through=through)]
-    if anchor['source'] == 'manual':
-        exits.extend([
-            transition(end_stage, _level('close', 'lt', anchor['initial_low'], '최초 기준봉 저가'), through=through),
-            transition(end_stage, condition('같은 수동 지지의 좌표 버전이 교체됩니다.'), through=through),
-            transition('expired', condition('기준으로 사용한 수동 지지 버전이 종료됩니다.'), through=through)])
+    manual = anchor['source'] == 'manual'
+    exits = []
+    if manual:
+        exits.append(transition(end_stage, condition('같은 수동 지지의 좌표 버전이 교체됩니다.'), through=through))
+        exits.append(transition('expired', condition('대체 버전 없이 기존 수동 지지 버전이 종료됩니다.'), through=through))
+    exits.append(transition('expired', condition(f'{through} 마감까지 유효하며 그 다음 봉부터 기한이 만료됩니다.'),
+                            through=through, sequence='수동 버전의 교체·종료를 먼저 확인합니다.' if manual else None))
+    sequence = '같은 수동 버전과 기한이 유효한 봉에서 종가를 확인합니다.' if manual else '기한 안의 봉에서 종가를 확인합니다.'
+    exits.append(transition(end_stage, _level('close', 'lt', lo, '기준대 하단'), through=through, sequence=sequence))
+    if manual:
+        exits.append(transition(end_stage, _level('close', 'lt', anchor['initial_low'], '최초 기준봉 저가'),
+                                through=through, sequence=sequence))
     if candidate:
         exits.append(transition('invalidated', _level('close', 'lt', candidate['reaction_low'], '후보 반응봉 저가'),
-                                through=through))
-    exits.append(transition('expired', condition(f'{through}까지 유효하며 다음 마감봉에 기한이 만료됩니다.'),
-                            through=through))
+                                through=through, sequence='기준대가 유효하게 남은 경우에 후보의 반응봉 저가를 확인합니다.'))
     return exits
 
 
@@ -143,7 +150,7 @@ def _retest_steps(anchor, cfg, through, day):
         bounce = anchor['reference_price'] * (1 + cfg.rebound)
         steps.append(transition('watch', _level('close', 'gte', bounce, f'기준봉 종가에서 {cfg.rebound:.2%} 반등'),
                                 _level('close', 'gt', hi, '기준대 상단'), through=through,
-                                sequence='기준일 이후 별도 봉에서 반등을 먼저 확인합니다.'))
+                                sequence='기준일 이후 같은 기준이 유효한 별도 봉에서 반등을 먼저 확인합니다.'))
         if remaining < 2:
             return steps
     checks = [_level('low', 'lte', hi, '기준대 상단'), _level('high', 'gte', lo, '기준대 하단'),
@@ -155,8 +162,8 @@ def _retest_steps(anchor, cfg, through, day):
                    condition('도지·망치형·역망치형 중 하나가 확인됩니다.'),
                    condition('같은 기준의 재시험 후보는 최초 한 번만 발행합니다.')])
     steps.append(transition('long_candidate', *checks, through=through,
-                 sequence=(f'{bounced} 반등 확인 이후 별도 봉에서 재시험합니다.' if bounced
-                           else '앞의 반등 확인봉 이후 별도 봉에서 재시험합니다.')))
+                 sequence=(f'{bounced} 반등 확인 이후 같은 기준이 유효한 별도 봉에서 재시험합니다.' if bounced
+                           else '앞의 반등 확인봉 이후 같은 기준이 유효한 별도 봉에서 재시험합니다.')))
     return steps
 
 

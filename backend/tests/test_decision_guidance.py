@@ -149,6 +149,26 @@ def test_zone_inside_caution_and_gap_recovery_match_source(monkeypatch, low, obs
     assert source[3]['active'][0]['type'] == observed
 
 
+@pytest.mark.parametrize(('close', 'expected'), [(101.99, False), (102., True), (102.01, True)])
+def test_zone_caution_can_clear_while_long_candidate_remains(monkeypatch, close, expected):
+    monkeypatch.setattr(dashboard.feature_flags, 'ENABLE_DECISION_GUIDANCE', True)
+    frame = bars(BASE + [(103, 104, 101, 103), (103, 103, 100, 101), (101, 104, 101, close)])
+    source = run(frame, ZONE)
+    original = {e['type']: e['id'] for e in source[-2]['active']}
+    candidate, caution = original['long_candidate'], original['breakout_caution']
+    row = unified.build_timeline(frame, [ZONE])[-2]
+    by_source = {e['source_id']: e for e in row['guidance']['events'] if e['source'] == 'breakout'}
+    recovery, = by_source[caution]['next_steps']
+    assert recovery['stage'] == 'watch'
+    rule, = recovery['conditions']
+    assert (rule['field'], rule['op'], rule['value']) == ('close', 'gte', 102.)
+    assert (close >= rule['value']) == expected
+    assert not by_source[candidate]['next_steps']
+    assert any(e['id'] == candidate and e['status'] == 'maintained' for e in source[-1]['active'])
+    assert any(e['type'] == 'returned_above' for e in source[-1]['events']) == expected
+    assert any(e['id'] == caution for e in source[-1]['active']) != expected
+
+
 @pytest.mark.parametrize('has_candidate', [False, True])
 @pytest.mark.parametrize('version_reason', ['replaced', 'ended'])
 def test_version_end_on_final_bar_precedes_timeout_and_price(monkeypatch, has_candidate, version_reason):
@@ -195,3 +215,32 @@ def test_api_withholds_only_missing_source_guidance(monkeypatch):
     assert all(s['availability'] == 'insufficient' and not s['next_steps']
                for s in guidance['events'] if s['source'] == 'breakout')
     assert any(s['source'] == 'rise' and s['exits'] for s in guidance['events'])
+
+
+def test_guidance_reason_identifies_retest_that_issued_rounded_candidate(monkeypatch):
+    monkeypatch.setattr(dashboard.feature_flags, 'ENABLE_DECISION_GUIDANCE', True)
+    monkeypatch.setattr(dashboard.feature_flags, 'ENABLE_ROUNDED_STRUCTURE', True)
+    row = unified.build_timeline(rounded_frame('rounded_top').iloc[:20])[-1]
+    event, = (s for s in row['signals'] if s['stage'] == 'short_candidate' and 'rounded_top' in s['sources'])
+    item, = (s for s in entries(row, 'rounded_top') if s['source_id'] == event['id'])
+    assert event['retest_on'] == '2022-01-19' and event['occurred_on'] == '2022-01-20'
+    assert event['label'] in item['reason'] and '재시험일 2022-01-19' in item['reason']
+
+
+def test_shared_release_keeps_source_prices_and_separate_candidate_boundaries(monkeypatch):
+    import test_double_top as top
+    monkeypatch.setattr(dashboard.feature_flags, 'ENABLE_DECISION_GUIDANCE', True)
+    release_frame = top.bars(top.SETUP + [(108.5, 110.3, 106, 109.5), top.PEAK_FAIL, (103, 112, 102, 112)])
+    ended = unified.build_timeline(release_frame)[-1]
+    event, = (s for s in ended['signals'] if s['stage'] == 'invalidated' and 'double_top' in s['sources'])
+    guides = {s['source']: s for s in ended['guidance']['events'] if s['event_id'] == event['id']}
+    assert event['reference_price'] == guides['rise']['reference_price'] == pytest.approx(111.1)
+    assert guides['double_top']['reference_price'] == 110.
+    assert all(s['status'] == 'ended' and not s['next_steps'] for s in guides.values())
+
+    row = unified.build_timeline(top.bars(top.LIFECYCLE[:13]), [dict(top.MANUAL, kind='zone', top=101.)])[-1]
+    event, = (s for s in row['signals'] if s['stage'] == 'short_candidate' and 'double_top' in s['sources'])
+    guides = {s['source']: s for s in row['guidance']['events'] if s['event_id'] == event['id']}
+    assert guides['breakout']['source_id'] == guides['rise']['source_id']
+    assert guides['breakout']['invalidation'] == guides['rise']['invalidation'] == '종가 101 이상'
+    assert guides['double_top']['invalidation'] == '종가 100 이상'

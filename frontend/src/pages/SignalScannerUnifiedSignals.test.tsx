@@ -80,7 +80,7 @@ describe("통합 롱·숏 요약", () => {
   it("선택일의 대표 안내와 공유 사건의 각 원본별 가격·순서·기한을 표시한다", async () => {
     const structure: EventGuidance = { ...candidateGuide, source: "triple_bottom", source_id: "triple-1",
       summary: "넥라인 지지 확인", next_steps: [{ stage: "maintained", sequence: "후속 봉에서 두 조건을 모두 확인",
-        through: null, conditions: [
+        through: "2022-01-16", conditions: [
           { label: "저가 접촉", field: "low", op: "lte", value: 108, reference: "넥라인", dynamic: false },
           { label: "종가 방어", field: "close", op: "gte", value: 108, reference: "넥라인", dynamic: false },
         ] }], exits: [] };
@@ -98,11 +98,32 @@ describe("통합 롱·숏 요약", () => {
     expect(first.getByText(`변동 기준 · ${day} 마감 기준, 후속 봉에서 다시 계산`)).toBeVisible();
     expect(first.getByText("무효 · 마지막 허용일 2022-01-14 마감")).toBeVisible();
     const second = within(screen.getByRole("group", { name: "트리플바텀의 후속 조건" }));
+    expect(screen.queryByText("유효 기한 2022-01-14 마감까지")).toBeNull();
+    expect(second.getByText("유지 · 마지막 허용일 2022-01-16 마감")).toBeVisible();
     expect(second.getByText("후속 봉에서 두 조건을 모두 확인")).toBeVisible();
     expect(second.getByText("저가 ≤ 108 USDT · 넥라인")).toBeVisible();
     expect(second.getByText("종가 ≥ 108 USDT · 넥라인")).toBeVisible();
     expect(first.queryByText("넥라인 지지 확인")).toBeNull();
     expect(screen.queryByText(orphan.summary)).toBeNull();
+  });
+
+  it("연결 숏 후보의 존 마감일과 고정 기한 없는 상승 대응을 원본별로 표시한다", async () => {
+    const event: UnifiedEvent = { ...candidate, stage: "short_candidate", direction: "short",
+      label: "숏 후보 · 지지 재시험 실패", sources: ["breakout", "rise"], source_ids: ["breakout-1", "rise-1"] };
+    const zoneGuide: EventGuidance = { ...candidateGuide, stage: event.stage, direction: event.direction,
+      exits: candidateGuide.exits.map((path) => ({ ...path, through: "2022-01-09" })) };
+    const riseGuide = { ...zoneGuide, source: "rise", source_id: "rise-1",
+      exits: zoneGuide.exits.map((path) => ({ ...path, through: null })) };
+    const data = result(day, { signals: [event], decision: { stage: event.stage, direction: event.direction,
+      label: event.label, event_ids: [event.id] }, guidance: { date: day, conflict: null, events: [zoneGuide, riseGuide] } });
+    render(<UnifiedSignalsPanel data={data} date={day} lastDate={day} observation loading={false} suspended={false} error={null} />);
+    await userEvent.click(screen.getByText("판정 근거와 원본 사건"));
+    const zone = within(screen.getByRole("group", { name: "돌파·재시험의 후속 조건" }));
+    const rise = within(screen.getByRole("group", { name: "상승 대응의 후속 조건" }));
+    expect(zone.getByText("무효 · 마지막 허용일 2022-01-09 마감")).toBeVisible();
+    expect(zone.queryByText("이 원본의 후속 조건에 고정 기한 없음")).toBeNull();
+    expect(rise.getByText("이 원본의 후속 조건에 고정 기한 없음")).toBeVisible();
+    expect(screen.queryByText(/2022-01-14/)).toBeNull();
   });
 
   it("충돌의 유형과 양측의 개별 다음 확인을 같은 요약에서 읽는다", () => {
@@ -119,6 +140,27 @@ describe("통합 롱·숏 요약", () => {
     expect(summary.getByText("롱 후보와 숏 관찰 근거")).toHaveAttribute("data-conflict-kind", "candidate_evidence");
     expect(summary.getByText("다음 확인 · " + candidateGuide.summary)).toBeVisible();
     expect(summary.getByText("다음 확인 · " + other.summary)).toBeVisible();
+  });
+
+  it("연결된 더블탑·상승 관찰 종료는 두 원본의 서로 다른 가격과 종료 근거를 각각 표시한다", async () => {
+    const event: UnifiedEvent = { ...candidate, id: "rise-release", stage: "invalidated", direction: "short",
+      status: "ended", label: "고점 관찰 해제", sources: ["rise", "double_top"], source_ids: ["rise-release", "double-release"],
+      reference_price: 111.1, invalidation: "종가 111.1 초과", valid_through: null };
+    const rise = { ...candidateGuide, event_id: event.id, source_id: event.id, source: "rise", stage: event.stage,
+      direction: event.direction, status: event.status, availability: "ended" as const, next_steps: [], exits: [],
+      reference_price: 111.1, invalidation: null };
+    const top = { ...rise, source: "double_top", source_id: "double-release", reference_price: 110, invalidation: "종가 111.1 초과" };
+    const data = result(day, { signals: [event], decision: { stage: event.stage, direction: event.direction,
+      label: event.label, event_ids: [event.id] }, guidance: { date: day, conflict: null, events: [rise, top] } });
+    render(<UnifiedSignalsPanel data={data} date={day} lastDate={day} observation loading={false} suspended={false} error={null} />);
+    await userEvent.click(screen.getByText("판정 근거와 원본 사건"));
+    const riseGroup = within(screen.getByRole("group", { name: "상승 대응의 후속 조건" }));
+    const topGroup = within(screen.getByRole("group", { name: "더블탑의 후속 조건" }));
+    expect(riseGroup.getByText("원본 기준 가격 111.1 USDT")).toBeVisible();
+    expect(topGroup.getByText("원본 기준 가격 110 USDT")).toBeVisible();
+    expect(topGroup.getByText("종료 당시 조건 · 종가 111.1 초과")).toBeVisible();
+    expect(riseGroup.queryByText(/종료 당시 조건/)).toBeNull();
+    expect(screen.queryByText("무효 조건 · 종가 111.1 초과")).toBeNull();
   });
 
   it("기능 OFF, 미확인, 날짜 불일치, 조회 중·실패에는 이전 안내를 표시하지 않는다", () => {
@@ -157,6 +199,12 @@ describe("통합 롱·숏 요약", () => {
     expect(source.getByText(label)).toBeVisible();
     expect(source.queryByText("다음 단계")).toBeNull();
     expect(source.queryByText("유지·종료 조건")).toBeNull();
+    expect(screen.queryByText("유효 기한 2022-01-14 마감까지")).toBeNull();
+    expect(source.queryByText("이 원본의 후속 조건에 고정 기한 없음")).toBeNull();
+    if (availability === "ended") {
+      expect(screen.getByText("종료 당시 조건 · 종가 108 미만")).toBeVisible();
+      expect(screen.queryByText("무효 조건 · 종가 108 미만")).toBeNull();
+    }
   });
 
   it("UTC 자정과 절전 복귀에 차트 마지막 마감일을 검사하고 실제 시세의 현재 판단만 보류한다", () => {

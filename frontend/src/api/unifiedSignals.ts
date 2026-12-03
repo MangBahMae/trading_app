@@ -68,6 +68,8 @@ export interface EventGuidance {
   direction: UnifiedDirection;
   status: UnifiedEvent["status"];
   occurred_on: string;
+  reference_price?: number | null;
+  invalidation?: string | null;
   reason: string;
   summary: string;
   availability: "defined" | "no_followup" | "insufficient" | "ended";

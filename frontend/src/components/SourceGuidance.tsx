@@ -41,14 +41,20 @@ function Transitions({ title, paths, date, stages }: {
   </div>;
 }
 
-export default function SourceGuidance({ item, sourceName, date, timing, stages }: {
-  item: EventGuidance; sourceName: string; date: string; timing: string; stages: Record<string, string>;
+export default function SourceGuidance({ item, sourceName, date, timing, stages, showPrices }: {
+  item: EventGuidance; sourceName: string; date: string; timing: string; stages: Record<string, string>; showPrices: boolean;
 }) {
+  const paths = [...item.next_steps, ...item.exits];
   return <div role="group" aria-label={`${sourceName}의 후속 조건`} data-guidance-source-id={item.source_id}>
     <h4>{sourceName} · 후속 조건</h4>
     <div className={styles.meta}>{stages[item.stage]} · {timing}</div>
     <div>{item.reason}</div>
     <div>{item.summary}</div>
+    {showPrices && item.reference_price != null && <div>원본 기준 가격 {numeric.format(item.reference_price)} USDT</div>}
+    {showPrices && item.invalidation && <div>{item.status === "ended" ? "종료 당시 조건" :
+      item.stage === "watch" ? "관찰 해제 조건" : "무효 조건"} · {item.invalidation}</div>}
+    {paths.length > 0 && paths.every((path) => path.through === null) &&
+      <div className={styles.meta}>이 원본의 후속 조건에 고정 기한 없음</div>}
     {item.availability !== "defined" && item.summary !== availabilityLabels[item.availability] &&
       <div>{availabilityLabels[item.availability]}</div>}
     {item.availability === "defined" && <Transitions title="다음 단계" paths={item.next_steps} date={date} stages={stages} />}

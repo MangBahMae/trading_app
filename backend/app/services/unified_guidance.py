@@ -3,6 +3,7 @@ import logging
 
 from app.services import guidance_breakout, guidance_response, guidance_structures
 from app.services.guidance_rules import guide
+from app.services.unified_decisions import CANDIDATES
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +34,13 @@ def _source(fact, day, *, rise, origins, breakout, drop, structures, **state):
     return guidance_structures.describe(fact, structures[fact.source], day, **state)
 
 
+def _reason(fact):
+    # 선행 돌파일 또는 첫 고점만으로 후속 재시험 후보가 성립한 것처럼 표시하지 않는다.
+    detail = (f'재시험일 {fact.retest_on}' if fact.stage in CANDIDATES and fact.retest_on
+              else next(iter(fact.evidence), None))
+    return f'{fact.label} · {detail}' if detail and detail != fact.label else fact.label
+
+
 def build(day, decision, signals, groups, **inputs):
     events = []
     if decision['stage'] != 'unknown':
@@ -46,5 +54,5 @@ def build(day, decision, signals, groups, **inputs):
                     spec = guide('원본의 후속 조건 자료가 부족합니다.', availability='insufficient')
                 events.append(dict(event_id=event_id, source_id=fact.id, source=fact.source, stage=fact.stage,
                                    direction=fact.direction, status=fact.status, occurred_on=fact.day,
-                                   reason=next(iter(fact.evidence), fact.label), **spec))
+                                   reference_price=fact.price, invalidation=fact.invalidation, reason=_reason(fact), **spec))
     return dict(date=day, conflict=_conflict(decision, signals), events=events)

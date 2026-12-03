@@ -36,6 +36,13 @@ def verify(panel, data):
         content = group.inner_text()
         for word in (item['reason'], item['summary'], item['source_id']):
             assert word in content, (day, item['source_id'], word)
+        if len(event['sources']) > 1:
+            if item['reference_price'] is not None:
+                price = panel.page.evaluate("n => new Intl.NumberFormat('ko-KR', "
+                    "{maximumSignificantDigits:17}).format(n)", item['reference_price'])
+                assert f'원본 기준 가격 {price} USDT' in content
+            if item['invalidation']:
+                assert item['invalidation'] in content
         for tr in item['next_steps'] + item['exits']:
             assert not tr['through'] or tr['through'] in content
             assert not tr['sequence'] or tr['sequence'] in content
@@ -59,8 +66,9 @@ def verify(panel, data):
             expect(row).to_contain_text('다음 확인')
     else:
         ids = data['decision']['event_ids']
-        primary = next((e for e in guidance['events'] if ids and e['event_id'] == ids[0]), None)
-        if primary:
+        sources = [e for e in guidance['events'] if ids and e['event_id'] == ids[0]]
+        if sources:
+            primary = next((e for e in sources if e['source_id'] == ids[0]), sources[0])
             expect(panel.locator('dl')).to_contain_text(primary['reason'])
             expect(panel.locator('dl')).to_contain_text(primary['summary'])
     assert panel.evaluate('p => p.scrollWidth <= p.clientWidth + 1')

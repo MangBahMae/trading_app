@@ -40,8 +40,14 @@ def describe(fact, row, day, bar, versions):
     if candidate:
         long = candidate['type'] == 'long_candidate'
         stop = boundary('종가가 하단을 이탈' if long else '종가가 상단을 회복', 'close', 'lt' if long else 'gte', not long)
-        return guide('기존 후보의 도형 경계와 남은 표시 기한을 확인합니다.',
-                     exits=[*exits, transition('invalidated', stop, sequence='현재 버전과 기한이 유효한 봉', through=through)])
+        exits.append(transition('invalidated', stop, sequence='현재 버전과 기한이 유효한 봉', through=through))
+        if kind == 'breakout_caution':
+            recovery = transition('watch', boundary('종가가 상단을 회복', 'close', 'gte', True),
+                                  sequence='돌파 유지 주의를 해제하고 상단 회복을 기록합니다. 기존 롱 후보는 유지합니다.',
+                                  through=through)
+            return guide('기존 롱 후보를 추적하는 중입니다. 존 내부 복귀 주의는 상단 이상 마감하면 해제됩니다.',
+                         next_steps=[recovery], exits=exits)
+        return guide('기존 후보의 도형 경계와 남은 표시 기한을 확인합니다.', exits=exits)
 
     above = kind in ('breakout_up', 'breakdown_failed', 'returned_above', 'breakout_caution')
     stop = boundary('상향 시도 실패' if above else '하향 이탈 실패 · 상향 회복 시도로 전환',

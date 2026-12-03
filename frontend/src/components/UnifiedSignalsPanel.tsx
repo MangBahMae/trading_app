@@ -120,22 +120,25 @@ function EventEvidence({ event, date, singleBar, guidance }: {
 }) {
   const retestOn = event.retest_on ?? event.rounded?.retest_on;
   const retest = retestOn ? `재시험일 ${retestOn}` : null;
+  const separatePrices = Boolean(guidance && guidance.length > 1 &&
+    guidance.every((item) => item.reference_price !== undefined && item.invalidation !== undefined));
   return <li className={styles.signal} data-event-id={event.id} data-rounded-pattern={event.rounded?.pattern}>
     <div>{event.label}</div>
     <div>{stages[event.stage]} · {eventTiming(event, date)}</div>
     {event.sources.length > 0 && <div>출처 · {event.sources.map((source) => sourceNames[source] ?? source).join(" · ")}</div>}
-    {event.reference_price !== null && <div>기준 가격 {price.format(event.reference_price)}</div>}
+    {!separatePrices && event.reference_price !== null && <div>기준 가격 {price.format(event.reference_price)}</div>}
     {event.rounded && <RoundedEvidence rounded={event.rounded} />}
     {event.rounded?.retest_on && event.retest_on && event.rounded.retest_on !== event.retest_on &&
       <div>둥근 구조 재시험일 {event.rounded.retest_on}</div>}
-    {event.invalidation && <div>{event.stage === "watch" ? "관찰 해제 조건" : "무효 조건"} · {event.invalidation}</div>}
+    {!separatePrices && event.invalidation && <div>{guidance?.length && event.status === "ended" ? "종료 당시 조건" :
+      event.stage === "watch" ? "관찰 해제 조건" : "무효 조건"} · {event.invalidation}</div>}
     {retest && <div>{retest}</div>}
-    {singleBar ? <div>당일 마감에만 표시하는 관찰</div>
-      : event.valid_through ? <div>유효 기한 {event.valid_through} 마감까지</div>
-      : event.status !== "ended" && event.stage !== "none" && <div>{event.status === "maintained" && "선택일에도 유지 · "}원본에 고정 기한 없음</div>}
+    {singleBar && <div>당일 마감에만 표시하는 관찰</div>}
+    {!singleBar && !guidance?.length && (event.valid_through ? <div>유효 기한 {event.valid_through} 마감까지</div>
+      : event.status !== "ended" && event.stage !== "none" && <div>{event.status === "maintained" && "선택일에도 유지 · "}원본에 고정 기한 없음</div>)}
     {event.evidence.filter((line) => line !== retest).map((line) => <div key={line}>{line}</div>)}
     {guidance?.map((item) => <SourceGuidance key={`${item.source}:${item.source_id}`} item={item} date={date} timing={eventTiming(item, date)}
-      stages={transitionStages} sourceName={sourceNames[item.source] ?? item.source} />)}
+      stages={transitionStages} sourceName={sourceNames[item.source] ?? item.source} showPrices={separatePrices} />)}
     <div className={styles.meta}>대표 사건 ID · {event.id}</div>
     {event.source_ids.length > 0 && <div className={styles.meta}>원본 사건 ID · {event.source_ids.join(" · ")}</div>}
     {event.related_ids.length > 0 && <div className={styles.meta}>연결 사건 ID · {event.related_ids.join(" · ")}</div>}
