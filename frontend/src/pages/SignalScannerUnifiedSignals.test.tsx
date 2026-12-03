@@ -2,7 +2,8 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDashboard } from "../api/dashboard";
-import { unifiedSignalsTitle, type EventGuidance, type UnifiedEvent, type UnifiedSignalsResponse } from "../api/unifiedSignals";
+import { unifiedSignalsTitle, type DailyBullishEngulfing, type EngulfingReaction, type EventGuidance,
+  type UnifiedEvent, type UnifiedSignalsResponse } from "../api/unifiedSignals";
 import UnifiedSignalsPanel from "../components/UnifiedSignalsPanel";
 import type { DashboardResponse } from "../types";
 import SignalScanner from "./SignalScanner";
@@ -56,6 +57,18 @@ const candidateGuide: EventGuidance = {
     ] }],
 };
 
+const engulfing: DailyBullishEngulfing = {
+  shape: { status: "detected", occurred_on: day, reason: null,
+    previous: { date: "2022-01-05", open: 110, high: 115, low: 104, close: 107, body_low: 107, body_high: 110, volume: 120 },
+    current: { date: day, open: 107, high: 113, low: 106, close: 112, body_low: 107, body_high: 112, volume: null } },
+  classification: "shape_only", manual_history: "unknown", reactions: [],
+};
+const supportReaction: EngulfingReaction = {
+  id: "zone-reaction", source: "zone", kind: "retest", occurred_on: day, touched: true, close_response: "above",
+  bottom: 106, top: 108, reference_price: 108, close: 112, drawing_id: "manual:7", version_id: "manual:7:v1", attempt_id: "attempt-1",
+  anchor_id: null, structure_id: null, source_event_ids: ["breakout-1"], linked_event_ids: [candidate.id],
+};
+
 const fetchApi = vi.fn<typeof fetch>();
 const panel = () => screen.getByRole("region", { name: unifiedSignalsTitle });
 const toggle = () => screen.getByRole("checkbox", { name: unifiedSignalsTitle });
@@ -75,6 +88,80 @@ describe("통합 롱·숏 요약", () => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
     window.history.replaceState(null, "", "/");
+  });
+
+  it("모양 참고일에는 지지 이력 부재·거래량 결측과 두 봉 몸통을 표시하고 원래 캔들 근거를 보존한다", async () => {
+    const data = result(day, { decision: { stage: "none", direction: "neutral", label: "신호 없음", event_ids: [] },
+      signals: [], daily_bullish_engulfing: engulfing });
+    const props = { data, date: day, lastDate: day, observation: true, loading: false, suspended: false, error: null };
+    const { rerender } = render(<UnifiedSignalsPanel {...props} />);
+    expect(screen.getByText("상승 장악형 · 모양 참고")).toBeVisible();
+    expect(screen.getByText("신호 없음")).toHaveAttribute("data-stage", "none");
+    expect(screen.getByText("장기 EMA 하락")).toBeVisible();
+    await userEvent.click(screen.getByText("판정 근거와 원본 사건"));
+    const prices = within(screen.getByRole("group", { name: `${day} 상승 장악형 근거` }));
+    expect(prices.getByText(/몸통 107 ~ 110 USDT/)).toBeVisible();
+    expect(prices.getByText(/몸통 107 ~ 112 USDT · 거래량 미확인/)).toBeVisible();
+    expect(prices.getByText("당시 수동 도형 이력 미확인")).toBeVisible();
+    expect(prices.getByText("모양만으로 후속 진입 조건을 확정하지 않음")).toBeVisible();
+    expect(screen.getByText("캔들 모양 · 도지")).toBeVisible();
+    rerender(<UnifiedSignalsPanel {...props} data={{ ...data, daily_bullish_engulfing: { ...engulfing, manual_history: "recorded" } }} />);
+    expect(prices.getByText("확인된 지지 반응 없음")).toBeVisible();
+    expect(prices.queryByText("당시 수동 도형 이력 미확인")).toBeNull();
+    rerender(<UnifiedSignalsPanel {...props} date="2022-01-07" loading />);
+    expect(screen.queryByText("상승 장악형 · 모양 참고")).toBeNull();
+    expect(screen.queryByRole("group", { name: `${day} 상승 장악형 근거` })).toBeNull();
+  });
+
+  it.each(["recorded", "unknown"] as const)("위치 계산 실패 시 모양만 확정하고 지지 판정은 보류한다 · 수동 이력 %s", async (history) => {
+    const data = result(day, { market: null, context: null, signals: [], warnings: ["원본 조회 보류"],
+      decision: { stage: "unknown", direction: "neutral", label: "통합 판단 보류", event_ids: [] },
+      daily_bullish_engulfing: { ...engulfing, manual_history: history, position_status: "unavailable" } });
+    render(<UnifiedSignalsPanel data={data} date={day} lastDate={day} observation loading={false} suspended={false} error={null} />);
+    const summary = within(panel().querySelector("dl")!);
+    expect(summary.getByText("지지 반응 판정 보류")).toBeVisible();
+    await userEvent.click(screen.getByText("판정 근거와 원본 사건"));
+    const evidence = within(screen.getByRole("group", { name: `${day} 상승 장악형 근거` }));
+    expect(evidence.getByText("직전 음봉 · 2022-01-05")).toBeVisible();
+    expect(evidence.getByText("지지 반응 판정 보류")).toBeVisible();
+    expect(evidence.queryByText(/반응 없음/)).toBeNull();
+    expect(Boolean(evidence.queryByText("당시 수동 도형 이력 미확인"))).toBe(history === "unknown");
+  });
+
+  it.each(["support_watch", "candidate_evidence"] as const)("지지 반응 분류와 원본 사건의 안내를 구분한다 · %s", async (mode) => {
+    const label = mode === "support_watch" ? "롱 관찰 · 지지 반응 동반 상승 장악형" : "상승 장악형 · 기존 롱 후보의 추가 근거";
+    const detection = { ...engulfing, classification: mode, manual_history: "recorded" as const, reactions: [supportReaction] };
+    const event: UnifiedEvent = { ...candidate, bullish_engulfing: [detection], stage: mode === "support_watch" ? "watch" : "long_candidate",
+      label: mode === "support_watch" ? "급락 기준대 재시험 관찰" : candidate.label };
+    const guide = { ...candidateGuide, stage: event.stage };
+    const data = result(day, { signals: [event], decision: { ...result().decision, stage: event.stage, label: event.label }, daily_bullish_engulfing: detection,
+      guidance: { date: day, conflict: null, events: [guide] } });
+    render(<UnifiedSignalsPanel data={data} date={day} lastDate={day} observation loading={false} suspended={false} error={null} />);
+    expect(screen.getByText(label)).toBeVisible();
+    expect(within(panel().querySelector("dl")!).getByText(guide.summary)).toBeVisible();
+    await userEvent.click(screen.getByText("판정 근거와 원본 사건"));
+    const detail = within(screen.getByRole("group", { name: `${day} 상승 장악형 근거` }));
+    expect(detail.getByText("수동 지지 존 · 지지 재시험")).toBeVisible();
+    expect(detail.getByText("지지 106 ~ 108 USDT · 접촉 확인")).toBeVisible();
+    expect(detail.getByText("종가 112 USDT · 상단 위 마감")).toBeVisible();
+    expect(detail.getByText("도형 버전 · manual:7:v1")).toBeVisible();
+    expect(detail.getByText("반응 원본 사건 ID · breakout-1")).toBeVisible();
+    expect(detail.getByText("연결 통합 사건 ID · shared-retest")).toBeVisible();
+    expect(within(screen.getByRole("list", { name: "롱 방향 근거" })).getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("후보 유지일에는 발생 당시 장악형을 후보 상세에 남기고 당일 모양을 다시 표시하지 않는다", async () => {
+    const later = "2022-01-07";
+    const event = { ...candidate, status: "maintained" as const, bullish_engulfing: [{ shape: engulfing.shape, reactions: [supportReaction] }] };
+    const data = result(later, { signals: [event], daily_bullish_engulfing: { ...engulfing, classification: null,
+      shape: { ...engulfing.shape, status: "not_detected", occurred_on: null }, reactions: [] } });
+    render(<UnifiedSignalsPanel data={data} date={later} lastDate={later} observation loading={false} suspended={false} error={null} />);
+    expect(screen.queryByText("일봉 캔들")).toBeNull();
+    expect(screen.getByText(`유지 · ${day} 발행 · 1봉 경과`)).toBeVisible();
+    await userEvent.click(screen.getByText("판정 근거와 원본 사건"));
+    const card = within(screen.getByRole("listitem"));
+    expect(card.getByRole("group", { name: `${day} 상승 장악형 근거` })).toBeVisible();
+    expect(card.getByText("도형 버전 · manual:7:v1")).toBeVisible();
   });
 
   it("선택일의 대표 안내와 공유 사건의 각 원본별 가격·순서·기한을 표시한다", async () => {
