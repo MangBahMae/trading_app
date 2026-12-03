@@ -101,7 +101,8 @@ def run(root, node='node', open_browser=True):
     for port in (8000, 5173):
         available(port)
     env = dict(os.environ, CCX_ENABLE_UNIFIED_SIGNALS='1', CCX_ENABLE_BREAKOUT_RETEST='1',
-               CCX_ENABLE_ROUNDED_STRUCTURE='1', CCX_ENABLE_SIGNAL_CONTEXT_EXPLANATIONS='1')
+               CCX_ENABLE_ROUNDED_STRUCTURE='1', CCX_ENABLE_SIGNAL_CONTEXT_EXPLANATIONS='1',
+               CCX_ENABLE_DECISION_GUIDANCE='1')
     commands = [
         ('백엔드', [python, '-B', '-m', 'uvicorn', 'app.main:app', '--host', HOST, '--port', '8000'],
          root / 'backend', env, PYTHON_SETUP),
