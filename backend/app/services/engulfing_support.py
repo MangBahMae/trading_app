@@ -3,7 +3,7 @@ from collections import defaultdict
 
 import pandas as pd
 
-from app.services import breakout_retest, chart_structure, dashboard
+from app.services import breakout_retest, chart_structure, dashboard, triple_structure
 
 
 def _reaction(day, bar, source, kind, key, lo, hi, *, version=None, anchor=None, structure=None,
@@ -59,7 +59,8 @@ def _structures(day, bar, structures):
             kind = 'retest'
         elif (source, s['kind']) in (('double_bottom', 'low_retry'), ('triple_bottom', 'watch')):
             price = s['first_low']['price'] if source == 'double_bottom' else s['tests'][0]['price']
-            lo, hi = price * (1 - chart_structure.LOW_TOLERANCE), price * (1 + chart_structure.LOW_TOLERANCE)
+            tolerance = chart_structure.LOW_TOLERANCE if source == 'double_bottom' else triple_structure.LOW_TOLERANCE
+            lo, hi = price * (1 - tolerance), price * (1 + tolerance)
             kind = 'low_retry'
         else:
             continue
