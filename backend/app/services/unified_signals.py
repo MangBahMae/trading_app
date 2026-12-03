@@ -9,6 +9,7 @@ import pandas as pd
 from requests import RequestException
 
 from app.services import chart_structure, dashboard, rapid_drop_signals as drop, rapid_drop_support_history as journal
+from app.services import daily_bullish_engulfing, engulfing_evidence, engulfing_support
 from app.services import rise_response, rounded_structure, triple_structure, unified_context, unified_decisions, unified_guidance
 from data_fetcher import daily_ohlc
 
@@ -21,6 +22,23 @@ PRICE_ERROR = '연속된 UTC 마감 일봉의 가격을 확인할 수 없어 통
 def _unavailable(day, reason):
     return dict(date=str(day), market=None, context=None, signals=[], cautions=[], warnings=[reason] if reason else [],
                 decision=dict(stage='unknown', direction='neutral', label='미확인 · 통합 판단 보류', event_ids=[]))
+
+
+def _history_status(day, available, recorded, since, partial):
+    if not available or not recorded or (since and day < since):
+        return 'unknown'
+    return 'partial' if partial else 'recorded'
+
+
+def _unavailable_row(frame, index, reason, now, history_status='unknown'):
+    state = _unavailable(frame.open_time.iloc[index].date(), reason)
+    if dashboard.feature_flags.ENABLE_DAILY_BULLISH_ENGULFING:
+        pair = list(frame.iloc[max(0, index - 1):index + 1].itertuples(index=False))
+        shape = daily_bullish_engulfing.detect(pair[0] if len(pair) == 2 else None, pair[-1], now=now)
+        state['daily_bullish_engulfing'] = dict(shape=shape, reactions=[], manual_history=history_status,
+            position_status='unavailable',
+            classification='shape_only' if shape['status'] == 'detected' else None)
+    return state
 
 
 def _drop_inputs(frame, versions, cfg):
@@ -62,13 +80,17 @@ def _valid_prefix(frame):
     return frame.assign(**{c: prices[c] for c in prices}).iloc[:stop]
 
 
-def _rows(frame, versions, history_available, *, last_only=False, recorded_from=None, drawings_recorded=True):
+def _rows(frame, versions, history_available, *, last_only=False, recorded_from=None, drawings_recorded=True,
+          partial_history=False, now=None):
     if frame.empty:
         return []
     frame = frame.reset_index(drop=True)
     prefix = _valid_prefix(frame)
+    def history_on(day):
+        return _history_status(day, history_available, drawings_recorded, recorded_from, partial_history)
+
     if last_only and len(prefix) < len(frame):
-        return [_unavailable(frame.open_time.iloc[-1].date(), PRICE_ERROR)]
+        return [_unavailable_row(frame, len(frame) - 1, PRICE_ERROR, now, history_on(str(frame.open_time.iloc[-1].date())))]
     versions = tuple(versions)
     cfg = drop.config()
     observations = _drop_inputs(prefix, versions, cfg)
@@ -85,12 +107,17 @@ def _rows(frame, versions, history_available, *, last_only=False, recorded_from=
             if extra:
                 candles.setdefault(i, []).extend(extra)
     guidance_enabled = dashboard.feature_flags.ENABLE_DECISION_GUIDANCE
+    engulfing_enabled = dashboard.feature_flags.ENABLE_DAILY_BULLISH_ENGULFING
+    if engulfing_enabled and now is None:
+        now = pd.Timestamp.now(tz='UTC')
+    candidate_evidence = {}
     issued_drop_retests = set()
     bars, rows, retired, aliases = [], [], set(), {}
     rise_origins = {}
     for index, bar, rise, breakout, facts in chart_structure.iter_structure_inputs(prefix, versions, drop_observations=observations):
         day = rise['date']
-        known = history_available and drawings_recorded and (not recorded_from or day >= recorded_from)
+        history_status = history_on(day)
+        known = history_status != 'unknown'
         bars.append(bar)
         doubles, triples, rounds = [], [], []
         for side, tracker in enumerate(trackers):
@@ -119,6 +146,22 @@ def _rows(frame, versions, history_available, *, last_only=False, recorded_from=
                                              complete=history_available, retired_candidate_ids=retired, candidate_aliases=aliases,
                                              rise_origins=rise_origins, explain_lifetimes=explain,
                                              collect_guidance_sources=describe_day)
+        original_decision, original_signals = result['decision'], result['signals']
+        if engulfing_enabled:
+            previous = bars[-2] if index else None
+            shape = daily_bullish_engulfing.detect(previous, bar, now=now)
+            reactions = []
+            location_available = history_available
+            if shape['status'] == 'detected' and history_available:
+                try:
+                    reactions = engulfing_support.reactions(day, bar, previous_bar=previous,
+                        observation=observations[index], rise=rise, breakout=breakout,
+                        structures=[s for s in (*doubles, *triples, *rounds) if s], versions=versions)
+                except (KeyError, TypeError, ValueError, IndexError, ArithmeticError):
+                    logger.exception('상승 장악형의 원본 지지 반응을 확인할 수 없습니다 (%s)', day)
+                    location_available = False
+            engulfing = engulfing_evidence.attach(result, shape, reactions, history_status, candidate_evidence)
+            engulfing['position_status'] = 'evaluated' if location_available else 'unavailable'
         for state in rise['details']['lifecycle']:
             if state.get('ended_on'):
                 rise_origins.pop(state['id'], None)
@@ -131,6 +174,12 @@ def _rows(frame, versions, history_available, *, last_only=False, recorded_from=
         market, context, cautions = unified_context.describe(index, averages, bar, rise, facts, versions,
                                                              **result, drawings_known=known, breakout_events=breakout['events'],
                                                              extended=explain, candles=candles.get(index, ()))
+        if original_decision != result['decision']:
+            # 롱 관찰 때문에 대표 방향이 중립으로 바뀌어도 기존 숏·시장 위험을 보존한다.
+            _, _, prior_cautions = unified_context.describe(index, averages, bar, rise, facts, versions,
+                original_decision, original_signals, drawings_known=known, breakout_events=breakout['events'],
+                extended=explain, candles=candles.get(index, ()))
+            cautions = list(dict.fromkeys([*prior_cautions, *cautions]))
         for candle in candles.get(index, ()):
             location = ' · 당시 존 접촉' if candle.near_zone else ''
             market['evidence'].append(f'캔들 판정 · {candle.text}{location}')
@@ -156,8 +205,11 @@ def _rows(frame, versions, history_available, *, last_only=False, recorded_from=
                 day, result['decision'], result['signals'], guidance_sources, structures=structures,
                 rise=rise, origins=rise_origins, breakout=breakout, drop=drop_day, bar=bar, versions=versions,
                 cfg=cfg, issued_drop_retests=issued_drop_retests)
+        if engulfing_enabled:
+            result['daily_bullish_engulfing'] = engulfing
         rows.append(dict(date=day, **result, market=market, context=context, cautions=cautions, warnings=warnings))
-    rows.extend(_unavailable(stamp.date(), PRICE_ERROR) for stamp in frame.open_time.iloc[len(prefix):])
+    rows.extend(_unavailable_row(frame, i, PRICE_ERROR, now, history_on(str(frame.open_time.iloc[i].date())))
+                for i in range(len(prefix), len(frame)))
     return rows
 
 
@@ -178,11 +230,13 @@ def response_for_date(day: date, now=None):
     try:
         history = journal.load_drawing_versions(as_of=day)
     except (OSError, ValueError, sqlite3.Error):
-        return {**envelope, **_unavailable(day, HISTORY_ERROR)}
+        state = _unavailable_row(frame, len(frame) - 1, HISTORY_ERROR, now) if not frame.empty else _unavailable(day, HISTORY_ERROR)
+        return {**envelope, **state}
     try:
         recorded = history.get('recording_started_at')
         state, = _rows(frame, history['versions'], True, last_only=True, recorded_from=recorded[:10] if recorded else None,
-                       drawings_recorded=history['status'] == 'recorded')
+                       drawings_recorded=history['status'] == 'recorded',
+                       partial_history=bool(history.get('unsupported_line_ids')), now=now)
         if history.get('unsupported_line_ids'):
             state['warnings'].append('당시 좌표를 확인할 수 없는 수동 도형은 근거에서 제외했습니다.')
     except (ValueError, ArithmeticError, KeyError, TypeError, IndexError, RuntimeError, OSError, sqlite3.Error):

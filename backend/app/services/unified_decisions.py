@@ -8,9 +8,9 @@ from app.services import unified_sources as sources
 CANDIDATES = ('long_candidate', 'short_candidate')
 DIRECTIONAL = ('watch', 'structure', *CANDIDATES)
 SOURCE_ORDER = ('breakout', 'rise', 'rapid_drop', 'double_bottom', 'double_top', 'triple_bottom', 'triple_top',
-                'rounded_bottom', 'rounded_top')
+                'rounded_bottom', 'rounded_top', 'daily_bullish_engulfing')
 SOURCE_NAMES = dict(zip(SOURCE_ORDER, ('돌파·재시험', '상승 대응', '급락 대응', '더블바텀', '더블탑', '트리플바텀', '트리플탑',
-                                       '둥근 바닥', '둥근 천장'), strict=True))
+                                       '둥근 바닥', '둥근 천장', '일봉 상승 장악형'), strict=True))
 PRIORITY = {'long_candidate': 0, 'short_candidate': 0, 'structure': 1, 'long_exit': 2,
             'watch': 3, 'invalidated': 4, 'expired': 5, 'unknown': 6, 'none': 7}
 
