@@ -46,6 +46,43 @@ export interface ContextLevel {
   source_id: string | null;
 }
 
+export interface GuidanceTransition {
+  stage: string;
+  conditions: {
+    label: string;
+    field: string | null;
+    op: string | null;
+    value: number | null;
+    reference: string | null;
+    dynamic: boolean;
+  }[];
+  sequence: string | null;
+  through: string | null;
+}
+
+export interface EventGuidance {
+  event_id: string;
+  source_id: string;
+  source: string;
+  stage: UnifiedStage;
+  direction: UnifiedDirection;
+  status: UnifiedEvent["status"];
+  occurred_on: string;
+  reference_price?: number | null;
+  invalidation?: string | null;
+  reason: string;
+  summary: string;
+  availability: "defined" | "no_followup" | "insufficient" | "ended";
+  next_steps: GuidanceTransition[];
+  exits: GuidanceTransition[];
+}
+
+export interface DecisionGuidance {
+  date: string;
+  conflict: { kind: "candidate_candidate" | "candidate_evidence" | "evidence_evidence"; label: string } | null;
+  events: EventGuidance[];
+}
+
 export interface UnifiedContext {
   ema: {
     period: 20 | 50 | 200;
@@ -90,6 +127,7 @@ export interface UnifiedSignalsResponse {
   context: UnifiedContext | null;
   signals: UnifiedEvent[];
   warnings: string[];
+  guidance?: DecisionGuidance;
 }
 
 export function getUnifiedSignals(date: string, signal: AbortSignal) {

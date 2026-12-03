@@ -9,7 +9,7 @@ import pandas as pd
 from requests import RequestException
 
 from app.services import chart_structure, dashboard, rapid_drop_signals as drop, rapid_drop_support_history as journal
-from app.services import rise_response, rounded_structure, triple_structure, unified_context, unified_decisions
+from app.services import rise_response, rounded_structure, triple_structure, unified_context, unified_decisions, unified_guidance
 from data_fetcher import daily_ohlc
 
 DATA_SOURCE = 'market'
@@ -84,6 +84,8 @@ def _rows(frame, versions, history_available, *, last_only=False, recorded_from=
         for i, extra in dashboard.pipeline.daily_candle_signals(candle_input, require_known_volume=True).items():
             if extra:
                 candles.setdefault(i, []).extend(extra)
+    guidance_enabled = dashboard.feature_flags.ENABLE_DECISION_GUIDANCE
+    issued_drop_retests = set()
     bars, rows, retired, aliases = [], [], set(), {}
     rise_origins = {}
     for index, bar, rise, breakout, facts in chart_structure.iter_structure_inputs(prefix, versions, drop_observations=observations):
@@ -105,16 +107,22 @@ def _rows(frame, versions, history_available, *, last_only=False, recorded_from=
                     rounds.append(rounded)
         drop_day = projected[day]
         drop_day['max_age'] = cfg.max_age
+        describe_day = guidance_enabled and (not last_only or index == len(frame) - 1)
+        if guidance_enabled:
+            issued_drop_retests.update(e.anchor_id for e in observations[index].events
+                                       if e.kind in ('auto_retest_long', 'manual_retest_long'))
         for event in rise['events']:
             if event['kind'] in rise_response.ISSUED:
                 rise_origins[event['id']] = event
         result = unified_decisions.summarize(rise=rise, breakout=breakout, drop=drop_day, triples=triples, rounded=rounds,
                                              bottom=doubles[0], top=doubles[1],
                                              complete=history_available, retired_candidate_ids=retired, candidate_aliases=aliases,
-                                             rise_origins=rise_origins, explain_lifetimes=explain)
+                                             rise_origins=rise_origins, explain_lifetimes=explain,
+                                             collect_guidance_sources=describe_day)
         for state in rise['details']['lifecycle']:
             if state.get('ended_on'):
                 rise_origins.pop(state['id'], None)
+        guidance_sources = result.pop('guidance_sources', ())
         retired.update(result.pop('retired_candidate_ids'))
         aliases.update(result.pop('candidate_aliases'))
         single_bar_ids = result.pop('single_bar_ids', ())
@@ -141,6 +149,13 @@ def _rows(frame, versions, history_available, *, last_only=False, recorded_from=
         elif facts['volume_ratio'] is not None:
             volume_label = '고거래량 확인' if facts['volume_ratio'] >= cfg.volume_multiple else '고거래량 기준 미충족'
             market['evidence'].append(f"직전 {cfg.volume_bars}봉 평균 대비 {facts['volume_ratio']:.2f}배 · {volume_label}")
+        if describe_day:
+            structures = dict(double_bottom=doubles[0], double_top=doubles[1])
+            structures.update((s['pattern'], s) for s in (*triples, *rounds))
+            result['guidance'] = unified_guidance.build(
+                day, result['decision'], result['signals'], guidance_sources, structures=structures,
+                rise=rise, origins=rise_origins, breakout=breakout, drop=drop_day, bar=bar, versions=versions,
+                cfg=cfg, issued_drop_retests=issued_drop_retests)
         rows.append(dict(date=day, **result, market=market, context=context, cautions=cautions, warnings=warnings))
     rows.extend(_unavailable(stamp.date(), PRICE_ERROR) for stamp in frame.open_time.iloc[len(prefix):])
     return rows

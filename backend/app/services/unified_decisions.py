@@ -115,7 +115,7 @@ def _represent(signals, complete):
 
 
 def summarize(*, rise, breakout, bottom, top, triples, drop, complete=True, retired_candidate_ids=(), candidate_aliases=None,
-              rise_origins=None, rounded=(), explain_lifetimes=False):
+              rise_origins=None, rounded=(), explain_lifetimes=False, collect_guidance_sources=False):
     """원본을 변경하지 않는다. 호출자가 이전 마감일까지의 후보 별칭·종료 ID를 누적해 넘길 수 있다."""
     day = (rise or {}).get('date')
     facts = [*sources.rising(rise, rise_origins), *sources.breakouts(breakout), *sources.falling(drop, day)]
@@ -147,6 +147,10 @@ def summarize(*, rise, breakout, bottom, top, triples, drop, complete=True, reti
     visible.sort(key=_order)
     result = dict(decision=_represent(visible, complete), signals=visible,
                   candidate_aliases=aliases, retired_candidate_ids=sorted(retired))
+    if collect_guidance_sources:
+        result['guidance_sources'] = [
+            (s['id'], sorted(groups[(s['id'], (s['stage'], s['direction']))], key=_source_order)) for s in visible
+        ]
     if explain_lifetimes:
         result['single_bar_ids'] = [s['id'] for s in visible
                                     if all(f.single_bar for f in groups[(s['id'], (s['stage'], s['direction']))])]

@@ -103,7 +103,9 @@ test_dashboard._get_base_data = lambda _: (_fixture, {}, [])
                             self.assertIn(b'/src/main', page.read())
                         base = f'http://{observe.HOST}:5173/api/'
                         with observe.LOCAL_HTTP.open(base + 'unified-signals?date=2022-01-08', timeout=8) as api:
-                            self.assertTrue(json.load(api)['enabled'])
+                            data = json.load(api)
+                            self.assertTrue(data['enabled'])
+                            self.assertEqual(data['guidance']['date'], data['date'])
                         # 브라우저 토글과 별개로 실제 저장 요청에서만 설정한 임시 이력이 만들어진다.
                         edit = Request(base + 'lines/horizontal', b'{"price":100}', {'Content-Type': 'application/json'})
                         with observe.LOCAL_HTTP.open(edit, timeout=5) as api:
