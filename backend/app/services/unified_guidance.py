@@ -25,6 +25,9 @@ def _conflict(decision, signals):
 def _source(fact, day, *, rise, origins, breakout, drop, structures, **state):
     if fact.status == 'ended' or fact.stage in ('expired', 'invalidated'):
         return guide('이 원본 사건의 추적이 종료됐습니다.', availability='ended')
+    if fact.source == 'daily_bullish_engulfing':
+        return guide('선택일에 지지 반응을 확인했습니다. 이 캔들 관찰에는 독립적인 후보 전환·유지 규칙이 없습니다.',
+                     availability='no_followup')
     if fact.source == 'breakout':
         return guidance_breakout.describe(fact, breakout, day, state['bar'], state['versions'])
     if fact.source == 'rapid_drop':

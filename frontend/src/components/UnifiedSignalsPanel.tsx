@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import {
-  unifiedSignalsTitle, type ContextLevel, type DecisionGuidance, type EventGuidance, type RoundedStructure,
+  unifiedSignalsTitle, type ContextLevel, type DailyBullishEngulfing, type DecisionGuidance, type EventGuidance, type RoundedStructure,
   type UnifiedContext, type UnifiedDirection, type UnifiedEvent, type UnifiedSignalsResponse,
 } from "../api/unifiedSignals";
 import SourceGuidance from "./SourceGuidance";
+import BullishEngulfingEvidence from "./BullishEngulfingEvidence";
 import styles from "./RapidDropPanel.module.css";
 import layout from "./RiseResponsePanel.module.css";
 import { dateToDayNumber } from "./chart/timeAxis";
@@ -15,6 +16,12 @@ const statuses = { new: "신규", maintained: "유지", ended: "종료" };
 const sourceNames: Record<string, string> = {
   rapid_drop: "급락 대응", rise: "상승 대응", breakout: "돌파·재시험", double_bottom: "더블바텀",
   double_top: "더블탑", triple_bottom: "트리플바텀", triple_top: "트리플탑", rounded_bottom: "둥근 바닥", rounded_top: "둥근 천장",
+  daily_bullish_engulfing: "일봉 상승 장악형",
+};
+const engulfingLabels = {
+  shape_only: "상승 장악형 · 모양 참고",
+  support_watch: "롱 관찰 · 지지 반응 동반 상승 장악형",
+  candidate_evidence: "상승 장악형 · 기존 롱 후보의 추가 근거",
 };
 const stages = {
   watch: "관찰", structure: "구조 확인", long_candidate: "롱 후보", short_candidate: "숏 후보",
@@ -137,6 +144,13 @@ function EventEvidence({ event, date, singleBar, guidance }: {
     {!singleBar && !guidance?.length && (event.valid_through ? <div>유효 기한 {event.valid_through} 마감까지</div>
       : event.status !== "ended" && event.stage !== "none" && <div>{event.status === "maintained" && "선택일에도 유지 · "}원본에 고정 기한 없음</div>)}
     {event.evidence.filter((line) => line !== retest).map((line) => <div key={line}>{line}</div>)}
+    {event.bullish_engulfing?.map((item) => {
+      const day = item.shape.occurred_on;
+      if (!day || day > date) return null;
+      return day === date
+        ? <div key={day}>이 사건에 연결된 상승 장악형 · {day} 마감</div>
+        : <BullishEngulfingEvidence key={day} evidence={item} />;
+    })}
     {guidance?.map((item) => <SourceGuidance key={`${item.source}:${item.source_id}`} item={item} date={date} timing={eventTiming(item, date)}
       stages={transitionStages} sourceName={sourceNames[item.source] ?? item.source} showPrices={separatePrices} />)}
     <div className={styles.meta}>대표 사건 ID · {event.id}</div>
@@ -145,7 +159,9 @@ function EventEvidence({ event, date, singleBar, guidance }: {
   </li>;
 }
 
-function Evidence({ data, byEvent }: { data: UnifiedSignalsResponse; byEvent?: Map<string, EventGuidance[]> }) {
+function Evidence({ data, byEvent, engulfing }: {
+  data: UnifiedSignalsResponse; byEvent?: Map<string, EventGuidance[]>; engulfing?: DailyBullishEngulfing;
+}) {
   const patterns = [...new Set(data.signals.flatMap((event) => event.sources)
     .filter((source) => source.startsWith("double_") || source.startsWith("triple_") || source.startsWith("rounded_")))];
   const explanations = data.context?.explanations;
@@ -156,6 +172,7 @@ function Evidence({ data, byEvent }: { data: UnifiedSignalsResponse; byEvent?: M
     <h4>시장 근거</h4>
     {data.market?.evidence.map((line) => <div key={line}>{line}</div>)}
     {data.context ? <MarketContext context={data.context} /> : <div>선택일 시장 지표 미확인</div>}
+    {engulfing && <BullishEngulfingEvidence evidence={engulfing} />}
     <h4>차트 구조</h4>
     <div>{patterns.length ? patterns.map((source) => sourceNames[source]).join(" · ")
       : data.decision.stage === "unknown" ? "구조 근거 미확인" : "선택일 차트 구조 신호 없음"}</div>
@@ -176,6 +193,8 @@ function Evidence({ data, byEvent }: { data: UnifiedSignalsResponse; byEvent?: M
 
 function Summary({ data, guidance }: { data: UnifiedSignalsResponse; guidance?: DecisionGuidance }) {
   const { decision } = data;
+  const pattern = data.daily_bullish_engulfing;
+  const engulfing = pattern?.shape.status === "detected" && pattern.shape.occurred_on === data.date ? pattern : undefined;
   const byId = new Map(data.signals.map((event) => [event.id, event]));
   const contributors = decision.event_ids.map((id) => byId.get(id)).filter((event): event is UnifiedEvent => Boolean(event));
   let candidate: UnifiedDirection | undefined;
@@ -219,6 +238,11 @@ function Summary({ data, guidance }: { data: UnifiedSignalsResponse; guidance?: 
       <div><dt>주의</dt><dd className={data.cautions.length ? styles.caution : layout.secondary}>
         {data.cautions.join(" · ") || "해당 없음"}
       </dd></div>
+      {engulfing?.classification && <div><dt>일봉 캔들</dt>
+        <dd data-engulfing-mode={engulfing.classification}>{engulfingLabels[engulfing.classification]}
+          {engulfing.position_status === "unavailable" && <div>지지 반응 판정 보류</div>}
+        </dd>
+      </div>}
       {primary && !missingSource && decision.stage !== "conflict" && decision.stage !== "unknown" &&
         <div><dt>사건 상태</dt><dd>{eventTiming(primary, data.date)}</dd></div>}
       {decision.stage === "none" && <div><dt>판단 이유</dt><dd>마감봉에서 유효한 방향 신호 없음</dd></div>}
@@ -244,7 +268,7 @@ function Summary({ data, guidance }: { data: UnifiedSignalsResponse; guidance?: 
           ].filter(Boolean).join(" · ")}</div>}</dd></div>;
       })}
     </dl>
-    <Evidence data={data} byEvent={byEvent} />
+    <Evidence data={data} byEvent={byEvent} engulfing={engulfing} />
   </>;
 }
 
@@ -255,6 +279,7 @@ export default function UnifiedSignalsPanel({ data, date, lastDate, observation,
   const live = observation && data?.enabled === true && data.data_source === "market";
   const expected = useExpectedDay(live);
   const delayed = live && lastDate < expected;
+  const current = !loading && !suspended && !error && data?.date === date;
   return <section className={styles.section} aria-labelledby="unified-signals-heading" data-date={data?.date}>
     <h3 id="unified-signals-heading">{unifiedSignalsTitle}</h3>
     <p className={styles.meta}>UTC 마감 일봉 · <time dateTime={date}>{date}</time></p>
@@ -265,8 +290,8 @@ export default function UnifiedSignalsPanel({ data, date, lastDate, observation,
       {data.data_source === "synthetic_demo" && <p className={styles.synthetic}>합성 데이터 · 검증용</p>}
       {delayed && <p role="status" className={styles.warning}>마감 시세 지연 · 차트 마지막 일봉 {lastDate} / 기대 마감일 {expected} UTC.
         {date === lastDate ? " 현재 판단을 보류합니다." : " 선택한 과거 일봉의 판단을 표시합니다."} 시세를 새로고침하세요.</p>}
-      {(!delayed || date !== lastDate) && <Summary data={data}
-        guidance={!loading && !suspended && !error && data.date === date && data.guidance?.date === date &&
+      {(!delayed || date !== lastDate) && (!data.daily_bullish_engulfing || current) && <Summary data={data}
+        guidance={current && data.guidance?.date === date &&
           data.decision.stage !== "unknown" ? data.guidance : undefined} />}
       {data.decision.stage !== "unknown" && data.warnings.map((message) => <p key={message} className={styles.warning}>{message}</p>)}
     </> : <p className={styles.note}>서버에서 통합 롱·숏 요약이 꺼져 있습니다.</p>)}

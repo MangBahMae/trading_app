@@ -6,6 +6,56 @@ export type UnifiedDirection = "long" | "short" | "neutral";
 export type UnifiedStage = "watch" | "structure" | "long_candidate" | "short_candidate" | "long_exit"
   | "invalidated" | "expired" | "none" | "conflict" | "unknown";
 
+interface EngulfingBar {
+  date: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  body_low: number;
+  body_high: number;
+  volume: number | null;
+}
+
+export interface EngulfingShape {
+  status: "detected" | "not_detected" | "unavailable";
+  occurred_on: string | null;
+  previous: EngulfingBar | null;
+  current: EngulfingBar | null;
+  reason: string | null;
+}
+
+export interface EngulfingReaction {
+  id: string;
+  occurred_on: string;
+  source: "horizontal" | "zone" | "trend" | "auto_band" | "double_bottom" | "triple_bottom" | "rounded_bottom";
+  kind: "support_reaction" | "wick_recovery" | "retest" | "low_retry";
+  bottom: number;
+  top: number;
+  reference_price: number;
+  close: number;
+  touched: boolean;
+  close_response: "above" | "at_upper" | "inside" | "at_lower";
+  version_id: string | null;
+  drawing_id: string | null;
+  anchor_id: string | null;
+  structure_id: string | null;
+  attempt_id: string | null;
+  source_event_ids: string[];
+  linked_event_ids: string[];
+}
+
+export interface EngulfingEvidence {
+  shape: EngulfingShape;
+  reactions: EngulfingReaction[];
+}
+
+export interface DailyBullishEngulfing extends EngulfingEvidence {
+  classification: "shape_only" | "support_watch" | "candidate_evidence" | null;
+  manual_history: "recorded" | "unknown" | "partial";
+  position_status?: "evaluated" | "unavailable";
+}
+
 export interface RoundedStructure {
   pattern: "rounded_bottom" | "rounded_top";
   structure_id: string;
@@ -36,6 +86,7 @@ export interface UnifiedEvent {
   valid_through: string | null;
   evidence: string[];
   rounded?: RoundedStructure;
+  bullish_engulfing?: EngulfingEvidence[];
 }
 
 export interface ContextLevel {
@@ -128,6 +179,7 @@ export interface UnifiedSignalsResponse {
   signals: UnifiedEvent[];
   warnings: string[];
   guidance?: DecisionGuidance;
+  daily_bullish_engulfing?: DailyBullishEngulfing;
 }
 
 export function getUnifiedSignals(date: string, signal: AbortSignal) {
