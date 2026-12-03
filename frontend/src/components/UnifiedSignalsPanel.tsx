@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import {
-  unifiedSignalsTitle, type ContextLevel, type RoundedStructure, type UnifiedContext, type UnifiedDirection, type UnifiedEvent, type UnifiedSignalsResponse,
+  unifiedSignalsTitle, type ContextLevel, type DecisionGuidance, type EventGuidance, type RoundedStructure,
+  type UnifiedContext, type UnifiedDirection, type UnifiedEvent, type UnifiedSignalsResponse,
 } from "../api/unifiedSignals";
+import SourceGuidance from "./SourceGuidance";
 import styles from "./RapidDropPanel.module.css";
 import layout from "./RiseResponsePanel.module.css";
 import { dateToDayNumber } from "./chart/timeAxis";
@@ -17,6 +19,9 @@ const sourceNames: Record<string, string> = {
 const stages = {
   watch: "관찰", structure: "구조 확인", long_candidate: "롱 후보", short_candidate: "숏 후보",
   long_exit: "기존 롱 종료 주의", invalidated: "무효", expired: "만료", none: "판단 없음", conflict: "충돌", unknown: "미확인",
+};
+const transitionStages = {
+  ...stages, retest_touch: "재시험 접촉", maintained: "유지", released: "관찰 해제",
 };
 const emaDirections = { up: "상승", down: "하락", flat: "보합", unknown: "방향 미확인" };
 const emaPositions = { above: "종가가 선 위", below: "종가가 선 아래", at: "종가가 선과 일치", unknown: "종가 위치 미확인" };
@@ -104,13 +109,15 @@ function RoundedEvidence({ rounded }: { rounded: RoundedStructure }) {
   </div>;
 }
 
-function eventTiming(event: UnifiedEvent, selectedDay: string) {
+function eventTiming(event: Pick<UnifiedEvent, "occurred_on" | "status">, selectedDay: string) {
   const selected = dateToDayNumber(selectedDay), issued = dateToDayNumber(event.occurred_on);
   const age = selected !== null && issued !== null && selected >= issued ? ` · ${selected - issued}봉 경과` : "";
   return `${statuses[event.status]} · ${event.occurred_on} ${event.status === "ended" ? "종료" : "발행"}${age}`;
 }
 
-function EventEvidence({ event, date, singleBar }: { event: UnifiedEvent; date: string; singleBar: boolean }) {
+function EventEvidence({ event, date, singleBar, guidance }: {
+  event: UnifiedEvent; date: string; singleBar: boolean; guidance?: EventGuidance[];
+}) {
   const retestOn = event.retest_on ?? event.rounded?.retest_on;
   const retest = retestOn ? `재시험일 ${retestOn}` : null;
   return <li className={styles.signal} data-event-id={event.id} data-rounded-pattern={event.rounded?.pattern}>
@@ -127,13 +134,15 @@ function EventEvidence({ event, date, singleBar }: { event: UnifiedEvent; date: 
       : event.valid_through ? <div>유효 기한 {event.valid_through} 마감까지</div>
       : event.status !== "ended" && event.stage !== "none" && <div>{event.status === "maintained" && "선택일에도 유지 · "}원본에 고정 기한 없음</div>}
     {event.evidence.filter((line) => line !== retest).map((line) => <div key={line}>{line}</div>)}
+    {guidance?.map((item) => <SourceGuidance key={`${item.source}:${item.source_id}`} item={item} date={date} timing={eventTiming(item, date)}
+      stages={transitionStages} sourceName={sourceNames[item.source] ?? item.source} />)}
     <div className={styles.meta}>대표 사건 ID · {event.id}</div>
     {event.source_ids.length > 0 && <div className={styles.meta}>원본 사건 ID · {event.source_ids.join(" · ")}</div>}
     {event.related_ids.length > 0 && <div className={styles.meta}>연결 사건 ID · {event.related_ids.join(" · ")}</div>}
   </li>;
 }
 
-function Evidence({ data }: { data: UnifiedSignalsResponse }) {
+function Evidence({ data, byEvent }: { data: UnifiedSignalsResponse; byEvent?: Map<string, EventGuidance[]> }) {
   const patterns = [...new Set(data.signals.flatMap((event) => event.sources)
     .filter((source) => source.startsWith("double_") || source.startsWith("triple_") || source.startsWith("rounded_")))];
   const explanations = data.context?.explanations;
@@ -155,14 +164,14 @@ function Evidence({ data }: { data: UnifiedSignalsResponse }) {
       return <div key={direction}>
         <h4>{title}</h4>
         <ul aria-label={title} className={styles.list}>{events.map((event) => <EventEvidence key={event.id} event={event}
-          date={data.date} singleBar={explanations?.single_bar_ids?.includes(event.id) ?? false} />)}</ul>
+          date={data.date} singleBar={explanations?.single_bar_ids?.includes(event.id) ?? false} guidance={byEvent?.get(event.id)} />)}</ul>
       </div>;
     })}
     {data.decision.event_ids.length > 0 && <div className={styles.meta}>대표 판단 근거 ID · {data.decision.event_ids.join(" · ")}</div>}
   </details>;
 }
 
-function Summary({ data }: { data: UnifiedSignalsResponse }) {
+function Summary({ data, guidance }: { data: UnifiedSignalsResponse; guidance?: DecisionGuidance }) {
   const { decision } = data;
   const byId = new Map(data.signals.map((event) => [event.id, event]));
   const contributors = decision.event_ids.map((id) => byId.get(id)).filter((event): event is UnifiedEvent => Boolean(event));
@@ -178,6 +187,23 @@ function Summary({ data }: { data: UnifiedSignalsResponse }) {
   const missingSource = isCandidate && !candidate;
   const warn = decision.stage === "conflict" || decision.stage === "long_exit";
   const primary = contributors[0];
+  const byEvent = new Map<string, EventGuidance[]>();
+  if (!missingSource && guidance) {
+    for (const item of guidance.events) {
+      const event = byId.get(item.event_id);
+      if (!event?.source_ids.includes(item.source_id) || !event.sources.includes(item.source)
+        || event.stage !== item.stage || event.direction !== item.direction || item.occurred_on > data.date) continue;
+      const group = byEvent.get(event.id);
+      if (group) group.push(item);
+      else byEvent.set(event.id, [item]);
+    }
+  }
+  function representativeGuide(event: UnifiedEvent | undefined) {
+    if (!event) return undefined;
+    const items = byEvent.get(event.id);
+    return items?.find((item) => item.source_id === event.id) ?? items?.[0];
+  }
+  const mainGuide = representativeGuide(primary);
   return <>
     <dl className={layout.outcomes}>
       <div><dt>시장 상태</dt><dd>{data.market?.label ?? "시장 상태 미확인"}</dd></div>
@@ -194,19 +220,28 @@ function Summary({ data }: { data: UnifiedSignalsResponse }) {
         <div><dt>사건 상태</dt><dd>{eventTiming(primary, data.date)}</dd></div>}
       {decision.stage === "none" && <div><dt>판단 이유</dt><dd>마감봉에서 유효한 방향 신호 없음</dd></div>}
       {decision.stage === "unknown" && <div><dt>보류 이유</dt><dd>{data.warnings.join(" · ") || "원본 판정 근거 미확인"}</dd></div>}
+      {mainGuide && decision.stage !== "conflict" && <>
+        <div><dt>현재 판단 근거</dt><dd>{mainGuide.reason}</dd></div>
+        <div><dt>{decision.stage === "long_exit" ? "롱 보유 시 다음 확인" : "다음 확인"}</dt><dd>{mainGuide.summary}</dd></div>
+      </>}
+      {decision.stage === "conflict" && guidance?.conflict && <div>
+        <dt>충돌 유형</dt><dd data-conflict-kind={guidance.conflict.kind}>{guidance.conflict.label}</dd>
+      </div>}
       {decision.stage === "conflict" && groups.slice(0, 2).map(([side, title]) => {
         const sameSide = contributors.filter((event) => event.direction === side);
         const first = sameSide[0];
         const others = sameSide.slice(1);
         const fresh = others.filter((event) => event.status === "new").length;
+        const sideGuide = representativeGuide(first);
         return first && <div key={side}><dt>{title}</dt><dd>{first.label}
           <div className={styles.meta}>{stages[first.stage]} · {eventTiming(first, data.date)}</div>
+          {sideGuide && <div>다음 확인 · {sideGuide.summary}</div>}
           {others.length > 0 && <div className={styles.meta}>그 외 {[
             fresh > 0 && `신규 ${fresh}건`, others.length > fresh && `유지 ${others.length - fresh}건`,
           ].filter(Boolean).join(" · ")}</div>}</dd></div>;
       })}
     </dl>
-    <Evidence data={data} />
+    <Evidence data={data} byEvent={byEvent} />
   </>;
 }
 
@@ -227,7 +262,9 @@ export default function UnifiedSignalsPanel({ data, date, lastDate, observation,
       {data.data_source === "synthetic_demo" && <p className={styles.synthetic}>합성 데이터 · 검증용</p>}
       {delayed && <p role="status" className={styles.warning}>마감 시세 지연 · 차트 마지막 일봉 {lastDate} / 기대 마감일 {expected} UTC.
         {date === lastDate ? " 현재 판단을 보류합니다." : " 선택한 과거 일봉의 판단을 표시합니다."} 시세를 새로고침하세요.</p>}
-      {(!delayed || date !== lastDate) && <Summary data={data} />}
+      {(!delayed || date !== lastDate) && <Summary data={data}
+        guidance={!loading && !suspended && !error && data.date === date && data.guidance?.date === date &&
+          data.decision.stage !== "unknown" ? data.guidance : undefined} />}
       {data.decision.stage !== "unknown" && data.warnings.map((message) => <p key={message} className={styles.warning}>{message}</p>)}
     </> : <p className={styles.note}>서버에서 통합 롱·숏 요약이 꺼져 있습니다.</p>)}
   </section>;
