@@ -1,3 +1,11 @@
+## 2026-12-05 후속: 두 작업의 고정 표본 CI 재현 사본
+
+- 최신 main 00d7437, #18 683882f, #19 c0cd5c3, 열린 #17~19 및 AGENTS.md 확인. #18 683882f의 기존 CI/CD 성공을 조회했다. #19와 #18은 공통 기준 3432f54 이후 분기되어 있으며 같은 파일을 다시 구현하지 않는다.
+- 이번 컨테이너에서도 `git ls-remote https://github.com/MangBahMae/trading_app.git HEAD`는 DNS 실패, pandas 2.2.3 설치 확인. 실제 BTC 분석을 생략하지 않기 위해 기존 GitHub CI를 활용하는 별도 연구 사본 `research/matched-gap-ci-20261205` (dfd86dbb1886bda67b726c4405f5faa007f05af8)를 생성했다. #19 c0cd5c3 트리에 #18의 matched_gap.py, test_matched_gap.py, research/candle_matched_gap.py 3개 원본 blob을 추가하고, 별도 통합 테스트 `backend/tests/test_research_matched_gap_snapshot.py`와 `docs/MATCHED_GAP_RESEARCH_SNAPSHOT.md`를 추가했다. 기존 두 브랜치를 합치거나 수정하지 않았으며 원래 신호, scripts/, 개인 DB, main, 운영 서버는 변경하지 않았다.
+- [연구 Draft PR #20 (병합 금지)](https://github.com/MangBahMae/trading_app/pull/20)에서 기존 main 대상 CI의 테스트/빌드만 실행한다. deploy workflow_dispatch는 호출하지 않았다. 통합 테스트는 기존 고정 표본 보고서와 모집단/가중치가 일치해야 8개 방향·기간과 15/30/60일 구간을 `CCX_MATCHED_GAP_RESULT=`로 CI 로그에 출력한다. 기존 CI 구성은 변경하지 않았다. CI run 47394095140 조회 시 in_progress. 이번 통합 테스트 결과, 실제 BTC 구간 숫자, 프런트 빌드는 아직 확인 전이며 로컬 전체 테스트도 미실행이다. 연구 사본은 배포/병합 후보가 아니다.
+- 다음 실행: #20의 dfd86dbb CI 실행 상태와 backend-test 로그에서 CCX_MATCHED_GAP_RESULT를 확인하고, 결과와 유효 반복 수를 기록한다. 실패하면 원인을 연구 브랜치에서만 수정한다. 성공 여부와 관계없이 #20을 main에 병합하지 않는다. 이후 #18/#19에 실제 결과를 기록하고 사용자 확인 가능한 독립 검증 계획으로 넘어간다. 2026-10-29 이후 데이터가 미사용인지 아직 확인되지 않았으며 기존 표본 결과를 표본 외로 바꾸어 부르지 않는다.
+- 방법론 참고 재확인: Politis & Romano (1994), https://doi.org/10.1080/01621459.1994.10476870 ; 본 구현은 비중첩 고정 블록 민감도 분석이지 stationary bootstrap 자체가 아니다. 규칙/블록 길이/seed는 기존과 동일하다.
+
 ## 2026-12-05 후속: 비교군 대비 적중률 차이의 불확실성
 
 - 원격 main 00d7437, #18 head 3432f54, #19 head c0cd5c3(별도 작업), #17을 다시 확인했다. #19 최종 기록에서 실제 고정 표본의 비용 민감도 재검산까지 완료했음을 확인했다. 이번에는 중복 구현하지 않는다. 별도 자동 핵심선/최근선 작업 요청은 Codex 전용 작업으로 분리하고 해당 파일에 손대지 않는다.
