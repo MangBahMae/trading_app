@@ -49,10 +49,16 @@
 
 전체 건당 비용 전 평균은 +0.146%다. 청산한 롱은 38승/99건, 숏은 16승/45건이었다. 보유 중 중복 34건, 같은 날 양방향 42건(21일), 분할 경계 1건을 건너뛰었고 마지막 1건은 미확정이었다. 비용 후 승률의 분모는 청산된 144건이다. 실제 체결·펀딩 이력이나 복리 포트폴리오 성과는 이 수치에 포함되지 않는다.
 
+작업 도중 기준 브랜치에 비용 민감도 진단(`3432f54`)이 추가되어 전용 브랜치로 받아 검산했다. 실제 보고서의 청산 144건을 `build_diagnostics(get_trade_report())`에 전달했을 때 전체·앞·뒤 구간의 기본 비용 평균이 모두 일치했다. 같은 체결 경로에서 비용을 0배·1배·2배로 바꿨을 때 전체 건당 평균은 각각 +0.146%, −0.055%, −0.255%였다. 화면은 사전 고정한 1배 비용 결과를 보여준다. `backend`에서 아래 명령으로 별도 민감도 계산을 재현할 수 있다.
+
+```sh
+python -B -c "from app.services.candle_validation_trades import get_trade_report; from app.services.trade_diagnostics import build_diagnostics; print(build_diagnostics(get_trade_report())['segments'][0])"
+```
+
 ## 검증과 재현
 
 - 기존 엔진을 1,762일 각각 그 날짜까지 잘라 재실행했다. 당일 신호 순서·방향·문구·다음 봉 표시가 1,762일 모두 전체 실행과 일치했다. API 통합 테스트는 기존 대시보드의 날짜별 유효 후보 전체와 검증 및 모의매매 모집단을 대조한다.
-- Windows Python 3.13.2로 `backend`에서 `python -B -m pytest tests -q`를 실행해 **875개 통과**했다. Starlette의 AnyIO 별칭 폐기 예정 경고 1건이 있었다. 저장소 루트에서 `python -B -m pytest research -q`는 **108개 통과**했다.
+- Windows Python 3.13.2로 `backend`에서 `python -B -m pytest tests -q`를 실행해 처음 875개가 통과했다. 예약 작업 커밋 `3432f54`를 받은 최종 코드에서 다시 실행해 **881개 통과**했다. Starlette의 AnyIO 별칭 폐기 예정 경고 1건이 있었다. 저장소 루트에서 `python -B -m pytest research -q`는 **108개 통과**했다.
 - 프런트는 Node 24.15.0과 동일 lockfile 의존성을 사용했다. `tsc --noEmit -p .`, `tsc --noEmit -p tsconfig.app.json`, `npm run build` 통과. Vite가 압축 전 최소화 JS 536.73 kB에 크기 경고를 냈다. 변경한 TS/TSX 린트 통과. `vitest run` 전체 **18파일 241개 통과**.
 - 프런트 테스트는 저장소 루트에서 `python -B research/ccx_rapid_drop/dev_server_v03.py --port 18285`로 고정 CSV·임시 DB 전용 서버를 먼저 띄우고, `frontend`에서 `CCX_TEST_API_PORT`를 같은 포트로 설정해 실행한다. 격리 서버의 합성 데이터 옵션은 사용하지 않는다.
 - Edge 1366×768 및 1920×1080에서 상단 메뉴, 숏 10봉 비교표, 2024-11-24 발행 사례 전환과 11개 봉의 OHLC, 모의매매 뒤 구간을 실제 API와 대조했다. 두 크기 모두 표와 컨트롤의 가로 잘림 및 브라우저 오류 0건.
@@ -66,3 +72,19 @@
 3. 비용 가정과 일봉 안의 체결 순서는 모형의 한계다. 실제 체결 품질이나 펀딩이 필요한 별도 연구에는 그에 맞는 거래소 자료가 필요하다. 이 작업은 로컬·GitHub 검증 범위에서 끝냈다.
 
 [PR #18 당시의 인수인계 원문](https://github.com/MangBahMae/trading_app/blob/f108c92e8d2a9d5da4f814387b69a2f116fbb1c1/docs/AUTONOMOUS_HANDOFF.md)에 초기 설계, 합성 테스트와 방법론 참고 자료가 남아 있다.
+
+<details>
+<summary>기준 브랜치 예약 작업이 남긴 당시의 병렬 작업 기록 (3432f54)</summary>
+
+## 2026-12-05 후속 확인: 병렬 Codex 결과 및 비용 진단
+
+- main은 00d7437, PR #18 작업 시작 head는 f108c92. 열린 PR #17(패널 순서), #18, #19를 확인했다. **PR #19는 별도 Codex 작업으로 이미 전수 관찰·API·UI·모의 체결을 구현했다.** head b51462f681b9e9e8704cdfb848f22a74df56dda7. https://github.com/MangBahMae/trading_app/pull/19
+- #19 보고 기준 고정 BTC 일봉 1,762개(2022-01-01~2026-10-28), 롱 150·숏 72, 10봉 후 유의 상승 롱 62/147(42.2%), 유의 하락 숏 29/71(40.8%), 대응 비교군 46.3%/41.0%. 2% 손절·4% 목표·10봉 만기, 편도 수수료/슬리피지 각각 0.05% 가정의 청산 144건·54승(37.5%)·평균 -0.055%는 #19 보고 수치이며 이번 실행에서 독립 재현하지 않았다. 따라서 현재 긍정적 매매 우위를 입증하지 못했다.
+- #19의 원본 코드/테스트/인수인계와 고정 골든 건수를 검토했다. 기존 작업과 중복하지 않기 위해 #19 파일은 수정하지 않았다. #18 f108c92의 PR CI 성공은 조회로 확인, #19 head의 push/pull_request 실행 조회는 빈 결과였다. #19 본문의 875개 pytest·108개 연구 회귀·타입 검사·빌드·브라우저 검증은 해당 작업의 보고이며 여기서 재실행하지 않았다.
+- 이번 변경: backend/app/services/trade_diagnostics.py와 backend/tests/unit_signal_outcomes/test_trade_diagnostics.py. #19 fixed-daily-trades-v1 보고서에 독립적으로 적용할 비용 민감도(0/1/2배), profit factor, 평균 순수익/이익/손실, 최대 연속 손실, 실현 낙폭을 추가한다. 기존 체결 경로·손절/익절은 고정하고 비용만 변경한다. 입력의 기준 비용 손익을 재계산해 계약 오류와 겹치는 청산 경로를 거부한다. 미청산은 제외하며 손실 없는 profit factor는 null+상태로 표시한다. 낙폭은 고정 명목 100의 실현 손익 포인트 누적 기준이며 장중 계좌 MDD나 복리 수익률이 아니다.
+- 실행: 별도 컨테이너에서 PYTHONPATH=backend python -m unittest discover -s backend/tests/unit_signal_outcomes -v → **25개 통과(기존 19, 신규 6)**. 원격 저장 전 로컬 파일 git hash-object와 원격 blob SHA 일치 확인. git ls-remote는 이번에도 github.com DNS 오류로 실패. 전체 앱 테스트, #19 실데이터와 진단 연결, 프런트 빌드 및 독립 표본 외 결과 미실행. 개인 DB·scripts·main·배포 변경 없음.
+- 참고: TradingView Profit factor https://www.tradingview.com/support/solutions/43000681698-profit-factor/ 및 Strategy Report https://www.tradingview.com/support/solutions/43000764138-tradingview-strategy-report-how-to-start/ ; Bailey 등 (2017) https://doi.org/10.21314/jcf.2016.322 (동일 데이터 반복 최적화의 위험). 성과 지표와 과적합 경고의 근거이지 현 전략의 투자 성과 근거가 아니다.
+- 다음: #19를 사용자 승인 없이 병합하지 말고 최신 PR 상태를 먼저 확인. 병렬 작업의 변경이 전용 브랜치에 들어오기 전에는 동일 파일에 재구현하지 않는다. #19의 보고서 객체를 사용해 build_diagnostics(report)를 실제로 호출하고 비용 민감도/실현 낙폭을 독립 재현할 검증 경로를 마련한다. 이후 API/화면 연결을 검토하고, 2026-10-29 이후 별도 마감 데이터가 진짜 미사용인지 확인한 뒤 규칙 동결·전진 검증한다. 데이터 공급 경로가 없으면 미검증 상태 유지. 기존 표본에서 결과를 보고 손절/익절을 최적화하지 않는다.
+- 작업 링크: https://github.com/MangBahMae/trading_app/pull/18 (Draft 유지). 이번 커밋의 SHA는 PR과 Git 이력에서 확인한다.
+
+</details>
