@@ -1,3 +1,14 @@
+## 2026-12-05 후속 확인: 병렬 Codex 결과 및 비용 진단
+
+- main은 00d7437, PR #18 작업 시작 head는 f108c92. 열린 PR #17(패널 순서), #18, #19를 확인했다. **PR #19는 별도 Codex 작업으로 이미 전수 관찰·API·UI·모의 체결을 구현했다.** head b51462f681b9e9e8704cdfb848f22a74df56dda7. https://github.com/MangBahMae/trading_app/pull/19
+- #19 보고 기준 고정 BTC 일봉 1,762개(2022-01-01~2026-10-28), 롱 150·숏 72, 10봉 후 유의 상승 롱 62/147(42.2%), 유의 하락 숏 29/71(40.8%), 대응 비교군 46.3%/41.0%. 2% 손절·4% 목표·10봉 만기, 편도 수수료/슬리피지 각각 0.05% 가정의 청산 144건·54승(37.5%)·평균 -0.055%는 #19 보고 수치이며 이번 실행에서 독립 재현하지 않았다. 따라서 현재 긍정적 매매 우위를 입증하지 못했다.
+- #19의 원본 코드/테스트/인수인계와 고정 골든 건수를 검토했다. 기존 작업과 중복하지 않기 위해 #19 파일은 수정하지 않았다. #18 f108c92의 PR CI 성공은 조회로 확인, #19 head의 push/pull_request 실행 조회는 빈 결과였다. #19 본문의 875개 pytest·108개 연구 회귀·타입 검사·빌드·브라우저 검증은 해당 작업의 보고이며 여기서 재실행하지 않았다.
+- 이번 변경: backend/app/services/trade_diagnostics.py와 backend/tests/unit_signal_outcomes/test_trade_diagnostics.py. #19 fixed-daily-trades-v1 보고서에 독립적으로 적용할 비용 민감도(0/1/2배), profit factor, 평균 순수익/이익/손실, 최대 연속 손실, 실현 낙폭을 추가한다. 기존 체결 경로·손절/익절은 고정하고 비용만 변경한다. 입력의 기준 비용 손익을 재계산해 계약 오류와 겹치는 청산 경로를 거부한다. 미청산은 제외하며 손실 없는 profit factor는 null+상태로 표시한다. 낙폭은 고정 명목 100의 실현 손익 포인트 누적 기준이며 장중 계좌 MDD나 복리 수익률이 아니다.
+- 실행: 별도 컨테이너에서 PYTHONPATH=backend python -m unittest discover -s backend/tests/unit_signal_outcomes -v → **25개 통과(기존 19, 신규 6)**. 원격 저장 전 로컬 파일 git hash-object와 원격 blob SHA 일치 확인. git ls-remote는 이번에도 github.com DNS 오류로 실패. 전체 앱 테스트, #19 실데이터와 진단 연결, 프런트 빌드 및 독립 표본 외 결과 미실행. 개인 DB·scripts·main·배포 변경 없음.
+- 참고: TradingView Profit factor https://www.tradingview.com/support/solutions/43000681698-profit-factor/ 및 Strategy Report https://www.tradingview.com/support/solutions/43000764138-tradingview-strategy-report-how-to-start/ ; Bailey 등 (2017) https://doi.org/10.21314/jcf.2016.322 (동일 데이터 반복 최적화의 위험). 성과 지표와 과적합 경고의 근거이지 현 전략의 투자 성과 근거가 아니다.
+- 다음: #19를 사용자 승인 없이 병합하지 말고 최신 PR 상태를 먼저 확인. 병렬 작업의 변경이 전용 브랜치에 들어오기 전에는 동일 파일에 재구현하지 않는다. #19의 보고서 객체를 사용해 build_diagnostics(report)를 실제로 호출하고 비용 민감도/실현 낙폭을 독립 재현할 검증 경로를 마련한다. 이후 API/화면 연결을 검토하고, 2026-10-29 이후 별도 마감 데이터가 진짜 미사용인지 확인한 뒤 규칙 동결·전진 검증한다. 데이터 공급 경로가 없으면 미검증 상태 유지. 기존 표본에서 결과를 보고 손절/익절을 최적화하지 않는다.
+- 작업 링크: https://github.com/MangBahMae/trading_app/pull/18 (Draft 유지). 이번 커밋의 SHA는 PR과 Git 이력에서 확인한다.
+
 # CoinCloudX 방향성 검증·화면 개선 인수인계
 
 ## 최신 사용자 의도 (2026-12-05 KST)
