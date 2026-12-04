@@ -1,3 +1,11 @@
+## 2026-12-05 후속: 미사용 데이터의 입력 무결성 기반
+
+- 원격 main 00d7437, #18 8e036ce, #19 c0cd5c3, #20 dfd86db 및 열린 #17~20, AGENTS.md와 CANDLE_FORWARD_VALIDATION_PLAN.md 확인. #19의 기존 평가 모듈은 고정 fixture/AS_OF 전용이며 다른 브랜치 파일을 덮어쓰지 않는다.
+- 신규 `backend/app/services/forward_archive.py`: 공식 BTCUSDT 현물 1d 일별 ZIP/CHECKSUM의 파일명·SHA-256·단일 CSV 12열/1행·UTC 마감·OHLCV 검증. 2025년부터 us, 그 이전 ms를 구분하고 기존 REST 형식의 밀리초 종료시각으로 정규화, 원본 종료시각/해시/URL/기준시각 메타데이터 반환. 기존 CSV와 날짜별 병합 시 OHLCV가 다른 겹침, 누락·중복·역순·범위 밖 날짜 거부. 체크섬은 무결성 확인이지 출처 인증이 아니며 URL은 기대 출처이다. 실제 다운로드 시 수집 시각 및 원본 파일을 별도 보존해야 한다. 일별 파일만 지원, 64 KiB 상한은 작성자가 설정한 방어 제한. 기존 고정 CSV 계약을 확인했다.
+- 신규 `backend/tests/unit_signal_outcomes/test_forward_archive.py`: 별도 컨테이너의 두 신규 파일에서 `PYTHONPATH=backend python -m unittest discover -s backend/tests/unit_signal_outcomes -v` 실행, 신규 합성 10개 통과(전체 앱/기존 테스트 재실행 아님). 테스트는 메모리 ZIP만 사용. 로컬 blob 해시: 소스 a94048e1560d5d65368dbcd7bd4ef352a6aa1d6a, 테스트 0d3e5120b92095f68ba8534369e4f2f8d4df9f0a.
+- 공식 자료 형식과 체크섬 참고: https://github.com/binance/binance-public-data/blob/master/README.md . 기존 아카이브가 사후 정정될 수 있으므로 해시를 고정한다. 직접 `git ls-remote https://github.com/MangBahMae/trading_app.git HEAD` 및 `curl -I --max-time 10 https://data.binance.vision/` 실행 모두 DNS 실패. 실제 새 가격을 다운로드/열람하지 않았으며 실데이터 입력 확인, 전체 회귀, 웹 검사, 후속 평가 미실행. 기존 규칙, 자동선, 개인 DB, scripts/, main 및 배포 변경 없음.
+- 다음: 별도 다운로드/입력 CLI와 겹침 날짜 대조를 연결한다(원본 ZIP/CHECKSUM·수집 시각 기록, 기존 캐시/fixture 덮어쓰기 금지). 이후 #19 동결 코드의 일반 기간 어댑터에서 워밍업/평가일/후속 관찰봉을 분리하고 단일 포지션 거래 구간 경계 검사, 고정 표본 동등성 검사. 향후 시세가 아직 없거나 수집/개발 사용 여부가 불명확하면 독립 전진 검증으로 표시하지 않는다. PR #18 Draft 유지. #19 및 #20 수정/병합 금지.
+
 ## 2026-12-05 후속: 통합 CI 실측 결과와 후속 검증 계획
 
 - main 00d7437, #18 4df705c, #19 c0cd5c3, #20 dfd86db, 열린 #17~20 및 AGENTS.md 확인. [CI run 47394095140](https://github.com/MangBahMae/trading_app/actions/runs/47394095140)에서 backend-test 성공(890 passed, 1 warning, 53.23s), frontend-build 성공(npm ci, npm run build), deploy skipped 확인. 이번에 로컬에서 다시 테스트한 것은 아니며 이번 CI에는 프런트 Vitest/별도 tsc 명령이 없다.
