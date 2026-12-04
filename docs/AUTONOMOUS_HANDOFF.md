@@ -1,3 +1,12 @@
+## 2026-12-05 후속: 평가 기간과 결과 관찰 기간 분리
+
+- main 00d7437, #18 db95fdb, #19 c0cd5c3, #20 dfd86db, 열린 #17~20 및 AGENTS.md 재확인. 기존 #19 평가기 소스와 동결 계획을 읽고 해당 파일은 수정하지 않았다.
+- 신규 `backend/app/services/forward_window.py`: UTC 마감/연속성 확인, 워밍업과 평가일 및 최대 10개 후속 결과 봉을 분리. 발행 엔진에는 평가 마지막 날까지의 자료만 주고 모든 평가일 prefix 발행(방향/문구/다음 봉/참고/무효) 대조. 평가기간 내 신호와 양방향 무신호일만 집계, 미관찰 예정일은 따로 표시. 기존 #19 _context/_outcomes/_summarize/_simulate 재사용하도록 구현. 시작 무포지션, 종료 이후 신규 발행 제외, 후속 청산 허용, 동시 양방향 스킵, 중복 동일 방향은 오류, 청산 당일 마감부터 다음 시가 재진입 가능. 기존 비용·장벽 변경 없음. 명시된 as-of까지의 마감 자료가 누락되면 보고서를 만들지 않는 보수적 정책. 최소 10봉 워밍업은 경계 하한이지 전체 엔진 워밍업 충분성 보장이 아니며 실측은 동결된 2022년 시작 이력 전체를 사용해야 한다.
+- 신규 `backend/tests/unit_signal_outcomes/test_forward_window.py`: 격리 사본에서 `PYTHONPATH=backend python -m unittest discover -s backend/tests/unit_signal_outcomes -v` 신규 합성 8개 통과. 로컬 git hash-object 소스/테스트 796548c0607483069256222fddec08c3da2547fd / 0a6a5cf6001a557628d44adaf8ae37bd3d5a3e0f 에 해당하는 원격 blob 확인. 체결 경계 검사는 합성 대역으로 위임/겹침을 확인한 것이며 실제 #19 엔진 호출, 전체 고정 표본 동등성, prefix 실측, 전체 회귀 및 프런트는 미실행. 어댑터는 #19가 같이 있는 격리 연구 사본에서만 실행 가능.
+- 입력 manifest/원본 해시 검증 및 실행 CLI 연결, 실제 후속 자료, #19의 비교군 차이 matched_gap 및 비용 진단을 window 세그먼트에 연결하는 작업은 남았다. 기존 고정 보고서는 첫 10일 맥락 미상까지 포함하므로 비교할 때 동일한 평가일만 비교해야 한다. 날짜 파싱 NaT 거부 강화도 필요하다. 현재 준비 단계이며 미사용 여부/수익성 미검증. 숏 하락과 상승 둔화 경고는 별개라는 동결 규칙 유지.
+- 직접 `git ls-remote https://github.com/MangBahMae/trading_app.git HEAD` 및 `curl -I --max-time 8 https://data.binance.vision/` 모두 DNS 실패. 공식 체결 가정 참고 https://www.tradingview.com/pine-script-docs/concepts/strategies/ . 실제 BTC 신규 데이터 미확보. 기존 신호, 자동선, scripts/, 개인 DB, main 및 운영 배포 변경 없음. #18 Draft 유지, #19/#20 자동 병합 금지.
+- 다음: manifest 검증 CLI와 고정 표본의 동일 평가일 비교/실제 엔진 경계 통합 검사를 연결한다. 커밋은 #18의 Git 이력에서 확인한다.
+
 ## 2026-12-05 후속: 격리 공개 일봉 수집 CLI
 
 - 최신 main 00d7437, #18 c99d3e1, #19 c0cd5c3, #20 dfd86db, 열린 #17~20 및 AGENTS.md 확인. #18 이전 c99d3e1의 CI run 47415357364 성공 상태 확인(이번 커밋 아님). #19/#20 및 다른 작업은 수정하지 않는다.
