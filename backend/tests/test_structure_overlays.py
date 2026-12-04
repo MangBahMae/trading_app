@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.services import chart_structure, dashboard, double_top, rounded_structure, triple_structure, unified_signals
+from app.services.structure_overlays import _annotation_curves
 import rounded_examples
 import test_chart_structure as bottom
 import test_double_top as top
@@ -121,3 +122,53 @@ def test_api_off_unavailable_and_selected_day(flags, monkeypatch):
         frame.loc[18, 'close'] = float('nan')
         unavailable = client.get(url).json()
         assert unavailable['decision']['stage'] == 'unknown' and unavailable['structure_overlays'] == []
+
+
+@pytest.mark.parametrize('pattern', ('double_bottom', 'double_top', 'triple_bottom', 'triple_top',
+                                     'rounded_bottom', 'rounded_top'))
+def test_annotations_are_separate_intervals_of_observed_wicks(flags, pattern):
+    frame, _ = pattern_case(pattern)
+    field = 'low' if pattern.endswith('_bottom') else 'high'
+    prices = dict(zip(frame.open_time.dt.strftime('%Y-%m-%d'), frame[field], strict=True))
+    rows = unified_signals.build_timeline(frame)
+    for row in rows:
+        for item in (o for o in row['structure_overlays'] if o['pattern'] == pattern):
+            body, curves = item['body'], item['annotation_curves']
+            end = ''
+            for curve in curves:
+                samples = curve['samples']
+                days = [p['date'] for p in samples]
+                assert days == [d for d in prices if days[0] <= d <= days[-1]]
+                assert end < days[0] <= curve['pivot_date'] <= days[-1] <= row['date']
+                assert samples == [dict(date=d, price=prices[d]) for d in days]
+                end = days[-1]
+            if pattern.startswith('rounded_'):
+                curve, = curves
+                assert [p['date'] for p in curve['samples']] == [p['date'] for p in body]
+                assert len(curve['samples']) == 17 and curve['pivot_date'] in [p['date'] for p in body[8:13]]
+            else:
+                assert [c['pivot_date'] for c in curves] == [p['date'] for p in body[::2]]
+                if row['date'] == body[-1]['date']:
+                    # 마지막 시험의 오른쪽 날개는 이후 마감봉이 도착해야 그릴 수 있다.
+                    assert curves[-1]['samples'][-1]['date'] == curves[-1]['pivot_date']
+
+
+def test_annotation_stops_at_next_test_and_keeps_immediate_overshoot():
+    # 시험 다음날 한 번 더 낮아진 저가, 이틀 반등, 그 뒤 새 저가. 마지막 저가는 다른 굴곡이다.
+    lows = [112, 109, 105, 100, 104, 108, 111, 115, 113, 111, 109, 106, 104, 103, 102, 101,
+            99, 103, 105, 98]
+    bars = list(bottom.bars([(v+1, v+2, v, v+1) for v in lows]).itertuples(index=False))
+    days = [b.open_time.date().isoformat() for b in bars]
+    indices = {d: i for i, d in enumerate(days)}
+    body = [dict(date=days[i], price=price) for i, price in ((3, 100), (7, 117), (15, 101))]
+    src = dict(status='maintained')
+
+    def windows(available):
+        return _annotation_curves('double_bottom', src, body, available, indices)
+
+    partial = windows(bars[:16])[-1]
+    assert partial['samples'][-1] == dict(date=days[15], price=101)
+    first, last = windows(bars)
+    assert first['samples'][-1]['date'] < last['samples'][0]['date']
+    assert last['pivot_date'] == days[15]
+    assert last['samples'][-4:] == [dict(date=days[i], price=lows[i]) for i in (15, 16, 17, 18)]
