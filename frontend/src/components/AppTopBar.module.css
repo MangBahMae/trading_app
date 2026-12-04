@@ -49,3 +49,19 @@
 .navButton:hover {
   color: var(--text-color);
 }
+
+@media (max-width: 680px) {
+  .bar {
+    flex-wrap: wrap;
+    height: auto;
+    gap: 4px;
+    padding: 5px 8px;
+  }
+
+  .left:empty { display: none; }
+  .left, .right { width: 100%; }
+  .left { flex-wrap: wrap; gap: 2px 8px; }
+  .right { gap: 5px; }
+  .nav { flex: 1; }
+  .navButton, .navButtonActive { flex: 1; padding: 5px 2px; }
+}

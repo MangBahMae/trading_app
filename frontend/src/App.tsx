@@ -1,6 +1,7 @@
 import { useState } from "react";
 import AppTopBar, { AppNav } from "./components/AppTopBar";
 import type { Menu } from "./components/AppTopBar";
+import CandleValidation from "./pages/CandleValidation";
 import PositionSizing from "./pages/PositionSizing";
 import SignalScanner from "./pages/SignalScanner";
 import TradeJournal from "./pages/TradeJournal";
@@ -20,6 +21,7 @@ function App() {
           <AppTopBar nav={nav} />
           <div className={styles.scroll}>
             {menu === "trade-journal" && <TradeJournal onOpenCalculator={() => setMenu("position-sizing")} />}
+            {menu === "candle-validation" && <CandleValidation />}
             {menu === "position-sizing" && <PositionSizing />}
           </div>
         </>
