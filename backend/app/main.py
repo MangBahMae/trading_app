@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.routers import breakout_retest, chart_structure, dashboard, lines, market_state, position_sizing, trades, rapid_drop, rise_response
-from app.routers import unified_signals
+from app.routers import candle_validation, unified_signals
 
 app = FastAPI(title="trading_app API", version="0.1.0")
 
@@ -38,6 +38,7 @@ app.include_router(rise_response.router)
 app.include_router(breakout_retest.router)
 app.include_router(chart_structure.router)
 app.include_router(unified_signals.router)
+app.include_router(candle_validation.router)
 
 
 @app.get("/health")
