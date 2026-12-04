@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ISeriesPrimitivePaneRenderer, SeriesAttachedParameter, Time } from "lightweight-charts";
+import type { IChartApi, ISeriesPrimitivePaneRenderer, SeriesAttachedParameter, Time } from "lightweight-charts";
 import { StructurePrimitive, structureStyle, VOLUME_TOP_WITH_ANNOTATIONS } from "./StructurePrimitive";
-import { currentStructure, type StructureOverlay, type StructureSnapshot } from "./structureOverlay";
+import { currentStructure, focusStructure, type StructureOverlay, type StructureSnapshot } from "./structureOverlay";
 
 const point = (day: number, price: number) => ({ date: `2026-01-${String(day).padStart(2, "0")}`, price });
 const candidate: StructureOverlay = {
@@ -41,6 +41,29 @@ const attach = (primitive: StructurePrimitive, scales = { x: 10, y: 200 }) => pr
 } as unknown as SeriesAttachedParameter<Time>);
 
 describe("차트 구조 강조 곡선", () => {
+  it("구간 확대에서 수동 가격축을 해제하고 선택일 이후 봉은 확대 범위에 포함하지 않는다", () => {
+    const bars = Array.from({ length: 12 }, (_, i) => ({ time: point(i + 1, 0).date }));
+    const applyOptions = vi.fn(), setVisibleLogicalRange = vi.fn();
+    const priceScale = vi.fn(() => ({ applyOptions }));
+    const chart = { priceScale, timeScale: () => ({ setVisibleLogicalRange }) } as unknown as IChartApi;
+
+    focusStructure(chart, bars.slice(0, 9), bars[4].time, bars[7].time, bars[8].time);
+    expect(priceScale).toHaveBeenCalledWith("right");
+    expect(applyOptions).toHaveBeenCalledWith({ autoScale: true });
+    expect(setVisibleLogicalRange).toHaveBeenLastCalledWith({ from: 0, to: 8 });
+
+    // 후속 봉을 붙여도 같은 선택일의 확대 범위는 그대로다.
+    focusStructure(chart, bars, bars[4].time, bars[7].time, bars[8].time);
+    expect(setVisibleLogicalRange.mock.calls[1]).toEqual(setVisibleLogicalRange.mock.calls[0]);
+    // 선택일까지 남은 기간이 충분하면 원래의 4봉 여백을 유지한다.
+    focusStructure(chart, bars, bars[4].time, bars[5].time, bars[11].time);
+    expect(setVisibleLogicalRange).toHaveBeenLastCalledWith({ from: 0, to: 9 });
+    // 아직 관측할 수 없는 종료일에는 수동 축도 건드리지 않는다.
+    focusStructure(chart, bars, bars[4].time, bars[9].time, bars[8].time);
+    expect(priceScale).toHaveBeenCalledTimes(3);
+    expect(setVisibleLogicalRange).toHaveBeenCalledTimes(3);
+  });
+
   it("관찰은 점선, 확인은 실선, 후보는 굵은 실선, 종료는 약한 선", () => {
     const watch = structureStyle({ ...candidate, stage: "watch" });
     const confirmed = structureStyle({ ...candidate, stage: "structure" });

@@ -1,3 +1,6 @@
+import type { IChartApi } from "lightweight-charts";
+import type { Bar } from "./chartLogic";
+
 export interface StructurePoint {
   date: string;
   price: number;
@@ -43,4 +46,17 @@ export interface StructureSnapshot {
 // 다른 날짜·시간봉을 조회하는 동안 이전 응답이 차트에 남지 않게 한다.
 export function currentStructure(snapshot: StructureSnapshot | null | undefined, selected: string | null, stepDays: number) {
   return stepDays === 1 && snapshot?.asOf === selected ? snapshot : null;
+}
+
+// 사용자가 구간 확대를 눌렀을 때만 두 축을 맞춘다. 평소의 수동 가격축과 스크롤은 보존한다.
+export function focusStructure(chart: IChartApi, bars: readonly Pick<Bar, "time">[], first: string, last: string, asOf: string) {
+  const start = bars.findIndex(bar => bar.time >= first);
+  const end = bars.findIndex(bar => bar.time === last);
+  const selected = bars.findIndex(bar => bar.time === asOf);
+  if (start < 0 || end < start || selected < end) return;
+  const pad = Math.max(4, Math.ceil((end - start) * 0.15));
+  // 선택일까지 같은 봉을 보여 주면 이후 시세가 도착해도 과거 확대 화면이 그대로다.
+  const to = Math.min(end + pad, selected);
+  chart.priceScale("right").applyOptions({ autoScale: true });
+  chart.timeScale().setVisibleLogicalRange({ from: start - pad, to });
 }
