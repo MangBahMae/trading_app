@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import {
   unifiedSignalsTitle, type ContextLevel, type DailyBullishEngulfing, type DecisionGuidance, type EventGuidance, type RoundedStructure,
   type UnifiedContext, type UnifiedDirection, type UnifiedEvent, type UnifiedSignalsResponse,
@@ -32,29 +32,11 @@ const transitionStages = {
 };
 const emaDirections = { up: "상승", down: "하락", flat: "보합", unknown: "방향 미확인" };
 const emaPositions = { above: "종가가 선 위", below: "종가가 선 아래", at: "종가가 선과 일치", unknown: "종가 위치 미확인" };
-const dayMs = 86_400_000;
-const lastClosedDay = () => new Date(Date.now() - dayMs).toISOString().slice(0, 10);
 
-function useExpectedDay(live: boolean) {
-  const [day, setDay] = useState(lastClosedDay);
-  useEffect(() => {
-    if (!live) return;
-    let timer: number;
-    const update = () => {
-      setDay(lastClosedDay());
-      window.clearTimeout(timer);
-      timer = window.setTimeout(update, dayMs - Date.now() % dayMs);
-    };
-    update();
-    document.addEventListener("visibilitychange", update);
-    window.addEventListener("focus", update);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", update);
-      window.removeEventListener("focus", update);
-    };
-  }, [live]);
-  return day;
+interface ChartSelection {
+  eventIds: ReadonlySet<string>;
+  shownId?: string;
+  onShow: (eventId: string) => void;
 }
 
 function NearbyLevel({ name, level }: { name: string; level: ContextLevel | null }) {
@@ -122,8 +104,8 @@ function eventTiming(event: Pick<UnifiedEvent, "occurred_on" | "status">, select
   return `${statuses[event.status]} · ${event.occurred_on} ${event.status === "ended" ? "종료" : "발행"}${age}`;
 }
 
-function EventEvidence({ event, date, singleBar, guidance }: {
-  event: UnifiedEvent; date: string; singleBar: boolean; guidance?: EventGuidance[];
+function EventEvidence({ event, date, singleBar, guidance, chartControl }: {
+  event: UnifiedEvent; date: string; singleBar: boolean; guidance?: EventGuidance[]; chartControl?: ReactNode;
 }) {
   const retestOn = event.retest_on ?? event.rounded?.retest_on;
   const retest = retestOn ? `재시험일 ${retestOn}` : null;
@@ -131,6 +113,7 @@ function EventEvidence({ event, date, singleBar, guidance }: {
     guidance.every((item) => item.reference_price !== undefined && item.invalidation !== undefined));
   return <li className={styles.signal} data-event-id={event.id} data-rounded-pattern={event.rounded?.pattern}>
     <div>{event.label}</div>
+    {chartControl}
     <div>{stages[event.stage]} · {eventTiming(event, date)}</div>
     {event.sources.length > 0 && <div>출처 · {event.sources.map((source) => sourceNames[source] ?? source).join(" · ")}</div>}
     {!separatePrices && event.reference_price !== null && <div>기준 가격 {price.format(event.reference_price)}</div>}
@@ -159,8 +142,9 @@ function EventEvidence({ event, date, singleBar, guidance }: {
   </li>;
 }
 
-function Evidence({ data, byEvent, engulfing }: {
+function Evidence({ data, byEvent, engulfing, chartSelection }: {
   data: UnifiedSignalsResponse; byEvent?: Map<string, EventGuidance[]>; engulfing?: DailyBullishEngulfing;
+  chartSelection?: ChartSelection;
 }) {
   const patterns = [...new Set(data.signals.flatMap((event) => event.sources)
     .filter((source) => source.startsWith("double_") || source.startsWith("triple_") || source.startsWith("rounded_")))];
@@ -184,14 +168,19 @@ function Evidence({ data, byEvent, engulfing }: {
       return <div key={direction}>
         <h4>{title}</h4>
         <ul aria-label={title} className={styles.list}>{events.map((event) => <EventEvidence key={event.id} event={event}
-          date={data.date} singleBar={explanations?.single_bar_ids?.includes(event.id) ?? false} guidance={byEvent?.get(event.id)} />)}</ul>
+          date={data.date} singleBar={explanations?.single_bar_ids?.includes(event.id) ?? false} guidance={byEvent?.get(event.id)}
+          chartControl={chartSelection?.eventIds.has(event.id) &&
+            <button type="button" className={styles.showOnChart} aria-pressed={chartSelection.shownId === event.id}
+              onClick={() => chartSelection.onShow(event.id)}>차트에서 보기</button>} />)}</ul>
       </div>;
     })}
     {data.decision.event_ids.length > 0 && <div className={styles.meta}>대표 판단 근거 ID · {data.decision.event_ids.join(" · ")}</div>}
   </details>;
 }
 
-function Summary({ data, guidance }: { data: UnifiedSignalsResponse; guidance?: DecisionGuidance }) {
+function Summary({ data, guidance, chartSelection }: {
+  data: UnifiedSignalsResponse; guidance?: DecisionGuidance; chartSelection?: ChartSelection;
+}) {
   const { decision } = data;
   const pattern = data.daily_bullish_engulfing;
   const engulfing = pattern?.shape.status === "detected" && pattern.shape.occurred_on === data.date ? pattern : undefined;
@@ -268,17 +257,16 @@ function Summary({ data, guidance }: { data: UnifiedSignalsResponse; guidance?: 
           ].filter(Boolean).join(" · ")}</div>}</dd></div>;
       })}
     </dl>
-    <Evidence data={data} byEvent={byEvent} engulfing={engulfing} />
+    <Evidence data={data} byEvent={byEvent} engulfing={engulfing} chartSelection={chartSelection} />
   </>;
 }
 
-export default function UnifiedSignalsPanel({ data, date, lastDate, observation, loading, error, suspended }: {
-  data: UnifiedSignalsResponse | null; date: string; lastDate: string; observation: boolean;
+export default function UnifiedSignalsPanel({ data, date, lastDate, expectedMarketDay, loading, error, suspended, chartSelection }: {
+  data: UnifiedSignalsResponse | null; date: string; lastDate: string; expectedMarketDay?: string;
   loading: boolean; error: string | null; suspended: boolean;
+  chartSelection?: ChartSelection;
 }) {
-  const live = observation && data?.enabled === true && data.data_source === "market";
-  const expected = useExpectedDay(live);
-  const delayed = live && lastDate < expected;
+  const delayed = expectedMarketDay !== undefined && lastDate < expectedMarketDay;
   const current = !loading && !suspended && !error && data?.date === date;
   return <section className={styles.section} aria-labelledby="unified-signals-heading" data-date={data?.date}>
     <h3 id="unified-signals-heading">{unifiedSignalsTitle}</h3>
@@ -288,9 +276,10 @@ export default function UnifiedSignalsPanel({ data, date, lastDate, observation,
     {error && <p role="alert" className={styles.warning}>{error}</p>}
     {data && (data.enabled ? <>
       {data.data_source === "synthetic_demo" && <p className={styles.synthetic}>합성 데이터 · 검증용</p>}
-      {delayed && <p role="status" className={styles.warning}>마감 시세 지연 · 차트 마지막 일봉 {lastDate} / 기대 마감일 {expected} UTC.
+      {delayed && <p role="status" className={styles.warning}>마감 시세 지연 · 차트 마지막 일봉 {lastDate} / 기대 마감일 {expectedMarketDay} UTC.
         {date === lastDate ? " 현재 판단을 보류합니다." : " 선택한 과거 일봉의 판단을 표시합니다."} 시세를 새로고침하세요.</p>}
       {(!delayed || date !== lastDate) && (!data.daily_bullish_engulfing || current) && <Summary data={data}
+        chartSelection={current && data.decision.stage !== "unknown" ? chartSelection : undefined}
         guidance={current && data.guidance?.date === date &&
           data.decision.stage !== "unknown" ? data.guidance : undefined} />}
       {data.decision.stage !== "unknown" && data.warnings.map((message) => <p key={message} className={styles.warning}>{message}</p>)}

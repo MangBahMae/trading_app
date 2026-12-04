@@ -1,0 +1,35 @@
+.key {
+  position: absolute;
+  z-index: 4;
+  left: 8px;
+  bottom: 32px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 8px;
+  max-width: calc(100% - 90px);
+  padding: 3px 7px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  color: var(--text-color);
+  background: rgba(19, 23, 34, 0.93);
+  font-size: 0.74rem;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.name { font-weight: 600; }
+.symbol { display: inline-flex; align-items: center; gap: 3px; }
+.symbol i { width: 13px; border-top: 1px dashed currentColor; }
+.focus {
+  padding: 0 3px;
+  border: none;
+  color: var(--text-color);
+  background: transparent;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.focus:hover { color: white; }

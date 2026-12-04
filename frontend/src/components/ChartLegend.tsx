@@ -8,6 +8,7 @@ export interface LegendToggle {
   color: string;
   active: boolean;
   onToggle: () => void;
+  experimental?: boolean;
 }
 
 // 범례에 보여줄 캔들: crosshair가 가리키는 캔들 -> 없으면 선택한 캔들 -> 없으면 마지막 캔들.
@@ -30,7 +31,27 @@ function Eye({ open }: { open: boolean }) {
   );
 }
 
+function LegendButton({ toggle }: { toggle: LegendToggle }) {
+  return <button type="button" role="checkbox" aria-checked={toggle.active} aria-label={toggle.label}
+    className={toggle.active ? styles.toggleOn : styles.toggleOff} onClick={toggle.onToggle}>
+    <span className={styles.swatch} style={{ background: toggle.color }} />
+    <span className={styles.toggleText}>{toggle.label}</span>
+    <Eye open={toggle.active} />
+  </button>;
+}
+
+export function ExperimentControls({ toggles, children }: { toggles: LegendToggle[]; children?: ReactNode }) {
+  return <details className={styles.experiments}>
+    <summary>실험 패널</summary>
+    <div className={styles.menu}>
+      {toggles.map((toggle) => <LegendButton key={toggle.key} toggle={toggle} />)}
+      {children}
+    </div>
+  </details>;
+}
+
 interface Props {
+  docked?: boolean;
   candle: Candle | null;
   toggles: LegendToggle[];
   extra?: ReactNode; // 토글 줄 끝에 붙는 추가 컨트롤 (횡보 음영의 N/K 입력칸 등)
@@ -38,10 +59,10 @@ interface Props {
 
 // 차트 왼쪽 위에 겹쳐 놓는 범례: 1줄 시/고/저/종, 2줄 지표 토글(색 + 눈 아이콘).
 // 겹침 영역은 마우스를 통과시키고(차트 조작을 막지 않도록) 토글/입력칸만 클릭을 받는다.
-export default function ChartLegend({ candle, toggles, extra }: Props) {
+export default function ChartLegend({ candle, toggles, extra, docked }: Props) {
   const up = candle ? candle.close >= candle.open : true;
   return (
-    <div className={styles.legend}>
+    <div className={docked ? `${styles.legend} ${styles.docked}` : styles.legend}>
       <div className={styles.ohlc} data-testid="chart-legend-ohlc">
         {candle ? (
           <>
@@ -60,21 +81,7 @@ export default function ChartLegend({ candle, toggles, extra }: Props) {
         )}
       </div>
       <div className={styles.toggles}>
-        {toggles.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="checkbox"
-            aria-checked={t.active}
-            aria-label={t.label}
-            className={t.active ? styles.toggleOn : styles.toggleOff}
-            onClick={t.onToggle}
-          >
-            <span className={styles.swatch} style={{ background: t.color }} />
-            <span className={styles.toggleText}>{t.label}</span>
-            <Eye open={t.active} />
-          </button>
-        ))}
+        {toggles.map((toggle) => <LegendButton key={toggle.key} toggle={toggle} />)}
         {extra}
       </div>
     </div>

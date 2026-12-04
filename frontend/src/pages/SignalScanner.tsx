@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   addHorizontalLine, addTrendLine, addZone, deleteLine, getDashboard, updateTrend, updateZone,
@@ -11,6 +11,7 @@ import { getTripleStructure, tripleStructureTitle } from "../api/tripleStructure
 import { getUnifiedSignals, unifiedSignalsTitle } from "../api/unifiedSignals";
 import { getRiseResponse } from "../api/riseResponse";
 import { useDayExperiment } from "../hooks/useDayExperiment";
+import { useExpectedDay } from "../hooks/useExpectedDay";
 import { useRapidDrop } from "../hooks/useRapidDrop";
 import NumberInput from "../components/NumberInput";
 import type { EmaSeriesConfig } from "../components/chart/TvChart";
@@ -18,6 +19,7 @@ import { THEME } from "../components/chart/chartTheme";
 import AppTopBar from "../components/AppTopBar";
 import ChartArea from "../components/ChartArea";
 import type { LegendToggle } from "../components/ChartLegend";
+import { ExperimentControls } from "../components/ChartLegend";
 import IntervalSwitch from "../components/IntervalSwitch";
 import LineManager from "../components/LineManager";
 import PeriodBar from "../components/PeriodBar";
@@ -92,12 +94,25 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
   const [showTriple, setShowTriple] = useState(false);
   const [observation] = useState(() => new URLSearchParams(window.location.search).get("view") === "observation");
   const [showUnified, setShowUnified] = useState(observation);
+  const [hasOverlayFeature, setHasOverlayFeature] = useState(false);
+  const [showStructures, setShowStructures] = useState(observation);
+  const [showNeckline, setShowNeckline] = useState(true);
+  const [pinned, setPinned] = useState<{ date: string; eventId: string } | null>(null);
+  // 새 봉을 조회하는 동안에도 메뉴 위치를 유지한다. 구조 좌표는 해당 요청의 응답에서만 읽는다.
+  const loadUnified = useCallback(async (day: string, signal: AbortSignal) => {
+    const result = await getUnifiedSignals(day, signal);
+    if (!signal.aborted) setHasOverlayFeature(result.enabled && result.structure_overlays !== undefined);
+    return result;
+  }, []);
   const rise = useDayExperiment(getRiseResponse, showRiseResponse && timeframe === "1D" ? selectedDate : null, dailyData);
   const breakout = useDayExperiment(getBreakoutRetest, showBreakout && timeframe === "1D" ? selectedDate : null, dailyData);
   const top = useDayExperiment(getDoubleTop, showDoubleTop && timeframe === "1D" ? selectedDate : null, dailyData);
   const bottom = useDayExperiment(getChartStructure, showChartStructure && timeframe === "1D" ? selectedDate : null, dailyData);
   const triple = useDayExperiment(getTripleStructure, showTriple && timeframe === "1D" ? selectedDate : null, dailyData);
-  const unified = useDayExperiment(getUnifiedSignals, showUnified && timeframe === "1D" && !loading && !dailyFailed ? selectedDate : null, dailyData);
+  const needsUnified = showUnified || (hasOverlayFeature && showStructures);
+  const unified = useDayExperiment(loadUnified, needsUnified && timeframe === "1D" && !loading && !dailyFailed ? selectedDate : null, dailyData);
+  const live = observation && unified.data?.enabled === true && unified.data.data_source === "market";
+  const expectedDay = useExpectedDay(live);
   const topSignal = top.data?.enabled ? top.data.signal : null;
   const topShortCandidate = (topSignal?.kind === "neckline_retest_short" && topSignal.publication !== "pending")
     || Boolean(triple.data?.enabled && triple.data.signals.some((signal) =>
@@ -318,6 +333,17 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
   if (error && !data) return <div className={styles.page}>{topBar}<div className={styles.message}>오류: {error}</div></div>;
   if (!data) return null;
 
+  const overlayControls = timeframe === "1D" && hasOverlayFeature;
+  const delayed = live && selectedDate === data.date_range.max && selectedDate < expectedDay;
+  const current = unified.data;
+  const options = current?.enabled && current.date === selectedDate && !delayed && current.decision.stage !== "unknown"
+    ? (current.structure_overlays ?? []).filter((item) => item.occurred_on <= current.date && current.signals.some((event) =>
+      event.id === item.event_id && event.source_ids.includes(item.source_event_id)))
+    : [];
+  const explicit = pinned && pinned.date === selectedDate ? options.find((item) => item.event_id === pinned.eventId) : undefined;
+  const displayed = showStructures ? explicit ?? options.find((item) => item.active && item.representative)
+    ?? options.find((item) => item.active) : undefined;
+
   const legendToggles: LegendToggle[] = [
     ...Object.keys(EMA_STYLE).map((key) => ({
       key, label: EMA_STYLE[key].label, color: EMA_STYLE[key].color, active: showEma[key],
@@ -329,26 +355,30 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
       : []),
     ...(timeframe === "1D"    // 횡보 음영은 일봉 전용 실험 기능
       ? [{
-        key: "ms", label: "횡보 음영", color: "#5b8def", active: showMarketState,
+        key: "ms", label: "횡보 음영", color: "#5b8def", active: showMarketState, experimental: true,
         onToggle: () => setShowMarketState((v) => !v),
       }]
       : []),
     ...(timeframe === "1D"
       ? [{ key: "unified-signals", label: unifiedSignalsTitle, color: THEME.text, active: showUnified,
         onToggle: () => setShowUnified((value) => !value) },
-        { key: "rapid-drop", label: "급락 대응 · 실험", color: "#efad76", active: showRapidDrop,
+        { key: "rapid-drop", label: "급락 대응 · 실험", color: "#efad76", active: showRapidDrop, experimental: true,
           onToggle: () => setShowRapidDrop((value) => !value) },
-        { key: "rise-response", label: "상승·급등 대응 · 실험", color: THEME.up, active: showRiseResponse,
+        { key: "rise-response", label: "상승·급등 대응 · 실험", color: THEME.up, active: showRiseResponse, experimental: true,
           onToggle: () => setShowRiseResponse((value) => !value) },
-        { key: "breakout-retest", label: breakoutTitle, color: "#70d9b5", active: showBreakout,
+        { key: "breakout-retest", label: breakoutTitle, color: "#70d9b5", active: showBreakout, experimental: true,
           onToggle: () => setShowBreakout((value) => !value) },
-        { key: "chart-structure", label: chartStructureTitle, color: THEME.up, active: showChartStructure,
+        { key: "chart-structure", label: chartStructureTitle, color: THEME.up, active: showChartStructure, experimental: true,
           onToggle: () => setShowChartStructure((value) => !value) },
-        { key: "double-top", label: doubleTopTitle, color: THEME.down, active: showDoubleTop,
+        { key: "double-top", label: doubleTopTitle, color: THEME.down, active: showDoubleTop, experimental: true,
           onToggle: () => setShowDoubleTop((value) => !value) },
-        { key: "triple-structure", label: tripleStructureTitle, color: THEME.trendLine, active: showTriple,
+        { key: "triple-structure", label: tripleStructureTitle, color: THEME.trendLine, active: showTriple, experimental: true,
           onToggle: () => setShowTriple((value) => !value) }]
       : []),
+    ...(overlayControls ? [{ key: "structures", label: "구조 보기", color: THEME.structureCurve, active: showStructures,
+      onToggle: () => setShowStructures((value) => !value) }] : []),
+    ...(overlayControls && showStructures ? [{ key: "neckline", label: "넥라인 보기", color: THEME.structureNeckline, active: showNeckline,
+      onToggle: () => setShowNeckline((value) => !value) }] : []),
   ];
 
   const marketStateControls = timeframe === "1D" && showMarketState ? (
@@ -386,10 +416,13 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
         <ToolRail mode={drawMode} onChange={setDrawMode} drawingEnabled={timeframe === "1D"} />
         <div className={styles.chartColumn}>
           <ChartArea
+            dockLegend={overlayControls}
             candles={data.candles}
             selectedDate={selectedDate}
-            toggles={legendToggles}
-            legendExtra={marketStateControls}
+            toggles={overlayControls ? legendToggles.filter((toggle) => !toggle.experimental) : legendToggles}
+            legendExtra={overlayControls
+              ? <ExperimentControls toggles={legendToggles.filter((toggle) => toggle.experimental)}>{marketStateControls}</ExperimentControls>
+              : marketStateControls}
             chartProps={{
               bars,
               selectedDate,
@@ -398,6 +431,8 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
               divergenceMarkers: visibleDivergenceMarkers,
               divMarkerColors: DIV_MARKER_COLOR,
               marketStateBlocks,
+              structureOverlay: displayed && selectedDate ? { asOf: selectedDate, item: displayed } : null,
+              showStructureNeckline: showNeckline,
               drawMode,
               readOnly: timeframe === "1W",
               barStepDays: timeframe === "1W" ? 7 : 1,
@@ -431,7 +466,14 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
             rapidDropError={rapidDrop.error}
           >
             {timeframe === "1D" && showUnified && selectedDate ? <UnifiedSignalsPanel {...unified} date={selectedDate}
-              observation={observation} lastDate={data.date_range.max}
+              lastDate={data.date_range.max} expectedMarketDay={live ? expectedDay : undefined}
+              chartSelection={overlayControls ? {
+                eventIds: new Set(options.map((item) => item.event_id)), shownId: displayed?.event_id,
+                onShow: (eventId) => {
+                  setPinned({ date: selectedDate, eventId });
+                  setShowStructures(true);
+                },
+              } : undefined}
               loading={loading || unified.loading} suspended={dailyFailed} /> : null}
             {timeframe === "1D" && showBreakout && selectedDate
               ? <BreakoutRetestPanel {...breakout} /> : null}

@@ -106,6 +106,7 @@ test_dashboard._get_base_data = lambda _: (_fixture, {}, [])
                             data = json.load(api)
                             self.assertTrue(data['enabled'])
                             self.assertEqual(data['guidance']['date'], data['date'])
+                            self.assertIsInstance(data['structure_overlays'], list)
                             self.assertIn(data['daily_bullish_engulfing']['shape']['status'],
                                           ('detected', 'not_detected'))
                         # 브라우저 토글과 별개로 실제 저장 요청에서만 설정한 임시 이력이 만들어진다.

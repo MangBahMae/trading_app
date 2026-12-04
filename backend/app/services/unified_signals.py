@@ -9,7 +9,7 @@ import pandas as pd
 from requests import RequestException
 
 from app.services import chart_structure, dashboard, rapid_drop_signals as drop, rapid_drop_support_history as journal
-from app.services import daily_bullish_engulfing, engulfing_evidence, engulfing_support
+from app.services import daily_bullish_engulfing, engulfing_evidence, engulfing_support, structure_overlays
 from app.services import rise_response, rounded_structure, triple_structure, unified_context, unified_decisions, unified_guidance
 from data_fetcher import daily_ohlc
 
@@ -20,8 +20,11 @@ PRICE_ERROR = '연속된 UTC 마감 일봉의 가격을 확인할 수 없어 통
 
 
 def _unavailable(day, reason):
-    return dict(date=str(day), market=None, context=None, signals=[], cautions=[], warnings=[reason] if reason else [],
-                decision=dict(stage='unknown', direction='neutral', label='미확인 · 통합 판단 보류', event_ids=[]))
+    state = dict(date=str(day), market=None, context=None, signals=[], cautions=[], warnings=[reason] if reason else [],
+                 decision=dict(stage='unknown', direction='neutral', label='미확인 · 통합 판단 보류', event_ids=[]))
+    if dashboard.feature_flags.ENABLE_STRUCTURE_OVERLAYS:
+        state['structure_overlays'] = []
+    return state
 
 
 def _history_status(day, available, recorded, since, partial):
@@ -107,6 +110,7 @@ def _rows(frame, versions, history_available, *, last_only=False, recorded_from=
             if extra:
                 candles.setdefault(i, []).extend(extra)
     guidance_enabled = dashboard.feature_flags.ENABLE_DECISION_GUIDANCE
+    overlays_enabled = dashboard.feature_flags.ENABLE_STRUCTURE_OVERLAYS
     engulfing_enabled = dashboard.feature_flags.ENABLE_DAILY_BULLISH_ENGULFING
     if engulfing_enabled and now is None:
         now = pd.Timestamp.now(tz='UTC')
@@ -198,9 +202,15 @@ def _rows(frame, versions, history_available, *, last_only=False, recorded_from=
         elif facts['volume_ratio'] is not None:
             volume_label = '고거래량 확인' if facts['volume_ratio'] >= cfg.volume_multiple else '고거래량 기준 미충족'
             market['evidence'].append(f"직전 {cfg.volume_bars}봉 평균 대비 {facts['volume_ratio']:.2f}배 · {volume_label}")
-        if describe_day:
+        if describe_day or overlays_enabled:
             structures = dict(double_bottom=doubles[0], double_top=doubles[1])
             structures.update((s['pattern'], s) for s in (*triples, *rounds))
+        if overlays_enabled:
+            bottom_tracker = trackers[0].double
+            previous_bottom = bottom_tracker.rows[-2]['signal'] if index else None
+            result['structure_overlays'] = structure_overlays.build(
+                result['decision'], result['signals'], structures, bars, bottom_tracker.indices, previous_bottom)
+        if describe_day:
             result['guidance'] = unified_guidance.build(
                 day, result['decision'], result['signals'], guidance_sources, structures=structures,
                 rise=rise, origins=rise_origins, breakout=breakout, drop=drop_day, bar=bar, versions=versions,

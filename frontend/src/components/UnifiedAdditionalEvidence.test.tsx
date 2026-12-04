@@ -37,7 +37,7 @@ async function open(signals: UnifiedEvent[] = [], facts = context) {
       : { stage: "none", direction: "neutral", label: "신호 없음", event_ids: [] },
     signals, context: facts, cautions: ["장기 EMA 하락"], warnings: [],
   };
-  render(<UnifiedSignalsPanel data={data} date={day} lastDate={day} observation loading={false} error={null} suspended={false} />);
+  render(<UnifiedSignalsPanel data={data} date={day} lastDate={day} loading={false} error={null} suspended={false} />);
   await userEvent.click(screen.getByText("판정 근거와 원본 사건"));
 }
 
