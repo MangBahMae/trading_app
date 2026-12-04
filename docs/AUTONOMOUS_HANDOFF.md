@@ -1,3 +1,12 @@
+## 2026-12-05 후속: 수집 manifest 원본 재생 검증 및 실행 연결
+
+- 시작 main 00d7437, #18 23e03f9, #19 c0cd5c3, #20 dfd86db, 열린 #17~20 및 AGENTS.md 확인. #18 직전 CI run 47434834107은 성공 상태(이번 변경 아님).
+- 신규 `backend/app/services/forward_verify.py`: manifest/기존 이력/병합 CSV SHA-256 확인, 원본 ZIP/CHECKSUM을 임시 폴더에서 collect로 재생하고 전체 메타데이터(재현 불가 관찰시각은 UTC 형식만 확인) 및 병합 바이트를 대조한다. 해시를 다시 작성한 CSV도 원본과 다르면 거부. 출처·미사용 여부·기록시각을 인증하지 않는다. manifest 1 MiB 및 기존 CSV 8 MiB 상한은 구현상 방어 제한. 원본 및 사용자 DB에는 쓰지 않는다. 평가 CLI는 #19 동결 평가기와 함께 있는 격리 사본에서만 실행 가능하며 기존 고정 이력의 SHA와 기간/주요 상수 일치를 확인하고 기존 겹침 날짜 이후만 평가한다. 새 JSON 경로만 허용한다.
+- 실행 예(저장소 루트, 검증 전용): `PYTHONPATH=backend python -m app.services.forward_verify --history backend/tests/fixtures/BTCUSDT_1d_2022-01-01_2026-10-28.csv --collection ../ccx-forward-20261203`. #19와 통합한 사본에서 `--start 2026-10-29 --end 2026-12-04 --report ../ccx-forward-report.json` 추가 가능. 평가 기준시각은 manifest에서 가져오며 필요 봉이 없으면 거부, 미사용 상태는 미확인 유지.
+- 기존 forward_window.py의 NaT 시작시각 무음 제외를 거부하도록 수정. test_forward_collect.py 6개, test_forward_window.py 1개 합성 검사 추가. 이번 원격 저장 시점에는 신규 CI/실제 엔진 통합/실제 신규 데이터/전체 로컬 회귀/프런트 검사는 미실행. 직접 git ls-remote 및 curl -I 재시도 모두 DNS 오류. 새 CI의 실제 결과는 후속 조회해 기록할 것.
+- 공식 원본/정정/체크섬 https://github.com/binance/binance-public-data/blob/master/README.md 및 미래 참조/모의 성과 https://www.tradingview.com/pine-script-docs/concepts/strategies/ 확인. 신호 규칙/체결 상수/개인 DB/자동선/scripts/main/운영 배포 변경 없음. #18 Draft 유지. #19/#20 변경·병합 없음.
+- 다음: 격리 연구 사본에서 실제 #19 엔진과 고정 표본의 동일 평가일 결과 대조, 신규 CI 확인, window의 matched_gap 및 거래 진단 연결. 실제 새 데이터 확보 전 독립 표본 검증 및 수익성은 미검증이다. 커밋 SHA는 #18 이력 참조.
+
 ## 2026-12-05 후속: 평가 기간과 결과 관찰 기간 분리
 
 - main 00d7437, #18 db95fdb, #19 c0cd5c3, #20 dfd86db, 열린 #17~20 및 AGENTS.md 재확인. 기존 #19 평가기 소스와 동결 계획을 읽고 해당 파일은 수정하지 않았다.

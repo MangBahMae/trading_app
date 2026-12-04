@@ -9,6 +9,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 from app.services.forward_collect import FIELDS, bounded_read, collect, local_reader
+from app.services.forward_verify import verify_collection, evaluate_verified
 
 
 class CollectTests(unittest.TestCase):
@@ -84,6 +85,59 @@ class CollectTests(unittest.TestCase):
     def test_byte_limit(self):
         with self.assertRaises(ValueError):
             bounded_read(io.BytesIO(b"123"),2)
+
+
+    def test_verified_replay(self):
+        manifest = self.run_collect()
+        data, actual, evidence = verify_collection(self.history, self.output)
+        self.assertEqual(data, (self.output/"merged.csv").read_bytes())
+        self.assertEqual(actual, manifest)
+        self.assertEqual(evidence["unused_data_status"], "unverified")
+        self.assertEqual(evidence["evidence"], "local_replay_integrity_only")
+
+    def test_recomputed_merged_hash_cannot_hide_tampering(self):
+        manifest = self.run_collect()
+        path = self.output/"merged.csv"
+        changed = path.read_bytes().replace(b",105,42,", b",106,42,")
+        self.assertNotEqual(changed, path.read_bytes())
+        path.write_bytes(changed)
+        manifest["merged_sha256"] = hashlib.sha256(changed).hexdigest()
+        (self.output/"manifest.json").write_text(json.dumps(manifest))
+        with self.assertRaises(ValueError):
+            verify_collection(self.history, self.output)
+
+    def test_archive_corruption_and_missing_raw_rejected(self):
+        self.run_collect()
+        archive = self.output/"raw"/"BTCUSDT-1d-2026-10-29.zip"
+        archive.write_bytes(archive.read_bytes()+b"bad")
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            verify_collection(self.history, self.output)
+        archive.unlink()
+        with self.assertRaises(FileNotFoundError):
+            verify_collection(self.history, self.output)
+
+    def test_history_tamper_rejected(self):
+        self.run_collect()
+        self.history.write_bytes(self.history.read_bytes()+b"\n")
+        with self.assertRaisesRegex(ValueError, "history SHA"):
+            verify_collection(self.history, self.output)
+
+    def test_metadata_and_claim_tamper_rejected(self):
+        manifest = self.run_collect()
+        path = self.output/"manifest.json"
+        for key, value in (("rows", 999), ("unused_data_status", "verified")):
+            path.write_text(json.dumps({**manifest, key:value}))
+            with self.assertRaises(ValueError):
+                verify_collection(self.history, self.output)
+        manifest["archives"][1]["as_of_utc"] = "2026-10-31T00:00:00+00:00"
+        path.write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, "cutoff"):
+            verify_collection(self.history, self.output)
+
+    def test_historical_evaluation_rejected_before_engine_import(self):
+        self.run_collect()
+        with self.assertRaisesRegex(ValueError, "historical overlap"):
+            evaluate_verified(self.history, self.output, date(2026,10,28), date(2026,10,29))
 
 
 if __name__ == "__main__":

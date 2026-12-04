@@ -19,6 +19,8 @@ def prepare_window(frame, start, end, as_of, *, context_bars=10, horizon=10):
     if last_needed < start:
         raise ValueError("마감된 평가일 없음")
     opens = pd.to_datetime(frame.open_time, utc=True)
+    if opens.isna().any():
+        raise ValueError("누락된 일봉 시작 시각")
     selected = frame.loc[opens.dt.date <= last_needed].copy().reset_index(drop=True)
     selected["open_time"] = pd.to_datetime(selected.open_time, utc=True)
     selected["close_time"] = pd.to_datetime(selected.close_time, utc=True)

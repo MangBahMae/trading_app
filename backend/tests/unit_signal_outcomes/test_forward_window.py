@@ -45,6 +45,12 @@ class BoundaryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             prepare_window(f, D+10*DAY, D+15*DAY, cutoff(26))
 
+    def test_nat_open_rejected_even_outside_evaluation(self):
+        f = frame()
+        f.loc[34, "open_time"] = pd.NaT
+        with self.assertRaisesRegex(ValueError, "시작 시각"):
+            prepare_window(f, D+10*DAY, D+15*DAY, cutoff(26))
+
     def test_no_closed_evaluation_or_naive_cutoff_rejected(self):
         for as_of in (cutoff(10), cutoff(20).replace(tzinfo=None)):
             with self.assertRaises(ValueError):
