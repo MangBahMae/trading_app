@@ -11,6 +11,7 @@ SOURCE_ORDER = ('breakout', 'rise', 'rapid_drop', 'double_bottom', 'double_top',
                 'rounded_bottom', 'rounded_top', 'daily_bullish_engulfing')
 SOURCE_NAMES = dict(zip(SOURCE_ORDER, ('돌파·재시험', '상승 대응', '급락 대응', '더블바텀', '더블탑', '트리플바텀', '트리플탑',
                                        '둥근 바닥', '둥근 천장', '일봉 상승 장악형'), strict=True))
+STRUCTURE_DISPLAY_ORDER = ('triple_bottom', 'triple_top', 'double_bottom', 'double_top', 'rounded_bottom', 'rounded_top')
 PRIORITY = {'long_candidate': 0, 'short_candidate': 0, 'structure': 1, 'long_exit': 2,
             'watch': 3, 'invalidated': 4, 'expired': 5, 'unknown': 6, 'none': 7}
 
@@ -81,7 +82,7 @@ def _order(s):
 
 def _headline(signal):
     # 같은 사건을 실제로 발행한 구조만 붙인다. 이전 더블/수동선의 관련 ID는 이름 선택에 쓰지 않는다.
-    for source in ('triple_bottom', 'triple_top', 'double_bottom', 'double_top', 'rounded_bottom', 'rounded_top'):
+    for source in STRUCTURE_DISPLAY_ORDER:
         if source in signal['sources']:
             name = SOURCE_NAMES[source]
             if name in signal['label']:
