@@ -46,6 +46,21 @@ def linear_axis(pairs):
     return lambda x: my + slope*(x-mx)
 
 
+def focused_curve_bounds(page, canvas):
+    """두 실선의 가로·세로 경계를 실제 칠해진 픽셀로 읽는다."""
+    frames(page)
+    groups = []
+    geom = pane_geometry(canvas)
+    for column in geom['ink']:
+        if not groups or column[0] - groups[-1][-1][0] > 5:
+            groups.append([])
+        groups[-1].append(column)
+    assert len(groups) == 2, '확대한 더블바텀의 두 곡선이 분리되어야 함'
+    bounds = [(group[0][0], group[-1][0], min(c[1] for c in group), max(c[2] for c in group))
+              for group in groups]
+    return geom['width'], bounds
+
+
 def check_curves(page, canvas, toggle, item, frame):
     expect(toggle).to_be_checked()
     frames(page)
@@ -181,6 +196,48 @@ def check_viewport(page, canvas, toggle, item, frame):
     _, more, _, _ = check_curves(page, canvas, toggle, item, frame)
     gaps.extend(more)
     print(f'구간 확대·휠 확대/축소·이동·가격축·창 크기 변경 · 극점 여백 {min(gaps):.1f}~{max(gaps):.1f}px',flush=True)
+
+
+def check_manual_refocus(page, canvas, toggle, screenshot):
+    """가격축을 눌러 축소한 화면은 유지하되, 사용자가 구간 확대를 다시 누르면 복원한다."""
+    focus = page.get_by_role('button', name='구간 확대', exact=True)
+    original_viewport = page.viewport_size
+    page.set_viewport_size({'width': 1100, 'height': 650})
+    focus.click()
+
+    def height_in_pixels():
+        frames(page)
+        geom = pane_geometry(canvas)
+        return (max(b['low'] for b in geom['bars']) - min(b['high'] for b in geom['bars']),
+                max(col[2] for col in geom['ink']) - min(col[1] for col in geom['ink']))
+
+    initial = height_in_pixels()
+    bounds = canvas.bounding_box()
+    axis_x = bounds['x'] + bounds['width'] + 18
+    page.mouse.move(axis_x, bounds['y'] + bounds['height'] * .20)
+    page.mouse.down()
+    page.mouse.move(axis_x, bounds['y'] + bounds['height'] * .84, steps=12)
+    page.mouse.up()
+    compressed = height_in_pixels()
+    assert all(small < .65 * normal for small, normal in zip(compressed, initial, strict=True)), (
+        '가격축 드래그 후 봉·곡선 압축', initial, compressed)
+    toggle.uncheck()
+    toggle.check()
+    preserved = height_in_pixels()
+    assert all(abs(a-b) <= 2 for a, b in zip(compressed, preserved, strict=True)), (
+        '표시 토글이 수동 가격축을 바꿈', compressed, preserved)
+    focus.click()
+    restored = height_in_pixels()
+    if screenshot:
+        folder = screenshot / 'focus'
+        folder.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(folder / 'double-bottom-refocus-1100x650.png'))
+    assert all(abs(a-b) <= 3 for a, b in zip(initial, restored, strict=True)), (
+        '구간 확대 후 봉·곡선 높이가 복원되지 않음', initial, compressed, restored)
+    print(f'1100×650 가격축 수동 축소·표시 토글·명시적 재확대 (봉/곡선 px) '
+          f'{initial} → {compressed} → {preserved} → {restored}', flush=True)
+    page.set_viewport_size(original_viewport)
+    focus.click()
 
 
 def assert_no_candidate_ink(canvas):

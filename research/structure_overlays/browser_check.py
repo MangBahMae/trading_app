@@ -31,7 +31,7 @@ def ink_pixels(canvas):
 
 
 def check_case(browser, frame, pattern, *, fixture, enabled=True, screenshot=None, viewport=False,
-               baseline=False, contracts=None):
+               baseline=False, contracts=None, historical_day=None):
     from app.services import dashboard, unified_signals
     from research.rise_response.browser.check_chart import click_day
     from research.rise_response.browser.run_checks import isolated, local_server
@@ -39,7 +39,7 @@ def check_case(browser, frame, pattern, *, fixture, enabled=True, screenshot=Non
     from research.structure_overlays import viewport as geometry
 
     days = frame.open_time.dt.strftime('%Y-%m-%d').tolist()
-    day = days[-1]
+    day = historical_day or days[-1]
     with isolated(fixture, fixture=(frame, [])), ExitStack() as stack:
         stack.enter_context(patch.multiple(dashboard.feature_flags, ENABLE_UNIFIED_SIGNALS=True,
             ENABLE_BREAKOUT_RETEST=True, ENABLE_ROUNDED_STRUCTURE=True, ENABLE_DECISION_GUIDANCE=True,
@@ -60,8 +60,13 @@ def check_case(browser, frame, pattern, *, fixture, enabled=True, screenshot=Non
         page.route('**/*', local_read)
         page.on('pageerror', lambda error: errors.append(str(error)))
         api = url + '/api/unified-signals?date='
-        with page.expect_response(lambda r: r.url == api + day, timeout=60000) as response:
+        with page.expect_response(lambda r: r.url == api + days[-1], timeout=60000) as response:
             page.goto(url + '/?view=observation')
+        if historical_day:
+            page.get_by_role('radio', name='최근 3개월').click()
+            with page.expect_response(lambda r: r.url == api + day, timeout=60000) as response:
+                click_day(page, day, days[-91:])
+            page.get_by_role('radio', name='전체', exact=True).click()
         assert response.value.ok
         result = response.value.json()
         if contracts is not None:
@@ -102,6 +107,25 @@ def check_case(browser, frame, pattern, *, fixture, enabled=True, screenshot=Non
         canvas = page.locator('canvas').first
         key.get_by_role('button', name='구간 확대').click()
         canvas.scroll_into_view_if_needed()
+        focus_bounds = geometry.focused_curve_bounds(page, canvas) if not baseline and (viewport or historical_day) else None
+        if historical_day:
+            _, bounds = focus_bounds
+            curve_height = max(b[3] for b in bounds) - min(b[2] for b in bounds)
+            # 선택일 이후 10배 고가를 가격축에 포함하면 이 사례의 두 바닥이 납작해진다.
+            assert curve_height > canvas.bounding_box()['height'] * .08, ('미래 봉에 눌린 과거 구조', curve_height)
+            assert all(p['date'] <= day for c in item['annotation_curves'] for p in c['samples'])
+            # 각 주석의 실제 픽셀 범위를 따라가며 이미 그려진 봉의 날짜를 직접 읽는다.
+            box = canvas.bounding_box()
+            legend_day = page.get_by_test_id('chart-legend-ohlc').locator('span').first
+            for curve, (left, right, _, _) in zip(item['annotation_curves'], bounds, strict=True):
+                points = curve['samples']
+                for i, point in enumerate(points):
+                    x = left + (right-left)*i/(len(points)-1)
+                    page.mouse.move(box['x']+x, box['y']+box['height']*.5)
+                    expect(legend_day).to_have_text(point['date'])
+            assert not errors, errors
+            print(f'합성 급등봉 직전 고정 더블바텀 {day} 구간 확대 · 곡선 높이 {curve_height}px', flush=True)
+            return focus_bounds
         bounds, label = canvas.bounding_box(), key.bounding_box()
         assert bounds['width'] > 550 and bounds['height'] > 275, bounds
         assert label['width'] < bounds['width'] * .65 and label['height'] < bounds['height'] * .15, label
@@ -123,6 +147,7 @@ def check_case(browser, frame, pattern, *, fixture, enabled=True, screenshot=Non
             print(f'기존 화면 · {pattern} · {day}', flush=True)
             return
         if viewport:
+            geometry.check_manual_refocus(page, canvas, toggle, screenshot)
             geometry.check_viewport(page, canvas, toggle, item, frame)
 
         both = ink_pixels(canvas)
@@ -175,6 +200,7 @@ def check_case(browser, frame, pattern, *, fixture, enabled=True, screenshot=Non
         expect(key).to_have_count(0)
         assert not errors, errors
         print(f"{fixture} · {pattern} · {day} · {item['stage']} · 본체 {body_pixels} / 넥라인 {neck_pixels}px", flush=True)
+        return focus_bounds
 
 
 def run(screenshot, viewport_only=False, *, frontend=None, baseline=False, contract_file=None):
@@ -194,8 +220,22 @@ def run(screenshot, viewport_only=False, *, frontend=None, baseline=False, contr
             for pattern, day in [('double_bottom', '2022-07-21'), ('double_top', '2022-07-01'),
                                  ('triple_bottom', '2026-10-21'), ('triple_top', '2022-07-11')]:
                 frame = fixed[fixed.open_time.dt.strftime('%Y-%m-%d') <= day]
-                check_case(browser, frame, pattern, fixture='fixed', screenshot=screenshot,
-                           viewport=pattern == 'double_bottom', baseline=baseline, contracts=contracts)
+                before = check_case(browser, frame, pattern, fixture='fixed', screenshot=screenshot,
+                                    viewport=pattern == 'double_bottom', baseline=baseline, contracts=contracts)
+                if pattern == 'double_bottom' and not baseline:
+                    # 기존 고정 구조가 발생한 다음 날의 고가만 합성한다.
+                    later = fixed[fixed.open_time.dt.strftime('%Y-%m-%d') <= '2022-07-22'].copy()
+                    later.loc[later.index[-1], 'high'] *= 10
+                    width, bounds = before
+                    later_width, later_bounds = check_case(browser, later, pattern, fixture='fixed', historical_day=day)
+                    # 큰 숫자의 가격축 라벨이 차지하는 폭은 라이브러리가 조절한다.
+                    # 실제 가격 캔버스의 같은 너비로 x를 환산하고 y는 그대로 대조한다.
+                    errors = [abs(a - (b * width / later_width if i < 2 else b))
+                              for p, q in zip(bounds, later_bounds, strict=True)
+                              for i, (a, b) in enumerate(zip(p, q, strict=True))]
+                    assert max(errors) <= 2, ('미래 봉 전후 투영 경계 변화', before, later_width, later_bounds)
+                    print(f'미래 봉 전후 실제 캔버스 너비 {width}/{later_width}px, '
+                          f'동일 너비에서 두 곡선 x·y 경계 최대 차이 {max(errors):.1f}px', flush=True)
                 if viewport_only:
                     return
             for pattern, bars in [('rounded_bottom', 19), ('rounded_top', 20)]:
