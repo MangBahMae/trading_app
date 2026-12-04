@@ -1,3 +1,12 @@
+## 2026-12-05 후속: 비교군 대비 적중률 차이의 불확실성
+
+- 원격 main 00d7437, #18 head 3432f54, #19 head c0cd5c3(별도 작업), #17을 다시 확인했다. #19 최종 기록에서 실제 고정 표본의 비용 민감도 재검산까지 완료했음을 확인했다. 이번에는 중복 구현하지 않는다. 별도 자동 핵심선/최근선 작업 요청은 Codex 전용 작업으로 분리하고 해당 파일에 손대지 않는다.
+- #19는 신호 적중률 자체의 블록 구간을 제공하지만 조건 비교군과의 차이의 표본 변동은 직접 계산하지 않았다. 이번에 `backend/app/services/matched_gap.py`를 추가했다. 동일 달력 블록의 신호와 비교군을 함께 재표집하고 층별 신호 수로 가중한 적중률 차이(%p)를 계산한다. 15/30/60일 블록 2,000회, seed 20261205. 최소 양쪽 유효 블록 각 5개, 유효 반복 90% 이상은 보수적 출력 제한용 실험 기본값이다. 원래 비교군 없는 층/미상/미확정은 제외하고 표본 수를 보존한다. 재표집에서 신호가 있는 층의 비교군이 사라지면 해당 반복을 버리고 유효 반복 수를 보고한다. 고정 비중첩 블록 민감도 분석이며 정식 인과 검정·독립 표본 외 검정·동시 신뢰구간이 아니다. 비정상 시장과 블록 경계 의존성의 한계가 남는다. 기본값은 이번 실데이터 결과를 보기 전에 정했다.
+- `research/candle_matched_gap.py`는 #19의 고정 표본/맥락/방향 정의를 재사용하여 모든 1/3/5/10봉의 양방향 비교를 만들고 기존 API 집계와 모집단·가중치가 일치하지 않으면 중단한다. #19 코드와 같은 사본에 있을 때만 실제 실행 가능하다. 독립 연구 CLI이며 웹/API 변경은 없다.
+- 로컬 별도 작업 사본에서 `PYTHONPATH=backend python -m unittest discover -s backend/tests/unit_signal_outcomes -v` 신규 합성 테스트 8개 통과. CLI 모의 어댑터의 일치·불일치 방어 검사도 통과. GitHub 직접 git ls-remote 재시도는 DNS 실패. 원격 파일 blob과 로컬 git hash-object를 대조해 저장. 실제 BTC 전체 입력의 새 차이 구간, 전체 앱 회귀, 프런트 빌드 및 미사용 데이터 검증은 미실행. 기존 신호, 개인 DB, scripts/, main, 배포 변경 없음.
+- 방법론 참고: Politis & White (2004), Automatic Block-Length Selection for the Dependent Bootstrap, https://doi.org/10.1081/ETC-120028836 ; Politis & Romano (1994), https://doi.org/10.1080/01621459.1994.10476870 . 블록 길이와 시간 의존성의 중요성 참고이며 여기 구현이 stationary bootstrap이라는 뜻은 아니다. 기존 결과를 본 뒤 추가한 탐색적 진단이다.
+- 다음: #19와 이 브랜치가 함께 존재하는 격리 작업 사본에서 `PYTHONPATH=backend python research/candle_matched_gap.py` 실행하고 8개 방향/기간의 점 추정, 세 블록 길이의 구간/유효 반복 수를 함께 보고한다. 이후 2026-10-29 이후 독립 데이터의 출처·마감·연속성·기존 개발 사용 여부를 확인하고 사전 규칙을 동결해 평가한다. 아직 자동선 조합의 유효성 검증이나 새 수익성 입증은 하지 않았다. #18과 #19의 Draft PR을 자동 병합하지 않는다. 관련 PR: https://github.com/MangBahMae/trading_app/pull/18 , https://github.com/MangBahMae/trading_app/pull/19 .
+
 ## 2026-12-05 후속 확인: 병렬 Codex 결과 및 비용 진단
 
 - main은 00d7437, PR #18 작업 시작 head는 f108c92. 열린 PR #17(패널 순서), #18, #19를 확인했다. **PR #19는 별도 Codex 작업으로 이미 전수 관찰·API·UI·모의 체결을 구현했다.** head b51462f681b9e9e8704cdfb848f22a74df56dda7. https://github.com/MangBahMae/trading_app/pull/19
