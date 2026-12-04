@@ -47,18 +47,21 @@ describe("차트 구조 강조 곡선", () => {
     const priceScale = vi.fn(() => ({ applyOptions }));
     const chart = { priceScale, timeScale: () => ({ setVisibleLogicalRange }) } as unknown as IChartApi;
 
-    focusStructure(chart, bars, bars[4].time, bars[7].time, bars[8].time);
+    focusStructure(chart, bars.slice(0, 9), bars[4].time, bars[7].time, bars[8].time);
     expect(priceScale).toHaveBeenCalledWith("right");
     expect(applyOptions).toHaveBeenCalledWith({ autoScale: true });
     expect(setVisibleLogicalRange).toHaveBeenLastCalledWith({ from: 0, to: 8 });
 
-    // 동일 사건을 조회했지만 시세가 선택일에서 끝나면 우측에는 빈 여백을 둘 수 있다.
-    focusStructure(chart, bars.slice(0, 9), bars[4].time, bars[7].time, bars[8].time);
-    expect(setVisibleLogicalRange).toHaveBeenLastCalledWith({ from: 0, to: 11 });
+    // 후속 봉을 붙여도 같은 선택일의 확대 범위는 그대로다.
+    focusStructure(chart, bars, bars[4].time, bars[7].time, bars[8].time);
+    expect(setVisibleLogicalRange.mock.calls[1]).toEqual(setVisibleLogicalRange.mock.calls[0]);
+    // 선택일까지 남은 기간이 충분하면 원래의 4봉 여백을 유지한다.
+    focusStructure(chart, bars, bars[4].time, bars[5].time, bars[11].time);
+    expect(setVisibleLogicalRange).toHaveBeenLastCalledWith({ from: 0, to: 9 });
     // 아직 관측할 수 없는 종료일에는 수동 축도 건드리지 않는다.
     focusStructure(chart, bars, bars[4].time, bars[9].time, bars[8].time);
-    expect(priceScale).toHaveBeenCalledTimes(2);
-    expect(setVisibleLogicalRange).toHaveBeenCalledTimes(2);
+    expect(priceScale).toHaveBeenCalledTimes(3);
+    expect(setVisibleLogicalRange).toHaveBeenCalledTimes(3);
   });
 
   it("관찰은 점선, 확인은 실선, 후보는 굵은 실선, 종료는 약한 선", () => {

@@ -52,11 +52,11 @@ export function currentStructure(snapshot: StructureSnapshot | null | undefined,
 export function focusStructure(chart: IChartApi, bars: readonly Pick<Bar, "time">[], first: string, last: string, asOf: string) {
   const start = bars.findIndex(bar => bar.time >= first);
   const end = bars.findIndex(bar => bar.time === last);
-  if (start < 0 || end < start || last > asOf) return;
+  const selected = bars.findIndex(bar => bar.time === asOf);
+  if (start < 0 || end < start || selected < end) return;
   const pad = Math.max(4, Math.ceil((end - start) * 0.15));
-  const next = bars.findIndex(bar => bar.time > asOf);
-  // 이후 봉이 있으면 그 가격이 선택일의 확대 범위를 누르지 않게 한다. 최신 봉 뒤의 빈 여백은 유지한다.
-  const to = next < 0 ? end + pad : Math.min(end + pad, next - 1);
+  // 선택일까지 같은 봉을 보여 주면 이후 시세가 도착해도 과거 확대 화면이 그대로다.
+  const to = Math.min(end + pad, selected);
   chart.priceScale("right").applyOptions({ autoScale: true });
   chart.timeScale().setVisibleLogicalRange({ from: start - pad, to });
 }
