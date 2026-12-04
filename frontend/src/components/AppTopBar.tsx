@@ -1,15 +1,16 @@
 import type { ReactNode } from "react";
 import styles from "./AppTopBar.module.css";
 
-export type Menu = "scanner" | "position-sizing" | "trade-journal";
+export type Menu = "scanner" | "candle-validation" | "position-sizing" | "trade-journal";
 
 const MENU_ITEMS: { value: Menu; label: string }[] = [
   { value: "scanner", label: "신호 스캐너" },
+  { value: "candle-validation", label: "캔들 검증" },
   { value: "trade-journal", label: "매매 기록" },
   { value: "position-sizing", label: "포지션 사이징" },
 ];
 
-// 화면 전환 메뉴 - 작은 텍스트 탭. 3개 화면이 공유한다(예전 App.tsx의 nav).
+// 화면 전환 메뉴는 스캐너와 공용 상단 바에서 함께 쓴다.
 export function AppNav({ menu, onMenu }: { menu: Menu; onMenu: (menu: Menu) => void }) {
   return (
     <nav className={styles.nav} aria-label="화면 전환">
@@ -17,6 +18,7 @@ export function AppNav({ menu, onMenu }: { menu: Menu; onMenu: (menu: Menu) => v
         <button
           key={item.value}
           type="button"
+          aria-current={menu === item.value ? "page" : undefined}
           className={menu === item.value ? styles.navButtonActive : styles.navButton}
           onClick={() => onMenu(item.value)}
         >
