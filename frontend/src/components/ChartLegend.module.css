@@ -18,6 +18,15 @@
   gap: 10px;
 }
 
+.docked {
+  position: relative;
+  top: auto;
+  left: auto;
+  margin: 6px 8px 3px;
+  flex: none;
+  max-width: none;
+}
+
 .date {
   color: var(--muted-color);
 }

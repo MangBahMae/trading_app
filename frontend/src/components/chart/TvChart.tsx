@@ -16,7 +16,7 @@ import type { Bar } from "./chartLogic";
 import { THEME } from "./chartTheme";
 import { ZonePrimitive } from "./ZonePrimitive";
 import { MarketStatePrimitive } from "./MarketStatePrimitive";
-import { StructurePrimitive } from "./StructurePrimitive";
+import { StructurePrimitive, VOLUME_TOP_WITH_ANNOTATIONS } from "./StructurePrimitive";
 import { currentStructure, STRUCTURE_NAMES, STRUCTURE_STAGES, type StructureSnapshot } from "./structureOverlay";
 import structureStyles from "./StructureOverlay.module.css";
 import { PreviewPrimitive } from "./PreviewPrimitive";
@@ -179,7 +179,11 @@ export default function TvChart({
   const lastBarTimeRef = useRef<string | null>(null);
   const snapshot = currentStructure(structureOverlay, selectedDate, barStepDays);
   const item = snapshot?.item;
-  const lastStructureDate = (item?.retest ?? item?.confirmed ?? item?.body.at(-1))?.date;
+  const curveDates = (item?.annotation_curves ?? []).flatMap(curve => curve.samples.map(sample => sample.date));
+  const structureDates = [...curveDates, item?.body[0]?.date, item?.body.at(-1)?.date,
+    item?.confirmed?.date, item?.retest?.date].filter((date): date is string => !!date).sort();
+  const firstStructureDate = structureDates[0];
+  const lastStructureDate = structureDates.at(-1);
   const firstBar = bars[0]?.time;
 
   // 클릭 핸들러(subscribeClick)는 최초 마운트 시 한 번만 등록하는데, 그 안에서
@@ -909,15 +913,22 @@ export default function TvChart({
   useEffect(() => {
     const series = candleSeriesRef.current;
     if (!series || !item || !selectedDate || !firstBar || selectedDate < firstBar) return;
-    const overlay = new StructurePrimitive({ item, asOf: selectedDate }, showStructureNeckline, firstBar);
+    const overlay = new StructurePrimitive({ item, asOf: selectedDate }, showStructureNeckline, firstBar, bars);
     series.attachPrimitive(overlay);
     return () => { if (chartRef.current) series.detachPrimitive(overlay); };
-  }, [item, selectedDate, firstBar, showStructureNeckline]);
+  }, [item, selectedDate, firstBar, showStructureNeckline, bars]);
+
+  const hasCurves = Boolean(item?.annotation_curves?.length);
+  useEffect(() => {
+    chartRef.current?.priceScale("volume").applyOptions({
+      scaleMargins: { top: hasCurves ? VOLUME_TOP_WITH_ANNOTATIONS : 0.55, bottom: 0.25 },
+    });
+  }, [hasCurves]);
 
   // 전체 일봉을 한 화면에 보는 경우에도 선택한 구조의 실제 구성 봉을 확대할 수 있다.
   function focusStructure() {
-    if (!item?.body.length || !lastStructureDate) return;
-    const start = bars.findIndex(bar => bar.time >= item.body[0].date);
+    if (!firstStructureDate || !lastStructureDate) return;
+    const start = bars.findIndex(bar => bar.time >= firstStructureDate);
     const end = bars.findIndex(bar => bar.time === lastStructureDate);
     if (start < 0 || end < start) return;
     const pad = Math.max(4, Math.ceil((end - start) * 0.15));
@@ -945,7 +956,8 @@ export default function TvChart({
       <div ref={containerRef} style={{ width: "100%", height: height === undefined ? "100%" : height }} />
       {snapshot && firstBar && snapshot.asOf >= firstBar && (
         <div className={structureStyles.key} role="group" aria-label="차트 구조" data-event-id={snapshot.item.event_id} data-stage={snapshot.item.stage}>
-          <span className={structureStyles.name} style={{ color: snapshot.item.direction === "long" ? THEME.structureLong : THEME.structureShort }}>
+          <span className={structureStyles.name} style={{ color: THEME.structureCurve }}
+            title="빨간 곡선은 원본 구조의 형성 구간을 강조한 주석입니다.">
             {STRUCTURE_NAMES[snapshot.item.pattern]} · {STRUCTURE_STAGES[snapshot.item.stage]}
           </span>
           {showStructureNeckline && <span className={structureStyles.symbol}><i aria-hidden="true" />넥라인</span>}

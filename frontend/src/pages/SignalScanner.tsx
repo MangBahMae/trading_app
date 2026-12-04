@@ -375,7 +375,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
         { key: "triple-structure", label: tripleStructureTitle, color: THEME.trendLine, active: showTriple, experimental: true,
           onToggle: () => setShowTriple((value) => !value) }]
       : []),
-    ...(overlayControls ? [{ key: "structures", label: "구조 보기", color: THEME.structureLong, active: showStructures,
+    ...(overlayControls ? [{ key: "structures", label: "구조 보기", color: THEME.structureCurve, active: showStructures,
       onToggle: () => setShowStructures((value) => !value) }] : []),
     ...(overlayControls && showStructures ? [{ key: "neckline", label: "넥라인 보기", color: THEME.structureNeckline, active: showNeckline,
       onToggle: () => setShowNeckline((value) => !value) }] : []),
@@ -416,6 +416,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
         <ToolRail mode={drawMode} onChange={setDrawMode} drawingEnabled={timeframe === "1D"} />
         <div className={styles.chartColumn}>
           <ChartArea
+            dockLegend={overlayControls}
             candles={data.candles}
             selectedDate={selectedDate}
             toggles={overlayControls ? legendToggles.filter((toggle) => !toggle.experimental) : legendToggles}

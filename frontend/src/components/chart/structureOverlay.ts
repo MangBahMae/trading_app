@@ -3,6 +3,11 @@ export interface StructurePoint {
   price: number;
 }
 
+export interface StructureAnnotation {
+  pivot_date: string;
+  samples: StructurePoint[]; // 바닥은 각 봉의 저가, 천장은 고가
+}
+
 export const STRUCTURE_NAMES = {
   double_bottom: "더블바텀", double_top: "더블탑",
   triple_bottom: "트리플바텀", triple_top: "트리플탑",
@@ -24,6 +29,7 @@ export interface StructureOverlay {
   representative: boolean;
   occurred_on: string;
   body: StructurePoint[];
+  annotation_curves?: StructureAnnotation[];
   neckline: StructurePoint;
   confirmed: StructurePoint | null;
   retest: StructurePoint | null;
