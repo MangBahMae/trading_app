@@ -37,3 +37,19 @@
 .details summary { cursor: pointer; color: var(--muted-color); }
 .details ul, .cautions { padding-left: 16px; margin: 5px 0; }
 .rawData { font-size: 0.68rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.showOnChart {
+  margin: 3px 0;
+  padding: 2px 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background: var(--bg-color);
+  color: var(--text-color);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.showOnChart[aria-pressed="true"] {
+  border-color: var(--accent-color);
+  color: var(--accent-color);
+}

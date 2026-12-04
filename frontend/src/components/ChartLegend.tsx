@@ -8,6 +8,7 @@ export interface LegendToggle {
   color: string;
   active: boolean;
   onToggle: () => void;
+  experimental?: boolean;
 }
 
 // 범례에 보여줄 캔들: crosshair가 가리키는 캔들 -> 없으면 선택한 캔들 -> 없으면 마지막 캔들.
@@ -28,6 +29,25 @@ function Eye({ open }: { open: boolean }) {
       {open ? <circle cx="10" cy="10" r="2.4" /> : <line x1="3.5" y1="16.5" x2="16.5" y2="3.5" />}
     </svg>
   );
+}
+
+function LegendButton({ toggle }: { toggle: LegendToggle }) {
+  return <button type="button" role="checkbox" aria-checked={toggle.active} aria-label={toggle.label}
+    className={toggle.active ? styles.toggleOn : styles.toggleOff} onClick={toggle.onToggle}>
+    <span className={styles.swatch} style={{ background: toggle.color }} />
+    <span className={styles.toggleText}>{toggle.label}</span>
+    <Eye open={toggle.active} />
+  </button>;
+}
+
+export function ExperimentControls({ toggles, children }: { toggles: LegendToggle[]; children?: ReactNode }) {
+  return <details className={styles.experiments}>
+    <summary>실험 패널</summary>
+    <div className={styles.menu}>
+      {toggles.map((toggle) => <LegendButton key={toggle.key} toggle={toggle} />)}
+      {children}
+    </div>
+  </details>;
 }
 
 interface Props {
@@ -60,21 +80,7 @@ export default function ChartLegend({ candle, toggles, extra }: Props) {
         )}
       </div>
       <div className={styles.toggles}>
-        {toggles.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="checkbox"
-            aria-checked={t.active}
-            aria-label={t.label}
-            className={t.active ? styles.toggleOn : styles.toggleOff}
-            onClick={t.onToggle}
-          >
-            <span className={styles.swatch} style={{ background: t.color }} />
-            <span className={styles.toggleText}>{t.label}</span>
-            <Eye open={t.active} />
-          </button>
-        ))}
+        {toggles.map((toggle) => <LegendButton key={toggle.key} toggle={toggle} />)}
         {extra}
       </div>
     </div>

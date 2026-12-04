@@ -40,6 +40,7 @@
 }
 
 .toggles {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -48,6 +49,35 @@
 
 .toggles > * {
   pointer-events: auto;
+}
+
+.experiments {
+  font-size: 0.74rem;
+}
+
+.experiments summary {
+  cursor: pointer;
+  padding: 2px 6px;
+  color: var(--text-color);
+  background: var(--bg-color);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+}
+
+.menu {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  top: calc(100% + 4px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: min(190px, 70vw);
+  box-sizing: border-box;
+  padding: 6px;
+  background: var(--bg-color);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
 }
 
 .toggleOn,

@@ -53,6 +53,10 @@ export const THEME = {
   divergenceFallback: "#8a8f9c",
   divergenceConfirmed: "#ffffff",
 
+  structureLong: "#83dfed",
+  structureShort: "#ffbd9a",
+  structureNeckline: "#dce3ec",
+
   // 도형 삭제 툴바 / 드래그 에러 박스 (DOM 오버레이)
   overlayBg: "#1e222d",
   overlayBorder: "#434651",

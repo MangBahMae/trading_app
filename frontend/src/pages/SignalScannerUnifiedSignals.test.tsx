@@ -1,17 +1,20 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDashboard } from "../api/dashboard";
 import { unifiedSignalsTitle, type DailyBullishEngulfing, type EngulfingReaction, type EventGuidance,
   type UnifiedEvent, type UnifiedSignalsResponse } from "../api/unifiedSignals";
 import UnifiedSignalsPanel from "../components/UnifiedSignalsPanel";
+import type { StructureOverlay, StructureSnapshot } from "../components/chart/structureOverlay";
 import type { DashboardResponse } from "../types";
 import SignalScanner from "./SignalScanner";
 
 vi.mock("../api/dashboard", () => ({ getDashboard: vi.fn() }));
 vi.mock("../components/chart/TvChart", () => ({
-  default: ({ onSelectDate }: { onSelectDate: (day: string) => void }) =>
-    <button onClick={() => onSelectDate("2022-01-05")}>이전 일봉 선택</button>,
+  default: ({ onSelectDate, structureOverlay, showStructureNeckline }: {
+    onSelectDate: (day: string) => void; structureOverlay?: StructureSnapshot | null; showStructureNeckline?: boolean;
+  }) => <button onClick={() => onSelectDate("2022-01-05")} data-chart-event={structureOverlay?.item.event_id}
+    data-neckline={showStructureNeckline}>이전 일봉 선택</button>,
 }));
 
 const day = "2022-01-06";
@@ -28,6 +31,12 @@ const candidate: UnifiedEvent = {
   label: "넥라인 지지 재시험 확인", status: "new", occurred_on: day, reference_price: 108,
   retest_on: "2022-01-05", invalidation: "종가 108 미만", valid_through: "2022-01-14",
   evidence: ["저가 107.9에서 지지 회복", "재시험일 2022-01-05"],
+};
+const candidateShape: StructureOverlay = {
+  event_id: candidate.id, source_event_id: "triple-1", structure_id: "triple", pattern: "triple_bottom",
+  direction: "long", stage: "candidate", active: true, representative: true, occurred_on: day,
+  body: [{ date: "2022-01-05", price: 108 }, { date: day, price: 109 }],
+  neckline: { date: "2022-01-05", price: 110 }, confirmed: null, retest: { date: day, price: 108 },
 };
 function result(activeDay = day, fields: Partial<UnifiedSignalsResponse> = {}): UnifiedSignalsResponse {
   return {
@@ -90,10 +99,91 @@ describe("통합 롱·숏 요약", () => {
     window.history.replaceState(null, "", "/");
   });
 
+  it("대표 구조 하나만 그리고, 원본 선택으로 종료 구조를 보거나 차트 표시를 끈다", async () => {
+    window.history.replaceState(null, "", "/?view=observation");
+    const ended: UnifiedEvent = { ...candidate, id: "ended", source_ids: ["ended"], direction: "short",
+      stage: "expired", status: "ended", label: "더블탑 재시험 만료" };
+    const orphan: UnifiedEvent = { ...candidate, id: "other", source_ids: ["unrelated"] };
+    const endedShape: StructureOverlay = { ...candidateShape, event_id: ended.id, source_event_id: ended.id,
+      structure_id: "ended-top", pattern: "double_top", direction: "short", stage: "expired", active: false, representative: false };
+    fetchApi.mockResolvedValueOnce(Response.json(result(day, { signals: [orphan, ended, candidate],
+      structure_overlays: [{ ...candidateShape, event_id: orphan.id }, endedShape, candidateShape] })));
+    const user = await load();
+    const chart = screen.getByRole("button", { name: "이전 일봉 선택" });
+    await waitFor(() => expect(chart).toHaveAttribute("data-chart-event", candidate.id));
+    expect(screen.getByRole("checkbox", { name: "구조 보기" })).toBeChecked();
+    const advanced = screen.getByText("실험 패널");
+    expect(screen.getByText("급락 대응 · 실험")).not.toBeVisible();
+    await user.click(advanced);
+    expect(screen.getByRole("checkbox", { name: "급락 대응 · 실험" })).toBeVisible();
+    await user.click(advanced);
+    await user.click(screen.getByRole("checkbox", { name: "넥라인 보기" }));
+    expect(chart).toHaveAttribute("data-neckline", "false");
+    await user.click(screen.getByText("판정 근거와 원본 사건"));
+    const card = (id: string) => within(panel().querySelector<HTMLElement>(`[data-event-id="${id}"]`)!);
+    expect(card(orphan.id).queryByRole("button")).toBeNull();
+    expect(card(candidate.id).getByRole("button", { name: "차트에서 보기" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(card(ended.id).getByRole("button", { name: "차트에서 보기" }));
+    expect(chart).toHaveAttribute("data-chart-event", ended.id);
+    expect(card(ended.id).getByRole("button")).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("checkbox", { name: "구조 보기" }));
+    expect(chart).not.toHaveAttribute("data-chart-event");
+    expect(screen.queryByRole("checkbox", { name: "넥라인 보기" })).toBeNull();
+    await user.click(card(candidate.id).getByRole("button"));
+    expect(chart).toHaveAttribute("data-chart-event", candidate.id);
+    expect(fetchApi).toHaveBeenCalledTimes(1);
+  });
+
+  it("날짜·주봉 전환 중 이전 구조를 지우고 늦은 응답도 그리지 않는다", async () => {
+    window.history.replaceState(null, "", "/?view=observation");
+    fetchApi.mockResolvedValueOnce(Response.json(result(day, { structure_overlays: [candidateShape] })));
+    let finish!: (response: Response) => void;
+    fetchApi.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const user = await load();
+    const chart = screen.getByRole("button", { name: "이전 일봉 선택" });
+    await waitFor(() => expect(chart).toHaveAttribute("data-chart-event", candidate.id));
+    await user.click(chart);
+    expect(chart).not.toHaveAttribute("data-chart-event");
+    expect(screen.queryByRole("button", { name: "차트에서 보기" })).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "1W" }));
+    await act(async () => finish(Response.json(result("2022-01-05", { structure_overlays: [candidateShape] }))));
+    expect(screen.getByRole("radio", { name: "1W" })).toBeChecked();
+    expect(chart).not.toHaveAttribute("data-chart-event");
+    expect(screen.queryByRole("checkbox", { name: "구조 보기" })).toBeNull();
+  });
+
+  it("실시세 마지막 봉의 통합 판단이 지연되면 구조도 숨긴다", async () => {
+    window.history.replaceState(null, "", "/?view=observation");
+    fetchApi.mockResolvedValueOnce(Response.json(result(day, { data_source: "market", structure_overlays: [candidateShape] })));
+    await load();
+    expect(await screen.findByText(/마감 시세 지연/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "이전 일봉 선택" })).not.toHaveAttribute("data-chart-event");
+    expect(screen.queryByRole("button", { name: "차트에서 보기" })).toBeNull();
+  });
+
+  it("같은 날짜의 대시보드와 통합 판단을 다시 조회하는 동안 앞선 구조를 숨긴다", async () => {
+    window.history.replaceState(null, "", "/?view=observation");
+    fetchApi.mockResolvedValueOnce(Response.json(result(day, { structure_overlays: [candidateShape] })));
+    const user = await load();
+    const chart = screen.getByRole("button", { name: "이전 일봉 선택" });
+    await waitFor(() => expect(chart).toHaveAttribute("data-chart-event", candidate.id));
+    let finishDashboard!: (data: DashboardResponse) => void;
+    let finishUnified!: (response: Response) => void;
+    vi.mocked(getDashboard).mockReturnValueOnce(new Promise((resolve) => { finishDashboard = resolve; }));
+    fetchApi.mockImplementationOnce(() => new Promise((resolve) => { finishUnified = resolve; }));
+    await user.click(screen.getByRole("button", { name: "데이터 새로고침" }));
+    expect(chart).not.toHaveAttribute("data-chart-event");
+    await act(async () => finishDashboard({ ...dashboard }));
+    expect(fetchApi).toHaveBeenCalledTimes(2);
+    expect(chart).not.toHaveAttribute("data-chart-event");
+    await act(async () => finishUnified(Response.json(result(day, { structure_overlays: [candidateShape] }))));
+    expect(chart).toHaveAttribute("data-chart-event", candidate.id);
+  });
+
   it("모양 참고일에는 지지 이력 부재·거래량 결측과 두 봉 몸통을 표시하고 원래 캔들 근거를 보존한다", async () => {
     const data = result(day, { decision: { stage: "none", direction: "neutral", label: "신호 없음", event_ids: [] },
       signals: [], daily_bullish_engulfing: engulfing });
-    const props = { data, date: day, lastDate: day, observation: true, loading: false, suspended: false, error: null };
+    const props = { data, date: day, lastDate: day, loading: false, suspended: false, error: null };
     const { rerender } = render(<UnifiedSignalsPanel {...props} />);
     expect(screen.getByText("상승 장악형 · 모양 참고")).toBeVisible();
     expect(screen.getByText("신호 없음")).toHaveAttribute("data-stage", "none");
@@ -117,7 +207,7 @@ describe("통합 롱·숏 요약", () => {
     const data = result(day, { market: null, context: null, signals: [], warnings: ["원본 조회 보류"],
       decision: { stage: "unknown", direction: "neutral", label: "통합 판단 보류", event_ids: [] },
       daily_bullish_engulfing: { ...engulfing, manual_history: history, position_status: "unavailable" } });
-    render(<UnifiedSignalsPanel data={data} date={day} lastDate={day} observation loading={false} suspended={false} error={null} />);
+    render(<UnifiedSignalsPanel data={data} date={day} lastDate={day} loading={false} suspended={false} error={null} />);
     const summary = within(panel().querySelector("dl")!);
     expect(summary.getByText("지지 반응 판정 보류")).toBeVisible();
     await userEvent.click(screen.getByText("판정 근거와 원본 사건"));
@@ -136,7 +226,7 @@ describe("통합 롱·숏 요약", () => {
     const guide = { ...candidateGuide, stage: event.stage };
     const data = result(day, { signals: [event], decision: { ...result().decision, stage: event.stage, label: event.label }, daily_bullish_engulfing: detection,
       guidance: { date: day, conflict: null, events: [guide] } });
-    render(<UnifiedSignalsPanel data={data} date={day} lastDate={day} observation loading={false} suspended={false} error={null} />);
+    render(<UnifiedSignalsPanel data={data} date={day} lastDate={day} loading={false} suspended={false} error={null} />);
     expect(screen.getByText(label)).toBeVisible();
     expect(within(panel().querySelector("dl")!).getByText(guide.summary)).toBeVisible();
     await userEvent.click(screen.getByText("판정 근거와 원본 사건"));
@@ -155,7 +245,7 @@ describe("통합 롱·숏 요약", () => {
     const event = { ...candidate, status: "maintained" as const, bullish_engulfing: [{ shape: engulfing.shape, reactions: [supportReaction] }] };
     const data = result(later, { signals: [event], daily_bullish_engulfing: { ...engulfing, classification: null,
       shape: { ...engulfing.shape, status: "not_detected", occurred_on: null }, reactions: [] } });
-    render(<UnifiedSignalsPanel data={data} date={later} lastDate={later} observation loading={false} suspended={false} error={null} />);
+    render(<UnifiedSignalsPanel data={data} date={later} lastDate={later} loading={false} suspended={false} error={null} />);
     expect(screen.queryByText("일봉 캔들")).toBeNull();
     expect(screen.getByText(`유지 · ${day} 발행 · 1봉 경과`)).toBeVisible();
     await userEvent.click(screen.getByText("판정 근거와 원본 사건"));
@@ -203,7 +293,7 @@ describe("통합 롱·숏 요약", () => {
       exits: zoneGuide.exits.map((path) => ({ ...path, through: null })) };
     const data = result(day, { signals: [event], decision: { stage: event.stage, direction: event.direction,
       label: event.label, event_ids: [event.id] }, guidance: { date: day, conflict: null, events: [zoneGuide, riseGuide] } });
-    render(<UnifiedSignalsPanel data={data} date={day} lastDate={day} observation loading={false} suspended={false} error={null} />);
+    render(<UnifiedSignalsPanel data={data} date={day} lastDate={day} loading={false} suspended={false} error={null} />);
     await userEvent.click(screen.getByText("판정 근거와 원본 사건"));
     const zone = within(screen.getByRole("group", { name: "돌파·재시험의 후속 조건" }));
     const rise = within(screen.getByRole("group", { name: "상승 대응의 후속 조건" }));
@@ -222,7 +312,7 @@ describe("통합 롱·숏 요약", () => {
     const data = result(day, { signals: [candidate, short], decision: { stage: "conflict", direction: "neutral",
       label: "롱·숏 근거 충돌", event_ids: [candidate.id, short.id] }, guidance: { date: day,
       events: [candidateGuide, other], conflict: { kind: "candidate_evidence", label: "롱 후보와 숏 관찰 근거" } } });
-    render(<UnifiedSignalsPanel data={data} date={day} lastDate={day} observation loading={false} suspended={false} error={null} />);
+    render(<UnifiedSignalsPanel data={data} date={day} lastDate={day} loading={false} suspended={false} error={null} />);
     const summary = within(panel().querySelector("dl")!);
     expect(summary.getByText("롱 후보와 숏 관찰 근거")).toHaveAttribute("data-conflict-kind", "candidate_evidence");
     expect(summary.getByText("다음 확인 · " + candidateGuide.summary)).toBeVisible();
@@ -239,7 +329,7 @@ describe("통합 롱·숏 요약", () => {
     const top = { ...rise, source: "double_top", source_id: "double-release", reference_price: 110, invalidation: "종가 111.1 초과" };
     const data = result(day, { signals: [event], decision: { stage: event.stage, direction: event.direction,
       label: event.label, event_ids: [event.id] }, guidance: { date: day, conflict: null, events: [rise, top] } });
-    render(<UnifiedSignalsPanel data={data} date={day} lastDate={day} observation loading={false} suspended={false} error={null} />);
+    render(<UnifiedSignalsPanel data={data} date={day} lastDate={day} loading={false} suspended={false} error={null} />);
     await userEvent.click(screen.getByText("판정 근거와 원본 사건"));
     const riseGroup = within(screen.getByRole("group", { name: "상승 대응의 후속 조건" }));
     const topGroup = within(screen.getByRole("group", { name: "더블탑의 후속 조건" }));
@@ -252,7 +342,7 @@ describe("통합 롱·숏 요약", () => {
 
   it("기능 OFF, 미확인, 날짜 불일치, 조회 중·실패에는 이전 안내를 표시하지 않는다", () => {
     const data = result(day, { guidance: { date: day, conflict: null, events: [candidateGuide] } });
-    const props = { data, date: day, lastDate: day, observation: true, loading: false, suspended: false, error: null };
+    const props = { data, date: day, lastDate: day, loading: false, suspended: false, error: null };
     const { rerender } = render(<UnifiedSignalsPanel {...props} />);
     expect(screen.getByText("다음 확인")).toBeVisible();
     for (const changed of [
@@ -277,7 +367,7 @@ describe("통합 롱·숏 요약", () => {
       summary: label, next_steps: [], exits: [] };
     const data = result(day, { signals: [event], decision: { stage, direction: event.direction,
       event_ids: [event.id], label: "원본 단계" }, guidance: { date: day, conflict: null, events: [guide] } });
-    render(<UnifiedSignalsPanel data={data} date={day} lastDate={day} observation loading={false} suspended={false} error={null} />);
+    render(<UnifiedSignalsPanel data={data} date={day} lastDate={day} loading={false} suspended={false} error={null} />);
     if (stage === "long_exit") {
       expect(within(panel().querySelector("dl")!).getByText("롱 보유 시 다음 확인")).toBeVisible();
     }
@@ -294,22 +384,31 @@ describe("통합 롱·숏 요약", () => {
     }
   });
 
-  it("UTC 자정과 절전 복귀에 차트 마지막 마감일을 검사하고 실제 시세의 현재 판단만 보류한다", () => {
+  it("UTC 자정과 절전 복귀에 차트와 패널이 같은 마감일로 실제 시세의 현재 판단만 보류한다", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2022-01-07T23:59:59.900Z"));
-    const show = (activeDay: string, source: string) => <UnifiedSignalsPanel
-      data={result(activeDay, { data_source: source })} date={activeDay} lastDate={day} observation loading={false} error={null} suspended={false} />;
-    const { rerender } = render(show(day, "market"));
+    window.history.replaceState(null, "", "/?view=observation");
+    let dataSource = "market";
+    fetchApi.mockImplementation(async (url) => {
+      const activeDay = new URL(String(url), "http://localhost").searchParams.get("date")!;
+      return Response.json(result(activeDay, { data_source: dataSource, structure_overlays: [candidateShape] }));
+    });
+    const { rerender } = render(<SignalScanner nav={null} />);
+    await act(async () => {});
+    const chart = () => screen.getByRole("button", { name: "이전 일봉 선택" });
     expect(within(panel()).getByText("롱 후보 · 재시험 지지")).toBeVisible();
+    expect(chart()).toHaveAttribute("data-chart-event", candidate.id);
     act(() => { vi.advanceTimersByTime(101); });
     expect(within(panel()).getByRole("status")).toHaveTextContent(`차트 마지막 일봉 ${day} / 기대 마감일 2022-01-07 UTC`);
     expect(within(panel()).queryByText("롱 후보 · 재시험 지지")).toBeNull();
-    rerender(show("2022-01-05", "market"));
+    expect(chart()).not.toHaveAttribute("data-chart-event");
+    await act(async () => { fireEvent.click(chart()); });
     expect(within(panel()).getByText("롱 후보 · 재시험 지지")).toBeVisible();
     act(() => { vi.setSystemTime(new Date("2022-01-11T02:00:00Z")); window.dispatchEvent(new Event("focus")); });
     expect(within(panel()).getByRole("status")).toHaveTextContent("기대 마감일 2022-01-10");
     for (const source of ["fixed_fixture", "synthetic_demo"]) {
-      rerender(show(day, source));
+      dataSource = source;
+      await act(async () => { rerender(<SignalScanner key={source} nav={null} />); });
       expect(within(panel()).queryByRole("status")).toBeNull();
       expect(within(panel()).getByText("롱 후보 · 재시험 지지")).toBeVisible();
     }
@@ -344,6 +443,9 @@ describe("통합 롱·숏 요약", () => {
     const user = await load();
     expect(toggle()).toBeChecked();
     expect(await within(panel()).findByText("롱 후보 · 재시험 지지")).toBeVisible();
+    expect(screen.queryByRole("checkbox", { name: "구조 보기" })).toBeNull();
+    expect(screen.queryByText("실험 패널")).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "급락 대응 · 실험" })).toBeVisible();
     expect(within(panel()).getByText(`신규 · ${day} 발행 · 0봉 경과`)).toBeVisible();
     vi.mocked(getDashboard).mockRejectedValueOnce(new Error("시세 중단"));
     await user.click(screen.getByRole("button", { name: "데이터 새로고침" }));
@@ -454,7 +556,7 @@ describe("통합 롱·숏 요약", () => {
       slope: { direction: "flat", change: "steady", label: "횡보" },
     } }, decision: { stage: "conflict", direction: "neutral",
       label: "중립 · 롱·숏 근거 충돌", event_ids: [recovery.id, old.id] } });
-    render(<UnifiedSignalsPanel data={data} date={date} lastDate={date} observation loading={false} error={null} suspended={false} />);
+    render(<UnifiedSignalsPanel data={data} date={date} lastDate={date} loading={false} error={null} suspended={false} />);
     const summary = within(panel().querySelector("dl")!);
     expect(summary.getByText("관찰 · 신규 · 2024-01-26 발행 · 0봉 경과")).toBeVisible();
     expect(summary.getByText("관찰 · 유지 · 2022-02-11 발행 · 714봉 경과")).toBeVisible();

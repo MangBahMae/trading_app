@@ -16,6 +16,9 @@ import type { Bar } from "./chartLogic";
 import { THEME } from "./chartTheme";
 import { ZonePrimitive } from "./ZonePrimitive";
 import { MarketStatePrimitive } from "./MarketStatePrimitive";
+import { StructurePrimitive } from "./StructurePrimitive";
+import { currentStructure, STRUCTURE_NAMES, STRUCTURE_STAGES, type StructureSnapshot } from "./structureOverlay";
+import structureStyles from "./StructureOverlay.module.css";
 import { PreviewPrimitive } from "./PreviewPrimitive";
 import { TrendLinePrimitive } from "./TrendLinePrimitive";
 import {
@@ -103,6 +106,8 @@ interface TvChartProps {
   divMarkerColors: Record<string, string>;
   // 시장 상태 횡보 구간 배경 음영(신호 아님). 빈 배열이면 아무것도 안 그린다(토글 OFF).
   marketStateBlocks: MarketStateBlock[];
+  structureOverlay?: StructureSnapshot | null;
+  showStructureNeckline?: boolean;
   drawMode: DrawMode;
   // 1W 같은 표시 전용 화면: 그리기 모드를 무시(항상 선택)하고 선/존 선택/편집/삭제도 막는다. 선/존은 그대로 그려진다.
   readOnly?: boolean;
@@ -134,6 +139,7 @@ interface TvChartProps {
 // 새로 만들지 않음 - 이게 줌/이동 상태 보존의 핵심).
 export default function TvChart({
   bars, selectedDate, height, emaSeries, rsiSeries, divergenceMarkers,
+  structureOverlay, showStructureNeckline = true,
   divMarkerColors, marketStateBlocks, drawMode, readOnly = false, barStepDays = 1, lines, onSelectDate, onAddHorizontalLine, onAddTrendLine, onAddZone,
   onFinishDrawing, onDeleteLine, onUpdateZone, onUpdateTrend, onCrosshairDate,
 }: TvChartProps) {
@@ -171,6 +177,10 @@ export default function TvChart({
   readOnlyRef.current = readOnly;
   const firstBarTimeRef = useRef<string | null>(null);
   const lastBarTimeRef = useRef<string | null>(null);
+  const snapshot = currentStructure(structureOverlay, selectedDate, barStepDays);
+  const item = snapshot?.item;
+  const lastStructureDate = (item?.retest ?? item?.confirmed ?? item?.body.at(-1))?.date;
+  const firstBar = bars[0]?.time;
 
   // 클릭 핸들러(subscribeClick)는 최초 마운트 시 한 번만 등록하는데, 그 안에서
   // 항상 "최신" 콜백/드로우모드를 참조해야 하므로 ref에 담아 매 렌더마다 갱신한다.
@@ -895,6 +905,25 @@ export default function TvChart({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bars, selectedDate, emaSeries, rsiSeries, divergenceMarkers, divMarkerColors, marketStateBlocks, drawMode, readOnly, barStepDays, lines, selectedLineId]);
 
+  // 선택 사건/넥라인만 바꾸면 캔들·수동 도형은 그대로 두고 이 프리미티브만 교체한다.
+  useEffect(() => {
+    const series = candleSeriesRef.current;
+    if (!series || !item || !selectedDate || !firstBar || selectedDate < firstBar) return;
+    const overlay = new StructurePrimitive({ item, asOf: selectedDate }, showStructureNeckline, firstBar);
+    series.attachPrimitive(overlay);
+    return () => { if (chartRef.current) series.detachPrimitive(overlay); };
+  }, [item, selectedDate, firstBar, showStructureNeckline]);
+
+  // 전체 일봉을 한 화면에 보는 경우에도 선택한 구조의 실제 구성 봉을 확대할 수 있다.
+  function focusStructure() {
+    if (!item?.body.length || !lastStructureDate) return;
+    const start = bars.findIndex(bar => bar.time >= item.body[0].date);
+    const end = bars.findIndex(bar => bar.time === lastStructureDate);
+    if (start < 0 || end < start) return;
+    const pad = Math.max(4, Math.ceil((end - start) * 0.15));
+    chartRef.current?.timeScale().setVisibleLogicalRange({ from: start - pad, to: end + pad });
+  }
+
   // 읽기 전용으로 바뀌면 열려 있던 도형 선택(삭제 툴바)을 닫는다.
   useEffect(() => {
     if (readOnly) setSelection(null);
@@ -914,6 +943,18 @@ export default function TvChart({
     // height 미지정: 부모(position: relative, 크기 확정)를 absolute로 꽉 채운다 - 퍼센트 높이가 flex/grid 안에서 풀리지 않는 경우를 피한다
     <div style={height === undefined ? { position: "absolute", inset: 0 } : { position: "relative", width: "100%" }}>
       <div ref={containerRef} style={{ width: "100%", height: height === undefined ? "100%" : height }} />
+      {snapshot && firstBar && snapshot.asOf >= firstBar && (
+        <div className={structureStyles.key} role="group" aria-label="차트 구조" data-event-id={snapshot.item.event_id} data-stage={snapshot.item.stage}>
+          <span className={structureStyles.name} style={{ color: snapshot.item.direction === "long" ? THEME.structureLong : THEME.structureShort }}>
+            {STRUCTURE_NAMES[snapshot.item.pattern]} · {STRUCTURE_STAGES[snapshot.item.stage]}
+          </span>
+          {showStructureNeckline && <span className={structureStyles.symbol}><i aria-hidden="true" />넥라인</span>}
+          {snapshot.item.confirmed && <span title="돌파·이탈 확인 봉의 종가">○ 확인</span>}
+          {snapshot.item.retest && <span title="재시험 봉에서 비교한 넥라인 가격">◇ 재시험</span>}
+          {lastStructureDate && lastStructureDate >= firstBar &&
+            <button type="button" onClick={focusStructure} className={structureStyles.focus}>구간 확대</button>}
+        </div>
+      )}
       {selection && toolbarShape && !dragging && (
         <div
           role="toolbar"

@@ -1,4 +1,5 @@
 import { fetchStructureDay } from "./chartStructure";
+import type { StructureOverlay } from "../components/chart/structureOverlay";
 
 export const unifiedSignalsTitle = "통합 롱·숏 요약";
 
@@ -180,6 +181,7 @@ export interface UnifiedSignalsResponse {
   warnings: string[];
   guidance?: DecisionGuidance;
   daily_bullish_engulfing?: DailyBullishEngulfing;
+  structure_overlays?: StructureOverlay[];
 }
 
 export function getUnifiedSignals(date: string, signal: AbortSignal) {
