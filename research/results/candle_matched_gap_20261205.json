@@ -1,0 +1,434 @@
+{
+  "evidence": "exploratory_development_sample_not_causal_or_out_of_sample",
+  "snapshot": "dfd86dbb1886bda67b726c4405f5faa007f05af8",
+  "source_pr": 20,
+  "source_run": 47394095140,
+  "backend_job": 145254860361,
+  "frontend_job": 145254861080,
+  "log_timestamp_utc": "2026-12-04T18:06:50.3089939Z",
+  "dataset": {
+    "symbol": "BTCUSDT",
+    "first_day": "2022-01-01",
+    "last_day": "2026-10-28",
+    "bars": 1762
+  },
+  "backend_tests_passed": 890,
+  "rows": [
+    {
+      "direction": "long",
+      "horizon": 1,
+      "estimate": {
+        "signal_n": 150,
+        "control_n": 1550,
+        "signal_hit_pct": 26.666666666666668,
+        "control_hit_pct": 29.746977996540572,
+        "gap_pp": -3.080311329873903
+      },
+      "intervals": [
+        {
+          "block_days": 15,
+          "blocks": 118,
+          "signal_blocks": 87,
+          "control_blocks": 118,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -10.44263980510451,
+            4.159048993754348
+          ],
+          "status": "exploratory"
+        },
+        {
+          "block_days": 30,
+          "blocks": 59,
+          "signal_blocks": 52,
+          "control_blocks": 59,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -10.186993523287757,
+            4.408346919538156
+          ],
+          "status": "exploratory"
+        },
+        {
+          "block_days": 60,
+          "blocks": 30,
+          "signal_blocks": 30,
+          "control_blocks": 30,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -10.98968025933947,
+            4.7537210602263595
+          ],
+          "status": "exploratory"
+        }
+      ]
+    },
+    {
+      "direction": "long",
+      "horizon": 3,
+      "estimate": {
+        "signal_n": 149,
+        "control_n": 1549,
+        "signal_hit_pct": 39.59731543624161,
+        "control_hit_pct": 39.73789645256458,
+        "gap_pp": -0.14058101632297043
+      },
+      "intervals": [
+        {
+          "block_days": 15,
+          "blocks": 118,
+          "signal_blocks": 87,
+          "control_blocks": 118,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -7.300794864713408,
+            7.666637043357225
+          ],
+          "status": "exploratory"
+        },
+        {
+          "block_days": 30,
+          "blocks": 59,
+          "signal_blocks": 52,
+          "control_blocks": 59,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -6.67355460589297,
+            6.962243320621124
+          ],
+          "status": "exploratory"
+        },
+        {
+          "block_days": 60,
+          "blocks": 30,
+          "signal_blocks": 30,
+          "control_blocks": 30,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -7.1391024423020415,
+            7.677469269946722
+          ],
+          "status": "exploratory"
+        }
+      ]
+    },
+    {
+      "direction": "long",
+      "horizon": 5,
+      "estimate": {
+        "signal_n": 148,
+        "control_n": 1548,
+        "signal_hit_pct": 44.5945945945946,
+        "control_hit_pct": 40.64030132230148,
+        "gap_pp": 3.954293272293114
+      },
+      "intervals": [
+        {
+          "block_days": 15,
+          "blocks": 118,
+          "signal_blocks": 87,
+          "control_blocks": 118,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -3.4355375600470723,
+            11.434636684430592
+          ],
+          "status": "exploratory"
+        },
+        {
+          "block_days": 30,
+          "blocks": 59,
+          "signal_blocks": 52,
+          "control_blocks": 59,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -3.246062548561425,
+            11.967788642433367
+          ],
+          "status": "exploratory"
+        },
+        {
+          "block_days": 60,
+          "blocks": 30,
+          "signal_blocks": 30,
+          "control_blocks": 30,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -1.9001928727103778,
+            10.626392174711608
+          ],
+          "status": "exploratory"
+        }
+      ]
+    },
+    {
+      "direction": "long",
+      "horizon": 10,
+      "estimate": {
+        "signal_n": 147,
+        "control_n": 1544,
+        "signal_hit_pct": 42.17687074829932,
+        "control_hit_pct": 46.258722499212986,
+        "gap_pp": -4.081851750913669
+      },
+      "intervals": [
+        {
+          "block_days": 15,
+          "blocks": 118,
+          "signal_blocks": 86,
+          "control_blocks": 117,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -12.974333730338207,
+            4.720327150183161
+          ],
+          "status": "exploratory"
+        },
+        {
+          "block_days": 30,
+          "blocks": 59,
+          "signal_blocks": 52,
+          "control_blocks": 59,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -13.044036540187708,
+            5.186627557791132
+          ],
+          "status": "exploratory"
+        },
+        {
+          "block_days": 60,
+          "blocks": 30,
+          "signal_blocks": 30,
+          "control_blocks": 30,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -12.774852253301228,
+            4.9175160684829216
+          ],
+          "status": "exploratory"
+        }
+      ]
+    },
+    {
+      "direction": "short",
+      "horizon": 1,
+      "estimate": {
+        "signal_n": 72,
+        "control_n": 1087,
+        "signal_hit_pct": 29.166666666666668,
+        "control_hit_pct": 27.046812236063456,
+        "gap_pp": 2.11985443060321
+      },
+      "intervals": [
+        {
+          "block_days": 15,
+          "blocks": 118,
+          "signal_blocks": 50,
+          "control_blocks": 117,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -8.823546036826801,
+            13.886542723592214
+          ],
+          "status": "exploratory"
+        },
+        {
+          "block_days": 30,
+          "blocks": 59,
+          "signal_blocks": 38,
+          "control_blocks": 59,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -8.739235235922948,
+            13.461570115223884
+          ],
+          "status": "exploratory"
+        },
+        {
+          "block_days": 60,
+          "blocks": 30,
+          "signal_blocks": 25,
+          "control_blocks": 30,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -9.555254763502953,
+            13.165705919410964
+          ],
+          "status": "exploratory"
+        }
+      ]
+    },
+    {
+      "direction": "short",
+      "horizon": 3,
+      "estimate": {
+        "signal_n": 72,
+        "control_n": 1086,
+        "signal_hit_pct": 38.888888888888886,
+        "control_hit_pct": 37.013101365994686,
+        "gap_pp": 1.8757875228942074
+      },
+      "intervals": [
+        {
+          "block_days": 15,
+          "blocks": 118,
+          "signal_blocks": 50,
+          "control_blocks": 117,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -9.728099381334049,
+            13.71932104661804
+          ],
+          "status": "exploratory"
+        },
+        {
+          "block_days": 30,
+          "blocks": 59,
+          "signal_blocks": 38,
+          "control_blocks": 59,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -9.896002879008323,
+            14.505213711670063
+          ],
+          "status": "exploratory"
+        },
+        {
+          "block_days": 60,
+          "blocks": 30,
+          "signal_blocks": 25,
+          "control_blocks": 30,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -11.373014245230753,
+            15.344648552207513
+          ],
+          "status": "exploratory"
+        }
+      ]
+    },
+    {
+      "direction": "short",
+      "horizon": 5,
+      "estimate": {
+        "signal_n": 72,
+        "control_n": 1085,
+        "signal_hit_pct": 40.27777777777778,
+        "control_hit_pct": 38.6215639007708,
+        "gap_pp": 1.656213877006972
+      },
+      "intervals": [
+        {
+          "block_days": 15,
+          "blocks": 118,
+          "signal_blocks": 50,
+          "control_blocks": 117,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -8.865352101215306,
+            12.234804179220506
+          ],
+          "status": "exploratory"
+        },
+        {
+          "block_days": 30,
+          "blocks": 59,
+          "signal_blocks": 38,
+          "control_blocks": 59,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -10.633322017871622,
+            12.846955493323625
+          ],
+          "status": "exploratory"
+        },
+        {
+          "block_days": 60,
+          "blocks": 30,
+          "signal_blocks": 25,
+          "control_blocks": 30,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -11.691550956248784,
+            15.495800913102713
+          ],
+          "status": "exploratory"
+        }
+      ]
+    },
+    {
+      "direction": "short",
+      "horizon": 10,
+      "estimate": {
+        "signal_n": 71,
+        "control_n": 911,
+        "signal_hit_pct": 40.84507042253521,
+        "control_hit_pct": 40.99882785011954,
+        "gap_pp": -0.1537574275843267
+      },
+      "intervals": [
+        {
+          "block_days": 15,
+          "blocks": 118,
+          "signal_blocks": 49,
+          "control_blocks": 113,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -11.871052446938025,
+            10.761467734988662
+          ],
+          "status": "exploratory"
+        },
+        {
+          "block_days": 30,
+          "blocks": 59,
+          "signal_blocks": 37,
+          "control_blocks": 59,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -14.038622289377894,
+            11.068416324278788
+          ],
+          "status": "exploratory"
+        },
+        {
+          "block_days": 60,
+          "blocks": 30,
+          "signal_blocks": 24,
+          "control_blocks": 30,
+          "requested_repeats": 2000,
+          "valid_repeats": 2000,
+          "ci95_gap_pp": [
+            -13.904177525675829,
+            13.535663015412359
+          ],
+          "status": "exploratory"
+        }
+      ]
+    }
+  ]
+}
