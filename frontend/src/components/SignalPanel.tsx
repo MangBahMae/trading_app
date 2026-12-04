@@ -14,6 +14,7 @@ interface Props {
   rapidDrop?: RapidDropResponse | null;
   rapidDropLoading?: boolean;
   rapidDropError?: string | null;
+  unifiedSummary?: ReactNode;
   children?: ReactNode;
 }
 
@@ -67,7 +68,7 @@ function SignalItemRow({ signal }: { signal: SignalItem }) {
 // day_all(그날의 전체 신호)은 이미 백엔드 /api/dashboard 응답의 signals[date]에
 // pipeline + 수동 선 + 캔들패턴이 전부 합쳐져서 내려오므로, 여기서는 그걸
 // direction별로 나누기만 한다.
-export default function SignalPanel({ candle, signals, children, marketState = null, marketStateParams = null,
+export default function SignalPanel({ candle, signals, children, unifiedSummary, marketState = null, marketStateParams = null,
   rapidDropEnabled = false, rapidDrop = null, rapidDropLoading = false, rapidDropError = null }: Props) {
   const [tab, setTab] = useState<Tab>("all");
 
@@ -164,6 +165,7 @@ export default function SignalPanel({ candle, signals, children, marketState = n
           </ul>
         </div>
       )}
+      {unifiedSummary}
     </div>
   );
 }

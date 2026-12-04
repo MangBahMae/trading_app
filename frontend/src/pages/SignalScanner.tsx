@@ -464,8 +464,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
             rapidDrop={rapidDrop.data}
             rapidDropLoading={rapidDrop.loading}
             rapidDropError={rapidDrop.error}
-          >
-            {timeframe === "1D" && showUnified && selectedDate ? <UnifiedSignalsPanel {...unified} date={selectedDate}
+            unifiedSummary={timeframe === "1D" && showUnified && selectedDate ? <UnifiedSignalsPanel {...unified} date={selectedDate}
               lastDate={data.date_range.max} expectedMarketDay={live ? expectedDay : undefined}
               chartSelection={overlayControls ? {
                 eventIds: new Set(options.map((item) => item.event_id)), shownId: displayed?.event_id,
@@ -475,6 +474,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
                 },
               } : undefined}
               loading={loading || unified.loading} suspended={dailyFailed} /> : null}
+          >
             {timeframe === "1D" && showBreakout && selectedDate
               ? <BreakoutRetestPanel {...breakout} /> : null}
             {timeframe === "1D" && showChartStructure && selectedDate
