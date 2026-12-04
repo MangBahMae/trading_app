@@ -1,3 +1,12 @@
+## 2026-12-05 후속: 격리 공개 일봉 수집 CLI
+
+- 최신 main 00d7437, #18 c99d3e1, #19 c0cd5c3, #20 dfd86db, 열린 #17~20 및 AGENTS.md 확인. #18 이전 c99d3e1의 CI run 47415357364 성공 상태 확인(이번 커밋 아님). #19/#20 및 다른 작업은 수정하지 않는다.
+- 신규 `backend/app/services/forward_collect.py`: 기존 CSV 읽기 전용, 마지막 기존 일자의 원본 ZIP/CHECKSUM부터 다시 수집하여 겹침 OHLCV의 정확한 Decimal 일치 검사 후 병합. 명시적 --download 또는 --archive-dir 중 하나를 선택. 원본 ZIP/CHECKSUM, 수집/로컬 반입 관찰 시각, 출처 유형, 기존/병합 CSV SHA-256, 날짜별 해시 및 기준시각을 새 연구 폴더에 저장. 시간 문자열을 기존 fixture와 통일. 입력 검증 실패 시 출력 폴더를 만들지 않으며 기존 출력 폴더는 덮어쓰지 않는다. 저장 실패로 일부 파일이 남을 수 있어 마지막 manifest 및 해시 검증이 필요하다. 로컬 반입의 관찰 시각은 원래 다운로드 시각이 아니며 출처 및 미사용 여부를 인증하지 않는다. 기본값: 최대 신규 365일, 역사 CSV 8 MiB, 응답당 기존 64 KiB 제한, HTTPS timeout 15초. 자동 재시도/캐시/DB/주문 없음.
+- 예시(저장소 루트 Git Bash, 인터넷 연결 가능한 환경, 새 출력 폴더 지정): `PYTHONPATH=backend python -m app.services.forward_collect --history backend/tests/fixtures/BTCUSDT_1d_2022-01-01_2026-10-28.csv --last 2026-12-03 --as-of 2026-12-04T00:00:00+00:00 --output ../ccx-forward-20261203 --download`. 12월 4일 UTC 봉은 이번 작업 시점에는 미마감이므로 제외. 오프라인은 --download 대신 --archive-dir <ZIP/CHECKSUM 폴더>. 파일 미게시/정정 또는 기존 CSV와 정확한 가격·거래량 불일치 시 중단하고 원인을 조사한다. 소수 오차를 임의 허용하지 않는다.
+- 신규 `backend/tests/unit_signal_outcomes/test_forward_collect.py` 합성 6개: 정상 저장/해시/원본 보존/일관된 시간 형식, 겹침 불일치, 자료 누락, 출력 덮어쓰기 거부, 미마감/신규 없음, 크기 제한. 별도 컨테이너에서 기존 forward_archive.py의 blob a94048e1560d5d65368dbcd7bd4ef352a6aa1d6a와 신규 두 파일로 `PYTHONPATH=backend python -m unittest discover -s backend/tests/unit_signal_outcomes -v` 실행, 6개 통과. 신규 코드/테스트 blob 8e1874cd3d4094af1e15522cfa94c1351415abb1 / cb9d0ae7fa7e24be064f5193aadd1199434dfec6 로컬-원격 일치. 네트워크 다운로드 경로 실측, 전체 회귀, 프런트, 실데이터는 미실행.
+- `git ls-remote https://github.com/MangBahMae/trading_app.git HEAD` 및 `curl -I --max-time 10 https://data.binance.vision/` 재시도 모두 DNS 실패. 공식 공개 자료 설명 https://github.com/binance/binance-public-data 및 체결/검증 방법 https://www.tradingview.com/pine-script-docs/concepts/strategies/ 재확인. 실제 새 가격 미확보. 기존 규칙, 자동선, 개인 DB, scripts/, main 및 배포 변경 없음. PR #18 Draft 유지.
+- 다음: #19의 동결된 평가 코드에 일반 기간 어댑터를 독립 연구용으로 연결하고 시작 무포지션/워밍업/후속 관찰 기간 경계를 합성 및 고정 표본으로 검증한다. 실제 수집 성공 전 성과는 미검증. #19/#20 자동 병합 금지.
+
 ## 2026-12-05 후속: 미사용 데이터의 입력 무결성 기반
 
 - 원격 main 00d7437, #18 8e036ce, #19 c0cd5c3, #20 dfd86db 및 열린 #17~20, AGENTS.md와 CANDLE_FORWARD_VALIDATION_PLAN.md 확인. #19의 기존 평가 모듈은 고정 fixture/AS_OF 전용이며 다른 브랜치 파일을 덮어쓰지 않는다.
