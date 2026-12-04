@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ISeriesPrimitivePaneRenderer, SeriesAttachedParameter, Time } from "lightweight-charts";
+import type { IChartApi, ISeriesPrimitivePaneRenderer, SeriesAttachedParameter, Time } from "lightweight-charts";
 import { StructurePrimitive, structureStyle, VOLUME_TOP_WITH_ANNOTATIONS } from "./StructurePrimitive";
-import { currentStructure, type StructureOverlay, type StructureSnapshot } from "./structureOverlay";
+import { currentStructure, focusStructure, type StructureOverlay, type StructureSnapshot } from "./structureOverlay";
 
 const point = (day: number, price: number) => ({ date: `2026-01-${String(day).padStart(2, "0")}`, price });
 const candidate: StructureOverlay = {
@@ -41,6 +41,26 @@ const attach = (primitive: StructurePrimitive, scales = { x: 10, y: 200 }) => pr
 } as unknown as SeriesAttachedParameter<Time>);
 
 describe("차트 구조 강조 곡선", () => {
+  it("구간 확대에서 수동 가격축을 해제하고 선택일 이후 봉은 확대 범위에 포함하지 않는다", () => {
+    const bars = Array.from({ length: 12 }, (_, i) => ({ time: point(i + 1, 0).date }));
+    const applyOptions = vi.fn(), setVisibleLogicalRange = vi.fn();
+    const priceScale = vi.fn(() => ({ applyOptions }));
+    const chart = { priceScale, timeScale: () => ({ setVisibleLogicalRange }) } as unknown as IChartApi;
+
+    focusStructure(chart, bars, bars[4].time, bars[7].time, bars[8].time);
+    expect(priceScale).toHaveBeenCalledWith("right");
+    expect(applyOptions).toHaveBeenCalledWith({ autoScale: true });
+    expect(setVisibleLogicalRange).toHaveBeenLastCalledWith({ from: 0, to: 8 });
+
+    // 동일 사건을 조회했지만 시세가 선택일에서 끝나면 우측에는 빈 여백을 둘 수 있다.
+    focusStructure(chart, bars.slice(0, 9), bars[4].time, bars[7].time, bars[8].time);
+    expect(setVisibleLogicalRange).toHaveBeenLastCalledWith({ from: 0, to: 11 });
+    // 아직 관측할 수 없는 종료일에는 수동 축도 건드리지 않는다.
+    focusStructure(chart, bars, bars[4].time, bars[9].time, bars[8].time);
+    expect(priceScale).toHaveBeenCalledTimes(2);
+    expect(setVisibleLogicalRange).toHaveBeenCalledTimes(2);
+  });
+
   it("관찰은 점선, 확인은 실선, 후보는 굵은 실선, 종료는 약한 선", () => {
     const watch = structureStyle({ ...candidate, stage: "watch" });
     const confirmed = structureStyle({ ...candidate, stage: "structure" });

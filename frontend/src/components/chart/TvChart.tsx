@@ -17,7 +17,7 @@ import { THEME } from "./chartTheme";
 import { ZonePrimitive } from "./ZonePrimitive";
 import { MarketStatePrimitive } from "./MarketStatePrimitive";
 import { StructurePrimitive, VOLUME_TOP_WITH_ANNOTATIONS } from "./StructurePrimitive";
-import { currentStructure, STRUCTURE_NAMES, STRUCTURE_STAGES, type StructureSnapshot } from "./structureOverlay";
+import { currentStructure, focusStructure, STRUCTURE_NAMES, STRUCTURE_STAGES, type StructureSnapshot } from "./structureOverlay";
 import structureStyles from "./StructureOverlay.module.css";
 import { PreviewPrimitive } from "./PreviewPrimitive";
 import { TrendLinePrimitive } from "./TrendLinePrimitive";
@@ -925,14 +925,10 @@ export default function TvChart({
     });
   }, [hasCurves]);
 
-  // 전체 일봉을 한 화면에 보는 경우에도 선택한 구조의 실제 구성 봉을 확대할 수 있다.
-  function focusStructure() {
-    if (!firstStructureDate || !lastStructureDate) return;
-    const start = bars.findIndex(bar => bar.time >= firstStructureDate);
-    const end = bars.findIndex(bar => bar.time === lastStructureDate);
-    if (start < 0 || end < start) return;
-    const pad = Math.max(4, Math.ceil((end - start) * 0.15));
-    chartRef.current?.timeScale().setVisibleLogicalRange({ from: start - pad, to: end + pad });
+  function handleFocusStructure() {
+    if (chartRef.current && snapshot && firstStructureDate && lastStructureDate) {
+      focusStructure(chartRef.current, bars, firstStructureDate, lastStructureDate, snapshot.asOf);
+    }
   }
 
   // 읽기 전용으로 바뀌면 열려 있던 도형 선택(삭제 툴바)을 닫는다.
@@ -964,7 +960,7 @@ export default function TvChart({
           {snapshot.item.confirmed && <span title="돌파·이탈 확인 봉의 종가">○ 확인</span>}
           {snapshot.item.retest && <span title="재시험 봉에서 비교한 넥라인 가격">◇ 재시험</span>}
           {lastStructureDate && lastStructureDate >= firstBar &&
-            <button type="button" onClick={focusStructure} className={structureStyles.focus}>구간 확대</button>}
+            <button type="button" onClick={handleFocusStructure} className={structureStyles.focus}>구간 확대</button>}
         </div>
       )}
       {selection && toolbarShape && !dragging && (
