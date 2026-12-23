@@ -64,14 +64,14 @@ def _get_base_data(force_refresh: bool = False):
 
 def get_dashboard_data(force_refresh: bool = False) -> dict:
     df, signals, divergence_markers = _get_base_data(force_refresh)
+    signals = pipeline.panel_signals_by_date(df, signals)
 
     lines = lines_store.list_lines(SYMBOL, INTERVAL, read_only=True)
     for line in lines:
         line["label"] = manual_lines.line_label(line)
 
-    manual_signals = manual_lines.compute_manual_line_signals(df, lines) if lines else {}
-    manual_state_signals = manual_lines.compute_manual_line_state_signals(df, lines) if lines else {}
-    candle_pattern_signals = candle_patterns.compute_candle_pattern_signals(df, manual_signals, zones=lines)
+    line_signals = manual_lines.compute_line_side_signals(df, lines) if lines else {}
+    candle_pattern_signals = candle_patterns.compute_candle_pattern_signals(df, zones=lines)
     # 존 신호는 수동선 신호처럼 요청마다 다시 계산(1시간 캐시 밖). 캔들패턴 등 다른 신호의
     # 자리 판정에는 연결하지 않고, 기존 신호의 순서가 안 바뀌게 맨 뒤에 붙인다.
     zone_signal_map = zone_signals.compute_zone_signals(df, lines) if lines else {}
@@ -81,8 +81,7 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
     for i in range(n):
         day_all = (
             signals.get(i, [])
-            + manual_signals.get(i, [])
-            + manual_state_signals.get(i, [])
+            + line_signals.get(i, [])
             + candle_pattern_signals.get(i, [])
             + zone_signal_map.get(i, [])
         )

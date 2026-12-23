@@ -267,4 +267,4 @@ def test_dashboard_lists_trend_breakout_signals_with_ref(client):
     assert all(d >= "2023-01-01" for d, _ in breakouts)
     assert all(s["ref_id"] == trend_id and s["ref_created_at"] == created for _, s in breakouts)
     assert {s["direction"] for _, s in breakouts} <= {"long", "short"}
-    assert any(s["text"].endswith("진입") for _, s in breakouts)
+    assert all(s["text"].endswith((") 상향 돌파", ") 하향 이탈")) for _, s in breakouts)

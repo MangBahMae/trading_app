@@ -23,10 +23,16 @@
 - C. 회색지대 (0.1 < |deviation| <= 0.5): 무신호.
 
 모두 trigger 신호 (그 캔들에서만 발화, state로 유지되지 않음).
+
+일봉 패널은 위 규칙(compute_sr_touch) 대신 compute_ema_side_signals()(line_side.py)를 쓴다.
+compute_sr_touch는 pipeline의 기존 흐름(scripts/ 원본과의 회귀 비교)용으로 남겨 둔 것이다.
 """
 from pathlib import Path
 
 import pandas as pd
+
+import line_side
+from signal_types import Signal
 
 DATA_PATH = Path(__file__).resolve().parent.parent / "data" / "merged" / "BTCUSDT_1d_ma_regime.parquet"
 OUT_PATH = Path(__file__).resolve().parent.parent / "data" / "merged" / "BTCUSDT_1d_sr_touch.parquet"
@@ -96,6 +102,18 @@ def compute_sr_touch(df: pd.DataFrame) -> pd.DataFrame:
         df[signal_col] = signals
 
     return df
+
+
+def compute_ema_side_signals(df: pd.DataFrame) -> dict:
+    """일봉 패널용 EMA50/EMA200 신호 - line_side.py의 규칙(전날 쪽 / 오늘 마감한 쪽).
+    df: close/low/high/EMA50/EMA200 컬럼. 반환: {row_index: [Signal("EMA50 지지", "long"), ...]} - EMA마다 하루 최대 1개."""
+    signals = {i: [] for i in range(len(df))}
+    for ma_col in MA_TARGETS:
+        for i, event in enumerate(line_side.classify_line_sides(df, list(df[ma_col]))):
+            if event is not None:
+                text = f"{ma_col} {line_side.EVENT_LABEL_KR[event]}"
+                signals[i].append(Signal(text, line_side.EVENT_DIRECTION[event]))
+    return signals
 
 
 if __name__ == "__main__":

@@ -192,6 +192,26 @@ def build_signals_by_date(
     return signals
 
 
+# build_signals_by_date가 내는 옛 EMA 터치 문구 전체 - 패널에서 이것만 정확히 골라 새 EMA 신호로 바꾼다.
+LEGACY_EMA_TEXTS = frozenset(
+    f"{ma_col} {suffix}"
+    for ma_col in sr_touch.MA_TARGETS
+    for suffix in ("지지", "저항 (거부)", "상향 돌파", "하향 이탈", "근접했으나 회색지대라 신호 제외")
+)
+
+
+def panel_signals_by_date(df: pd.DataFrame, signals: dict) -> dict:
+    """일봉 패널용: build_signals_by_date 결과에서 옛 EMA 터치 신호를 빼고 새 규칙(sr_touch.compute_ema_side_signals)을
+    넣은 새 dict. 입력 signals(1시간 캐시)는 바꾸지 않는다. build_signals_by_date 자체는 scripts/ 원본과의
+    회귀 비교 기준이라 그대로 둔다.
+    df: load_dashboard_data가 돌려주는 캔들 + EMA 데이터프레임."""
+    ema_signals = sr_touch.compute_ema_side_signals(df)
+    return {
+        i: [s for s in signals.get(i, []) if s.text not in LEGACY_EMA_TEXTS] + ema_signals[i]
+        for i in range(len(df))
+    }
+
+
 def get_divergence_markers(base_df: pd.DataFrame, rsi_df: pd.DataFrame | None = None) -> list[dict]:
     """정상 RSI 다이버전스(현재 lbL=lbR=3 기준 36건)를 차트 마커용 데이터로 변환.
 
