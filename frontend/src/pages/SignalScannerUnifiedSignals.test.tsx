@@ -610,7 +610,7 @@ describe("통합 롱·숏 요약", () => {
     fetchApi.mockResolvedValueOnce(new Response(null, { status: 503 }));
     const user = await load();
     await user.click(toggle());
-    await within(panel()).findByText("서버에서 통합 롱·숏 요약이 꺼져 있습니다.");
+    await waitFor(() => expect(screen.queryByRole("region", { name: unifiedSignalsTitle })).not.toBeInTheDocument());   // 꺼진 기능은 아무것도 안 보인다
     await user.click(screen.getByRole("button", { name: "이전 일봉 선택" }));
     expect(await within(panel()).findByRole("alert")).toHaveTextContent("선택한 BTCUSDT 일봉");
     await user.click(toggle());

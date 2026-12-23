@@ -48,7 +48,8 @@ DANGER_KINDS = frozenset({CANDLE, ENGULFING})   # 위험(2개)에서 빠지는 �
 FORBIDDEN_EXEMPT = frozenset({("long", CLIMAX)})   # 금지(3개)에서도 세는 유일한 예외
 
 BEARISH_ENGULFING_TEXT = "장악형 하락 - 숏 신호"   # pipeline이 내는 하락 장악형 문구(다른 자동 신호와 같은 묶음에 섞여 있다)
-TREND_SIGNAL_PREFIXES = ("정배열 진입", "정배열 유지 중", "역배열 진입", "역배열 유지 중")
+# 패널에서 빼는 추세 관련 문구: 진입/유지, 정배열 종료, 정배열 중 EMA 이탈 경고
+TREND_SIGNAL_PREFIXES = ("정배열 진입", "정배열 유지 중", "정배열 종료", "역배열 진입", "역배열 유지 중", "⚠ 오늘 EMA 이탈")
 
 
 class Risk(NamedTuple):
@@ -69,7 +70,7 @@ def compute_trend(df: pd.DataFrame) -> list:
 
 
 def drop_trend_signals(signals: dict) -> dict:
-    """정배열/역배열 진입·유지 신호를 뺀 새 dict (입력은 바꾸지 않는다)."""
+    """추세 관련 신호(TREND_SIGNAL_PREFIXES)를 뺀 새 dict (입력은 바꾸지 않는다)."""
     return {i: [s for s in day if not s.text.startswith(TREND_SIGNAL_PREFIXES)] for i, day in signals.items()}
 
 

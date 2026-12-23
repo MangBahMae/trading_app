@@ -160,12 +160,13 @@ def test_reference_signals_are_left_alone():
         assert applied(3, text, "reference", tr.ENGULFING) == (text, "reference", None)
 
 
-def test_only_trend_entry_and_hold_signals_are_dropped():
-    keep = [Signal("정배열 종료", "reference"), Signal("⚠ 오늘 EMA 이탈 (위험)", "reference"), Signal("EMA50 지지", "long")]
+def test_only_trend_signals_are_dropped():
+    keep = [Signal("EMA50 지지", "long"), Signal("EMA200 하향 이탈", "short"), Signal("존 1~2 보합중", "reference")]
     drop = [Signal("정배열 진입 · 이력 0단계", "long"), Signal("정배열 유지 중 · 이력 2단계", "long"),
-            Signal("역배열 진입", "short"), Signal("역배열 유지 중", "short")]
+            Signal("역배열 진입", "short"), Signal("역배열 유지 중", "short"),
+            Signal("정배열 종료", "reference"), Signal("⚠ 오늘 EMA 이탈 (위험)", "reference")]
     given = {0: drop + keep, 1: drop}
-    assert tr.drop_trend_signals(given) == {0: keep, 1: []} and len(given[1]) == 4
+    assert tr.drop_trend_signals(given) == {0: keep, 1: []} and len(given[1]) == 6
 
 
 # --- 고정 일봉 + API

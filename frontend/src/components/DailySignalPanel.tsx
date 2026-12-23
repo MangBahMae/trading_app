@@ -1,0 +1,111 @@
+import { type ReactNode, useId, useState } from "react";
+import type { Candle, Direction, MarketStateRow, RiskInfo, SignalItem, TrendName } from "../types";
+import { MarketStateBox } from "./SignalPanel";
+import base from "./SignalPanel.module.css";
+import styles from "./DailySignalPanel.module.css";
+
+// 일봉 신호 패널 (docs/signal-redesign-spec.md 2-8). 기본 화면은 추세 한 줄과 롱/숏 개수뿐이고, 누른 쪽의 근거만 펼친다.
+// 주봉은 SignalPanel을 그대로 쓴다.
+
+interface Props {
+  candle: Candle | null;
+  signals: SignalItem[];
+  trend?: TrendName;
+  risk?: Record<Direction, RiskInfo>;
+  marketState?: MarketStateRow | null;
+  marketStateParams?: { n: number; k: number } | null;
+  children?: ReactNode;   // 켜 둔 실험 기능 패널 - 기본 화면 아래에 붙는다
+}
+
+const SIDES: Direction[] = ["long", "short"];
+const SIDE_LABEL: Record<Direction, string> = { long: "롱", short: "숏" };
+// 급등락 구간이라 빠진 장악형은 위험 단계와 무관해서 risk가 없다 - 문구로 방향을 안다
+const ENGULFING_PREFIX: Record<Direction, string> = { long: "장악형 상승", short: "장악형 하락" };
+
+const isInsideZone = (s: SignalItem) => s.direction === "reference" && s.source === "zone" && s.text.endsWith("보합중");
+const isExcluded = (s: SignalItem, side: Direction) =>
+  s.direction === "reference" && (s.risk ? s.risk.side === side : s.text.startsWith(ENGULFING_PREFIX[side]));
+
+function Evidence({ id, side, signals, risk }: { id: string; side: Direction; signals: SignalItem[]; risk?: RiskInfo }) {
+  const counted = signals.filter((s) => s.direction === side);
+  const excluded = signals.filter((s) => isExcluded(s, side));
+  const inside = signals.filter(isInsideZone);
+  const hasRisk = risk !== undefined && risk.level >= 1;
+  const nothing = !hasRisk && counted.length + excluded.length + inside.length === 0;
+
+  return (
+    <div id={id} role="region" aria-label={`${SIDE_LABEL[side]} 근거`} className={styles.evidence} data-side={side}>
+      {nothing && <p className={styles.empty}>신호 없음</p>}
+      {hasRisk && (
+        <p className={styles.risk} data-level={risk.level}>
+          {SIDE_LABEL[side]} {risk.stage} · {risk.conditions.join("·")}
+        </p>
+      )}
+      {counted.length > 0 && (
+        <ul aria-label="개수에 센 신호" className={styles.counted}>
+          {counted.map((s, i) => (
+            <li key={i}>{s.text}{s.near_zone === true && <span className={base.nearZoneBadge}>존 근처</span>}</li>
+          ))}
+        </ul>
+      )}
+      {excluded.length > 0 && (
+        <div className={styles.muted}>
+          <div className={styles.mutedTitle}>개수에서 뺀 신호</div>
+          <ul aria-label="개수에서 뺀 신호">{excluded.map((s, i) => <li key={i}>{s.text}</li>)}</ul>
+        </div>
+      )}
+      {inside.length > 0 && (
+        <ul aria-label="보합중" className={styles.muted}>{inside.map((s, i) => <li key={i}>{s.text}</li>)}</ul>
+      )}
+    </div>
+  );
+}
+
+// 날짜를 key로 받아서, 다른 날짜를 고르면 펼친 상태가 처음(둘 다 접힘)으로 돌아간다.
+function SignalCounts({ signals, risk }: Pick<Props, "signals" | "risk">) {
+  const [open, setOpen] = useState<Direction | null>(null);
+  const evidenceId = useId();
+  return (
+    <>
+      <div className={styles.counts}>
+        {SIDES.map((side, i) => (
+          <span key={side} className={styles.countCell}>
+            {i > 0 && <span className={styles.dot} aria-hidden="true">·</span>}
+            <button
+              type="button"
+              className={styles.count}
+              data-side={side}
+              aria-expanded={open === side}
+              aria-controls={open === side ? evidenceId : undefined}
+              onClick={() => setOpen(open === side ? null : side)}
+            >
+              {SIDE_LABEL[side]} {signals.filter((s) => s.direction === side).length}
+            </button>
+          </span>
+        ))}
+      </div>
+      {open && <Evidence id={evidenceId} side={open} signals={signals} risk={risk?.[open]} />}
+    </>
+  );
+}
+
+export default function DailySignalPanel({ candle, signals, trend, risk, marketState = null, marketStateParams = null, children }: Props) {
+  if (!candle) {
+    return (
+      <div className={base.panel}>
+        <h2>신호</h2>
+        <p className={base.empty}>{"왼쪽 차트에서 캔들을 클릭하면\n그 날짜의 신호가 여기 표시됩니다."}</p>
+      </div>
+    );
+  }
+  return (
+    <div className={base.panel} data-testid="daily-signal-panel">
+      <h2>신호</h2>
+      <div><strong>{candle.date}</strong></div>
+      <div className={styles.trend}>현재 추세: <strong>{trend ?? "-"}</strong></div>
+      <SignalCounts key={candle.date} signals={signals} risk={risk} />
+      {marketState && <div className={styles.extra}><MarketStateBox row={marketState} params={marketStateParams} /></div>}
+      {children}
+    </div>
+  );
+}

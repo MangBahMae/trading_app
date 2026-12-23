@@ -51,8 +51,8 @@ describe("기존 신호 스캐너의 급락 대응 연결", () => {
     await screen.findByText("롱 후보 · 첫 제동");
     expect(rapidMock).toHaveBeenCalledWith("2022-01-06", expect.any(AbortSignal));
     expect(screen.getByTestId("rapid-drop-panel")).toHaveTextContent("합성 데이터 · 검증용");
-    const label = screen.getAllByText("롱").find((node) => node.tagName !== "BUTTON");
-    expect(label?.parentElement).toHaveTextContent("롱1");
+    const label = screen.getByRole("button", { name: /^롱 \d+$/ });
+    expect(label).toHaveTextContent("롱 1");
   });
 
   it("주봉에서는 토글·실험 결과가 사라지고 급락 API를 부르지 않는다", async () => {

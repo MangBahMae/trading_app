@@ -98,8 +98,8 @@ describe("선택한 일봉과 상승 대응 실험", () => {
       .toEqual(["상승 추세 유지", "기존 롱 종료 검토 · 상승 추세선 이탈", "없음"]);
     expect(panel()).toHaveTextContent("합성 데이터 · 검증용");
     expect(screen.getByRole("checkbox", { name: "급락 대응 · 실험" })).not.toBeChecked();
-    const count = screen.getAllByText("숏").find((node) => node.tagName !== "BUTTON");
-    expect(count?.parentElement).toHaveTextContent("숏1");
+    const count = screen.getByRole("button", { name: /^숏 \d+$/ });
+    expect(count).toHaveTextContent("숏 1");
     await user.click(within(panel()).getByText("판정 근거와 당일 사건"));
     expect(within(panel()).getByText("캔들 모양 · 도지")).toBeVisible();
     expect(within(panel()).getByText("당일 선 가격 111, 종가 110")).toBeVisible();
@@ -175,8 +175,7 @@ describe("선택한 일봉과 상승 대응 실험", () => {
     fetchApi.mockResolvedValueOnce(Response.json(result("2022-01-06")));
     const user = await load();
     await user.click(screen.getByRole("checkbox", { name: toggleName }));
-    await screen.findByText("서버에서 상승 대응 실험 기능이 꺼져 있습니다.");
-    expect(panel().querySelector("dl")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("region", { name: toggleName })).not.toBeInTheDocument());   // 꺼진 기능은 아무것도 안 보인다
     await user.click(screen.getByRole("button", { name: "5일 봉 선택" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("선택한 BTCUSDT 일봉");
     expect(panel().querySelector("dl")).toBeNull();
@@ -300,7 +299,7 @@ describe("일봉의 고점 재시도와 더블탑", () => {
     const user = await load();
     const toggle = screen.getByRole("checkbox", { name: doubleTopTitle });
     await user.click(toggle);
-    await screen.findByText("서버에서 고점 구조 실험이 꺼져 있습니다.");
+    await waitFor(() => expect(screen.queryByRole("region", { name: doubleTopTitle })).not.toBeInTheDocument());   // 꺼진 기능은 아무것도 안 보인다
     await user.click(screen.getByRole("button", { name: "5일 봉 선택" }));
     await screen.findByText("숏 후보 연결 확인 보류");
     expect(screen.queryByText("숏 후보 · 넥라인 재시험 저항")).toBeNull();
@@ -456,7 +455,7 @@ describe("세 번 시험한 일봉 차트 구조", () => {
     const user = await load();
     const toggle = screen.getByRole("checkbox", { name: tripleStructureTitle });
     await user.click(toggle);
-    await screen.findByText("서버에서 트리플 구조 실험이 꺼져 있습니다.");
+    await waitFor(() => expect(screen.queryByRole("region", { name: tripleStructureTitle })).not.toBeInTheDocument());   // 꺼진 기능은 아무것도 안 보인다
     await user.click(toggle);
     await user.click(toggle);
     await screen.findByText("트리플탑 후보 연결 확인 보류");
@@ -534,7 +533,7 @@ describe("일봉의 저점 재시도와 더블바텀", () => {
     fetchApi.mockResolvedValueOnce(Response.json(structureResult("2022-01-06")));
     const user = await load();
     await user.click(screen.getByRole("checkbox", { name: chartStructureTitle }));
-    await screen.findByText("서버에서 저점 구조 실험이 꺼져 있습니다.");
+    await waitFor(() => expect(screen.queryByRole("region", { name: chartStructureTitle })).not.toBeInTheDocument());   // 꺼진 기능은 아무것도 안 보인다
     await user.click(screen.getByRole("button", { name: "5일 봉 선택" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("선택한 BTCUSDT 일봉");
   });
@@ -608,7 +607,7 @@ describe("일봉 돌파·재시험 실험", () => {
     expect(panel().querySelector("dl")).toHaveTextContent(watch);
     expect(panel().querySelector("dl")).not.toHaveTextContent(label);
     expect(screen.queryByText("숏 진입 주의")).not.toBeInTheDocument();
-    expect(screen.getAllByText("숏").find((node) => node.tagName !== "BUTTON")?.parentElement).toHaveTextContent("숏1");
+    expect(screen.getByRole("button", { name: /^숏 \d+$/ })).toHaveTextContent("숏 1");
   });
 
   it("돌파 실패 관찰일에 다른 패널의 숏 진입 주의가 충돌하지 않는다", async () => {

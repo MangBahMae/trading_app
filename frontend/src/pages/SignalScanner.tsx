@@ -13,6 +13,7 @@ import { getRiseResponse } from "../api/riseResponse";
 import { useDayExperiment } from "../hooks/useDayExperiment";
 import { useExpectedDay } from "../hooks/useExpectedDay";
 import { useRapidDrop } from "../hooks/useRapidDrop";
+import { useServerOff } from "../hooks/useServerOff";
 import NumberInput from "../components/NumberInput";
 import type { EmaSeriesConfig } from "../components/chart/TvChart";
 import { THEME } from "../components/chart/chartTheme";
@@ -24,6 +25,8 @@ import IntervalSwitch from "../components/IntervalSwitch";
 import LineManager from "../components/LineManager";
 import PeriodBar from "../components/PeriodBar";
 import SignalPanel from "../components/SignalPanel";
+import DailySignalPanel from "../components/DailySignalPanel";
+import RapidDropPanel from "../components/RapidDropPanel";
 import RiseResponsePanel from "../components/RiseResponsePanel";
 import BreakoutRetestPanel from "../components/BreakoutRetestPanel";
 import ChartStructurePanel from "../components/ChartStructurePanel";
@@ -118,6 +121,15 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
     || Boolean(triple.data?.enabled && triple.data.signals.some((signal) =>
       signal.pattern === "triple_top" && signal.kind === "candidate" && signal.publication !== "pending"));
   const rapidDrop = useRapidDrop(showRapidDrop, timeframe === "1D", selectedDate, dailyData);
+  // 서버에서 꺼 둔 실험 기능은 범례에서 켜도 패널에 아무것도 그리지 않는다(조회 오류는 보여준다).
+  const riseOff = useServerOff(rise.data);
+  const breakoutOff = useServerOff(breakout.data);
+  const topOff = useServerOff(top.data);
+  const bottomOff = useServerOff(bottom.data);
+  const tripleOff = useServerOff(triple.data);
+  const unifiedOff = useServerOff(unified.data);
+  const rapidDropOff = useServerOff(rapidDrop.data);
+  const visible = (result: { error: string | null }, off: boolean) => !off || result.error !== null;
 
   // 시장 상태 - 신호가 아니라 차트 배경 음영 전용(횡보 구간 표시).
   // 실험 단계라 기본 OFF: 판정이 실제 차트와 잘 안 맞아 보류 중이다(코드는 그대로 둠).
@@ -455,38 +467,40 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
           />
         </div>
         <aside className={styles.side}>
-          <SignalPanel
-            candle={selectedCandle}
-            signals={selectedSignals}
-            marketState={timeframe === "1D" && showMarketState && selectedDate ? marketStateByDate.get(selectedDate) ?? null : null}
-            marketStateParams={timeframe === "1D" && showMarketState ? marketState?.params ?? null : null}
-            rapidDropEnabled={timeframe === "1D" && showRapidDrop}
-            rapidDrop={rapidDrop.data}
-            rapidDropLoading={rapidDrop.loading}
-            rapidDropError={rapidDrop.error}
-          >
-            {timeframe === "1D" && showUnified && selectedDate ? <UnifiedSignalsPanel {...unified} date={selectedDate}
-              lastDate={data.date_range.max} expectedMarketDay={live ? expectedDay : undefined}
-              chartSelection={overlayControls ? {
-                eventIds: new Set(options.map((item) => item.event_id)), shownId: displayed?.event_id,
-                onShow: (eventId) => {
-                  setPinned({ date: selectedDate, eventId });
-                  setShowStructures(true);
-                },
-              } : undefined}
-              loading={loading || unified.loading} suspended={dailyFailed} /> : null}
-            {timeframe === "1D" && showBreakout && selectedDate
-              ? <BreakoutRetestPanel {...breakout} /> : null}
-            {timeframe === "1D" && showChartStructure && selectedDate
-              ? <ChartStructurePanel {...bottom} breakout={breakout.data} rise={rise.data} /> : null}
-            {timeframe === "1D" && showDoubleTop && selectedDate
-              ? <DoubleTopPanel {...top} breakout={breakout.data} rise={rise.data} /> : null}
-            {timeframe === "1D" && showTriple && selectedDate
-              ? <TripleStructurePanel {...triple} bottom={bottom.data} top={top.data} breakout={breakout.data} rise={rise.data} /> : null}
-            {timeframe === "1D" && showRiseResponse && selectedDate
-              ? <RiseResponsePanel {...rise} breakout={breakout.data} breakoutPending={breakout.loading}
-                  topShortCandidate={topShortCandidate} /> : null}
-          </SignalPanel>
+          {timeframe === "1W" ? <SignalPanel candle={selectedCandle} signals={selectedSignals} /> : (
+            <DailySignalPanel
+              candle={selectedCandle}
+              signals={selectedSignals}
+              trend={selectedDate ? data.trend_by_date?.[selectedDate] : undefined}
+              risk={selectedDate ? data.risk_by_date?.[selectedDate] : undefined}
+              marketState={showMarketState && selectedDate ? marketStateByDate.get(selectedDate) ?? null : null}
+              marketStateParams={showMarketState ? marketState?.params ?? null : null}
+            >
+              {showUnified && visible(unified, unifiedOff) && selectedDate ? <UnifiedSignalsPanel {...unified} date={selectedDate}
+                lastDate={data.date_range.max} expectedMarketDay={live ? expectedDay : undefined}
+                chartSelection={overlayControls ? {
+                  eventIds: new Set(options.map((item) => item.event_id)), shownId: displayed?.event_id,
+                  onShow: (eventId) => {
+                    setPinned({ date: selectedDate, eventId });
+                    setShowStructures(true);
+                  },
+                } : undefined}
+                loading={loading || unified.loading} suspended={dailyFailed} /> : null}
+              {showBreakout && visible(breakout, breakoutOff) && selectedDate
+                ? <BreakoutRetestPanel {...breakout} /> : null}
+              {showChartStructure && visible(bottom, bottomOff) && selectedDate
+                ? <ChartStructurePanel {...bottom} breakout={breakout.data} rise={rise.data} /> : null}
+              {showDoubleTop && visible(top, topOff) && selectedDate
+                ? <DoubleTopPanel {...top} breakout={breakout.data} rise={rise.data} /> : null}
+              {showTriple && visible(triple, tripleOff) && selectedDate
+                ? <TripleStructurePanel {...triple} bottom={bottom.data} top={top.data} breakout={breakout.data} rise={rise.data} /> : null}
+              {showRiseResponse && visible(rise, riseOff) && selectedDate
+                ? <RiseResponsePanel {...rise} breakout={breakout.data} breakoutPending={breakout.loading}
+                    topShortCandidate={topShortCandidate} /> : null}
+              {showRapidDrop && visible(rapidDrop, rapidDropOff)
+                ? <RapidDropPanel data={rapidDrop.data} loading={rapidDrop.loading} error={rapidDrop.error} /> : null}
+            </DailySignalPanel>
+          )}
           <LineManager lines={data.manual_lines} onDelete={handleDeleteLine} readOnly={timeframe === "1W"} />
         </aside>
       </div>

@@ -20,7 +20,7 @@ interface Props {
 const fmt1 = (v: number | null) => (v === null ? "-" : v.toLocaleString("en-US", { maximumFractionDigits: 1 }));
 
 // 시장 상태 요약 - 횡보면 어떤 조건(A / B+C) 때문인지, B 간격값과 C 교차 횟수를 같이 보여준다.
-function MarketStateBox({ row, params }: { row: MarketStateRow; params: { n: number; k: number } | null }) {
+export function MarketStateBox({ row, params }: { row: MarketStateRow; params: { n: number; k: number } | null }) {
   if (row.state === null) {
     return (
       <div className={styles.marketState} data-testid="market-state-box">
@@ -63,6 +63,7 @@ function SignalItemRow({ signal }: { signal: SignalItem }) {
   );
 }
 
+// 주봉 패널. 일봉은 DailySignalPanel을 쓴다.
 // app.py 우측 "신호" 패널(통합/롱/숏 탭 + 참고 지표)을 그대로 재현.
 // day_all(그날의 전체 신호)은 이미 백엔드 /api/dashboard 응답의 signals[date]에
 // pipeline + 수동 선 + 캔들패턴이 전부 합쳐져서 내려오므로, 여기서는 그걸
