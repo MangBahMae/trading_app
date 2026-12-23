@@ -2,8 +2,9 @@
 // 실제 캔버스와 라이브 API 화면 검증은 개발 서버에서 별도로 수행한다.
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SignalScanner from "./SignalScanner";
+import { featureFlags } from "../featureFlags";
 import { getDashboard } from "../api/dashboard";
 import { getRapidDrop } from "../api/rapidDrop";
 import { rapidResponse } from "../test-fixtures/rapidDrop";
@@ -29,6 +30,10 @@ const dashboard: DashboardResponse = {
 };
 const dashboardMock = vi.mocked(getDashboard);
 const rapidMock = vi.mocked(getRapidDrop);
+
+// 숨겨 둔 실험 버튼의 동작은 플래그를 켜고 검사한다
+beforeEach(() => { featureFlags.showExperimentButtons = true; });
+afterEach(() => { featureFlags.showExperimentButtons = false; });
 
 describe("기존 신호 스캐너의 급락 대응 연결", () => {
   beforeEach(() => {

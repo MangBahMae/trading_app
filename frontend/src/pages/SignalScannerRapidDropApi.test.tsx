@@ -3,8 +3,9 @@
 // 합성 신호를 주입하지 않으며 실제 응답의 enabled/data_source를 그대로 화면과 비교한다.
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SignalScanner from "./SignalScanner";
+import { featureFlags } from "../featureFlags";
 import { getRapidDrop } from "../api/rapidDrop";
 
 vi.mock("../components/chart/TvChart", () => ({
@@ -12,6 +13,10 @@ vi.mock("../components/chart/TvChart", () => ({
     <button onClick={() => onSelectDate?.("2023-06-11")}>고정 검증일 2023-06-11 선택</button>
   ),
 }));
+
+// 숨겨 둔 실험 버튼의 동작은 플래그를 켜고 검사한다
+beforeEach(() => { featureFlags.showExperimentButtons = true; });
+afterEach(() => { featureFlags.showExperimentButtons = false; });
 
 describe("급락 대응 실제 API → 기존 패널", () => {
   afterEach(() => { vi.restoreAllMocks(); });

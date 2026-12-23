@@ -26,6 +26,9 @@ const isInsideZone = (s: SignalItem) => s.direction === "reference" && s.source 
 const isExcluded = (s: SignalItem, side: Direction) =>
   s.direction === "reference" && (s.risk ? s.risk.side === side : s.text.startsWith(ENGULFING_PREFIX[side]));
 
+// 금지 단계인데도 개수에 센 신호(투매 소진). 화면에만 덧붙이고 서버 문구는 그대로다.
+const isForbiddenException = (s: SignalItem) => s.risk?.stage === "금지" && s.direction === s.risk.side;
+
 function Evidence({ id, side, signals, risk }: { id: string; side: Direction; signals: SignalItem[]; risk?: RiskInfo }) {
   const counted = signals.filter((s) => s.direction === side);
   const excluded = signals.filter((s) => isExcluded(s, side));
@@ -44,7 +47,7 @@ function Evidence({ id, side, signals, risk }: { id: string; side: Direction; si
       {counted.length > 0 && (
         <ul aria-label="개수에 센 신호" className={styles.counted}>
           {counted.map((s, i) => (
-            <li key={i}>{s.text}{s.near_zone === true && <span className={base.nearZoneBadge}>존 근처</span>}</li>
+            <li key={i}>{s.text}{isForbiddenException(s) && " (금지 예외)"}{s.near_zone === true && <span className={base.nearZoneBadge}>존 근처</span>}</li>
           ))}
         </ul>
       )}

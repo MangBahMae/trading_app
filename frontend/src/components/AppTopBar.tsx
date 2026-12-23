@@ -30,13 +30,14 @@ export function AppNav({ menu, onMenu }: { menu: Menu; onMenu: (menu: Menu) => v
 interface Props {
   left?: ReactNode;     // 화면별 제목/보조 정보 (스캐너: "BTCUSDT · 1D" + 데이터 범위)
   nav: ReactNode;       // <AppNav />
+  keepPhoneLayout?: boolean;  // 폰에서도 한 줄 배치를 유지 (주봉 화면)
   actions?: ReactNode;  // 화면별 오른쪽 동작 (스캐너: 새로고침 아이콘 버튼)
 }
 
-// 얇은 공용 상단 바: 왼쪽 정보 | 오른쪽 메뉴 탭 + 동작.
-export default function AppTopBar({ left, nav, actions }: Props) {
+// 얇은 공용 상단 바: 왼쪽 정보 | 오른쪽 메뉴 탭 + 동작. 폰에서는 [정보 + 동작] / [메뉴] 두 줄로 나눈다.
+export default function AppTopBar({ left, nav, actions, keepPhoneLayout }: Props) {
   return (
-    <header className={styles.bar}>
+    <header className={keepPhoneLayout ? styles.bar : `${styles.bar} ${styles.phoneRows}`}>
       <div className={styles.left}>{left}</div>
       <div className={styles.right}>
         {nav}

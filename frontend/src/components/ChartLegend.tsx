@@ -20,6 +20,7 @@ export function pickLegendCandle(
 }
 
 const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+const fmtShort = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });   // 폰: 한 줄에 맞게 정수로 (CSS가 바꿔 보여준다)
 
 function Eye({ open }: { open: boolean }) {
   return (
@@ -52,6 +53,7 @@ export function ExperimentControls({ toggles, children }: { toggles: LegendToggl
 
 interface Props {
   docked?: boolean;
+  dockedOnPhone?: boolean;   // 폰에서는 캔들을 가리지 않게 겹치지 않고 차트 위에 따로 놓는다
   candle: Candle | null;
   toggles: LegendToggle[];
   extra?: ReactNode; // 토글 줄 끝에 붙는 추가 컨트롤 (횡보 음영의 N/K 입력칸 등)
@@ -59,10 +61,10 @@ interface Props {
 
 // 차트 왼쪽 위에 겹쳐 놓는 범례: 1줄 시/고/저/종, 2줄 지표 토글(색 + 눈 아이콘).
 // 겹침 영역은 마우스를 통과시키고(차트 조작을 막지 않도록) 토글/입력칸만 클릭을 받는다.
-export default function ChartLegend({ candle, toggles, extra, docked }: Props) {
+export default function ChartLegend({ candle, toggles, extra, docked, dockedOnPhone }: Props) {
   const up = candle ? candle.close >= candle.open : true;
   return (
-    <div className={docked ? `${styles.legend} ${styles.docked}` : styles.legend}>
+    <div className={[styles.legend, docked && styles.docked, dockedOnPhone && styles.phoneDocked].filter(Boolean).join(" ")}>
       <div className={styles.ohlc} data-testid="chart-legend-ohlc">
         {candle ? (
           <>
@@ -71,7 +73,7 @@ export default function ChartLegend({ candle, toggles, extra, docked }: Props) {
               ([label, value]) => (
                 <span key={label} className={styles.field}>
                   <span className={styles.fieldLabel}>{label}</span>
-                  <span className={up ? styles.up : styles.down}>{fmt(value)}</span>
+                  <span className={up ? styles.up : styles.down} data-short={fmtShort(value)}>{fmt(value)}</span>
                 </span>
               ),
             )}

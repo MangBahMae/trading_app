@@ -78,6 +78,18 @@ describe("일봉 신호 패널", () => {
     expect(evidence()).toHaveTextContent(/^숏 위험 · 역배열·장대음봉$/);
   });
 
+  it("금지 단계에서도 센 신호에만 '(금지 예외)'를 붙인다", async () => {
+    const climax = (stage: RiskInfo["stage"], level: number): SignalItem =>
+      ({ text: "투매 소진 · 거래량 평소의 3.1배", direction: "long", risk: { side: "long", level, stage, conditions: [] } });
+    const items = () => within(evidence()!).getAllByRole("listitem").map((n) => n.textContent);
+    const { rerender } = render(<DailySignalPanel candle={candle}
+      signals={[climax("금지", 3), { ...blocked("도지 - 롱 금지", "long"), risk: { side: "long", level: 3, stage: "금지", conditions: [] } }]} />);
+    await userEvent.click(button(/롱 1/));
+    expect(items()).toEqual(["투매 소진 · 거래량 평소의 3.1배 (금지 예외)", "도지 - 롱 금지"]);
+    rerender(<DailySignalPanel candle={candle} signals={[climax("위험", 2)]} />);
+    expect(items()).toEqual(["투매 소진 · 거래량 평소의 3.1배"]);
+  });
+
   it("키보드(Tab, Enter, Space)로도 펼치고 접는다", async () => {
     const user = userEvent.setup();
     render(<DailySignalPanel candle={candle} signals={signals} risk={risk} />);
