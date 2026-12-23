@@ -11,7 +11,9 @@
   추세선 돌파는 대부분 두 번째 점 이후에 일어나서, 두 점 사이 선분만 평가하면 실제 돌파를 못 잡기 때문.
   그날의 선 가격은 두 점을 잇는 직선의 값(선형 보간/외삽).
 - 접근 상태가 여러 캔들 지속되면 매 캔들 반복 발생 (다른 임계값 조건들과 동일)
-- 방향 규칙은 수평선/추세선 공통:
+- 일봉 패널은 compute_line_side_signals()(전날/오늘 종가의 쪽 비교, line_side.py)만 쓴다. 위의 근접과 아래의
+  돌파/유지 중 규칙(compute_manual_line_signals / compute_manual_line_state_signals)은 꺼 둔 2층 엔진용으로 남겨 둔 것이다.
+- (옛 규칙) 방향은 수평선/추세선 공통:
     근접 -> 그날 시가가 선(추세선은 그날의 선 가격) 위면 지지 시험(매수 후보), 아래면 저항 시험(매도 후보)
     돌파 -> 종가 기준: 종가가 선 위로 새로 마감하면 상향 돌파(롱), 아래로 새로 마감하면 하향 이탈(숏),
             종가가 다시 선 반대쪽으로 돌아오거나 캔들이 다음 수평선에 닿으면 상태 종료
@@ -20,6 +22,7 @@ from pathlib import Path
 
 import pandas as pd
 
+import line_side
 from signal_types import Signal
 
 PROXIMITY_PCT = 0.001  # 0.1%
@@ -348,4 +351,26 @@ def compute_manual_line_state_signals(df: pd.DataFrame, lines: list) -> dict:
                 suffix = "진입" if day_idx == ev["trigger_index"] else "유지 중"
                 signals[day_idx].append(Signal(f"{label} {direction_label} {suffix}", direction, **ref))
 
+    return signals
+
+
+def compute_line_side_signals(df: pd.DataFrame, lines: list) -> dict:
+    """일봉 패널용 수평선/추세선 신호 - line_side.py의 규칙(전날 쪽 / 오늘 마감한 쪽).
+
+    df: open_time/close/low/high 컬럼을 가진 캔들 데이터프레임 (0-based 연속 인덱스)
+    lines: lines_store.list_lines()의 결과 (존은 건너뜀 - zone_signals.py)
+    반환: {row_index: [Signal("수평선 90,000 지지", "long"), ...]} - 선 하나에 하루 최대 1개.
+    추세선 신호에는 ref_id/ref_created_at을 남긴다(수평선은 null).
+    """
+    df = df.reset_index(drop=True)
+    signals = {i: [] for i in range(len(df))}
+    for line in lines:
+        if line["line_type"] not in ("horizontal", "trend"):
+            continue
+        label = line_label(line)
+        ref = _trend_ref(line) if line["line_type"] == "trend" else {}
+        for i, event in enumerate(line_side.classify_line_sides(df, _line_level_series(df, line))):
+            if event is not None:
+                text = f"{label} {line_side.EVENT_LABEL_KR[event]}"
+                signals[i].append(Signal(text, line_side.EVENT_DIRECTION[event], **ref))
     return signals

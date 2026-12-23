@@ -27,11 +27,11 @@ def test_daily_signals_match_the_golden_values(actual_summary, expected_summary)
 
 
 def test_golden_covers_every_signal_family_of_the_snapshot_lines(expected_summary):
-    """골든값 자체의 건전성: 스냅샷의 수평선/추세선/존이 각각 근접·돌파·유지 중(추세선은 오른쪽 연장 구간 포함)을 실제로 만든다."""
+    """골든값 자체의 건전성: 스냅샷의 수평선/추세선/존이 신호를 종류별로 실제로 만든다(선은 지지·저항·돌파·이탈)."""
     cats = expected_summary["by_category"]
     has = lambda *needles: any(all(n in c for n in needles) for c in cats)  # noqa: E731
-    assert has("수평선", "근접") and has("수평선", "진입") and has("수평선", "유지 중")
-    assert has("추세선", "근접") and has("추세선", "진입") and has("추세선", "유지 중")
+    for name in ("수평선", "추세선", "EMA50", "EMA200"):
+        assert all(has(name, kind) for kind in ("지지", "저항", "상향 돌파", "하향 이탈"))
     assert has("존", "반응") and has("존", "이탈") and has("존", "스윕")
     assert set(expected_summary["zone_signals_by_ref"]) == {"27", "28", "54"}
     assert expected_summary["manual_line_ids"] == [27, 28, 54, 9001, 9002]
@@ -59,6 +59,6 @@ def test_failure_message_notes_when_only_individual_signals_changed():
 def test_category_keeps_ema_names_but_masks_prices_and_dates():
     cat = golden_support.category
     assert cat("EMA50 상향 돌파") == "EMA50 상향 돌파" and cat("EMA200 지지") == "EMA200 지지"
-    assert cat("수평선 65,000 근접 - 지지 시험 (매수 후보)") == "수평선 # 근접 - 지지 시험 (매수 후보)"
-    assert cat("추세선 (2023-10-27 33,400 → 2023-11-14 34,800) 하향 이탈 (숏) 진입") == "추세선 (#-#-# # → #-#-# #) 하향 이탈 (숏) 진입"
+    assert cat("수평선 65,000 지지") == "수평선 # 지지"
+    assert cat("추세선 (2023-10-27 33,400 → 2023-11-14 34,800) 하향 이탈") == "추세선 (#-#-# # → #-#-# #) 하향 이탈"
     assert cat("도지 - 롱 무효 (장대 음봉 10/20)") == "도지 - 롱 무효 (장대 음봉 #/#)"

@@ -53,14 +53,13 @@ def test_snapshot_lines_are_listed_with_labels_and_make_every_kind_of_signal(cli
     texts = [(date, s) for date, v in data["signals"].items() for s in v]
 
     horizontal = [(d, s["text"]) for d, s in texts if s["text"].startswith("수평선")]
-    assert any("근접" in t for _, t in horizontal)
-    assert any(t.endswith("진입") for _, t in horizontal) and any(t.endswith("유지 중") for _, t in horizontal)
+    kinds = ("지지", "저항", "상향 돌파", "하향 이탈")
+    assert all(any(t.endswith(k) for _, t in horizontal) for k in kinds)
 
     trend = [(d, s) for d, s in texts if s["text"].startswith("추세선")]
     assert trend and all(s["ref_id"] == 9002 for _, s in trend)
-    assert any("근접" in s["text"] for d, s in trend if d > "2023-11-14")                  # 오른쪽 연장 구간(time2 이후) 근접 신호
-    assert any(s["text"].endswith("진입") for d, s in trend) and any(s["text"].endswith("유지 중") for d, s in trend)
-    assert min(d for d, _ in trend) >= "2023-10-27"                                         # time1 이전에는 신호가 없다
+    assert all(any(s["text"].endswith(k) for d, s in trend if d > "2023-11-14") for k in kinds)   # 오른쪽 연장 구간(time2 이후)
+    assert min(d for d, _ in trend) > "2023-10-27"                                          # time1 당일까지는 신호가 없다
 
     zone_refs = {s["ref_id"] for _, s in texts if s["source"] == "zone"}
     assert zone_refs == {27, 28, 54}
