@@ -69,6 +69,32 @@ class DashboardResponse(BaseModel):
     manual_lines: list[ManualLine]
 
 
+# --- 일봉 전용: 추세와 위험 단계. 주봉은 위 공용 스키마를 그대로 쓴다(주봉 응답에 필드가 늘지 않게 분리).
+class RiskInfo(BaseModel):
+    level: int = Field(ge=0, le=3)                       # 충족한 위험 조건 개수
+    stage: Literal["없음", "주의", "위험", "금지"]
+    conditions: list[str]                                # 충족한 조건 이름 (예: ["역배열", "장대음봉"])
+
+
+class SignalRisk(RiskInfo):
+    side: Literal["long", "short"]                       # 신호의 원래 방향 - 위험/금지로 빠져 reference가 된 신호도 남는다
+
+
+class DailySignalItem(SignalItem):
+    risk: SignalRisk | None = None                       # 원래부터 참고인 신호는 None
+
+
+class DailyRisk(BaseModel):
+    long: RiskInfo
+    short: RiskInfo
+
+
+class DailyDashboardResponse(DashboardResponse):
+    signals: dict[str, list[DailySignalItem]]
+    trend_by_date: dict[str, Literal["정배열", "역배열", "없음"]]
+    risk_by_date: dict[str, DailyRisk]
+
+
 class HorizontalLineRequest(BaseModel):
     price: float
 

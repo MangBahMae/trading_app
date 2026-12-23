@@ -160,5 +160,8 @@ def test_dashboard_response_has_no_old_line_or_ema_texts(seed_snapshot_db):
     data = dashboard.get_dashboard_data(force_refresh=True)
     mine = [s for v in data["signals"].values() for s in v if s["text"].startswith(LINE_OR_EMA)]
     assert mine and not [s["text"] for s in mine if OLD_LINE_OR_EMA_TEXT.search(s["text"])]
-    assert all(s["text"].endswith(tuple(line_side.EVENT_LABEL_KR.values())) for s in mine)
-    assert {s["direction"] for s in mine} == {"long", "short"}
+    # 금지 단계로 빠진 신호만 참고이고 뒤에 이유가 붙는다(test_trend_risk.py)
+    counted = [s for s in mine if s["direction"] != "reference"]
+    assert all(s["text"].endswith(tuple(line_side.EVENT_LABEL_KR.values())) for s in counted)
+    assert {s["direction"] for s in counted} == {"long", "short"}
+    assert all(s["risk"]["stage"] == "금지" for s in mine if s not in counted)

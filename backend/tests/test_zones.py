@@ -8,6 +8,7 @@
 
 실데이터 manual_lines.db는 건드리지 않는다 - lines_store.DB_PATH를 임시 파일로 바꿔서 쓴다.
 """
+import re
 import sqlite3
 import sys
 from pathlib import Path
@@ -232,8 +233,13 @@ def test_dashboard_existing_signals_unchanged_when_zone_exists(client):
     }
     non_zone = {d: v for d, v in non_zone.items() if v}
 
-    def judgement(signals):  # near_zone은 존 유무에 따라 달라지는 표시용 플래그라서 비교에서 뺀다(판정은 그대로여야 함)
-        return {d: [{k: x for k, x in s.items() if k != "near_zone"} for s in v] for d, v in signals.items()}
+    def judgement(signals):
+        """near_zone(표시용)과 위험 단계는 존에 따라 달라지므로 비교에서 뺀다(존 이탈/돌파도 위험 조건이다 - 2-7).
+        위험/금지로 빠진 신호는 원래 문구와 방향으로 되돌려서, 신호 자체의 판정이 그대로인지 본다."""
+        def original(s):
+            s = {k: x for k, x in s.items() if k not in ("near_zone", "risk")} | ({"direction": s["risk"]["side"]} if s["risk"] else {})
+            return s | {"text": re.sub(r" - [롱숏] (위험|금지) \(.*\)$", "", s["text"])}
+        return {d: [original(s) for s in v] for d, v in signals.items()}
 
     assert judgement(non_zone) == judgement(without_zone["signals"])
 
@@ -241,7 +247,7 @@ def test_dashboard_existing_signals_unchanged_when_zone_exists(client):
     assert zone_signals_out, "존이 실제 캔들과 겹치는데 존 신호가 하나도 없음"
     created = {ln["id"]: ln["created_at"] for ln in with_zone["manual_lines"] if ln["line_type"] == "zone"}
     for s in zone_signals_out:
-        assert s["direction"] == "reference" if s["text"].endswith("보합중") else s["direction"] in ("long", "short")
+        assert (s["risk"] is None and s["direction"] == "reference") if s["text"].endswith("보합중") else s["risk"]["side"] in ("long", "short")
         assert s["tier"] is None and s["evidence"] == []
         assert s["ref_id"] in zone_ids and s["ref_created_at"] == created[s["ref_id"]]
         assert s["text"].startswith("존 ")

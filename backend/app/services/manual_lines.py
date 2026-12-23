@@ -354,6 +354,11 @@ def compute_manual_line_state_signals(df: pd.DataFrame, lines: list) -> dict:
     return signals
 
 
+def line_level_series(df: pd.DataFrame, line: dict) -> list:
+    """날짜(행)별 선 가격(없는 날은 None) - 다른 모듈용 공개 이름. 값은 _line_level_series 그대로."""
+    return _line_level_series(df, line)
+
+
 def compute_line_side_signals(df: pd.DataFrame, lines: list) -> dict:
     """일봉 패널용 수평선/추세선 신호 - line_side.py의 규칙(전날 쪽 / 오늘 마감한 쪽).
 

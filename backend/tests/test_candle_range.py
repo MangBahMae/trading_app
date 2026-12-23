@@ -94,20 +94,15 @@ def test_only_the_day_of_the_shape_is_marked():
     assert run([BULL] * 19 + [doji(1085), BULL, BEAR]) == {19: ("고점 부근 도지", "short")}
 
 
-# --- 장대봉 무효 (기존 규칙 그대로)
+# --- 장대봉/급등락은 여기서 보지 않는다 (위험 단계가 센다 - test_trend_risk.py)
 BIG_BEAR = (1070, 1100, 1000, 1030)   # -3.7%
 BIG_BULL = (1030, 1100, 1000, 1070)   # +3.9%
 
 
-def test_big_candle_invalidates_only_the_opposite_direction_for_two_bars():
+def test_big_candles_no_longer_change_the_candle_signal():
     base = [BULL] * 18
-    assert run(base + [BIG_BEAR, doji(1015)])[19] == ("저점 부근 도지 - 롱 무효 (장대 음봉 01/19)", "reference")
-    assert run(base + [BIG_BULL, doji(1085)])[19] == ("고점 부근 도지 - 숏 무효 (장대 양봉 01/19)", "reference")
-    assert run(base + [BIG_BEAR, doji(1050)])[19] == ("음봉 뒤 도지 - 롱 무효 (장대 음봉 01/19)", "reference")
-    assert run(base + [BIG_BEAR, doji(1085)])[19] == ("고점 부근 도지", "short")
-    assert run(base + [BIG_BULL, doji(1015)])[19] == ("저점 부근 도지", "long")
-    assert run(base + [BIG_BEAR, BULL, doji(1015)])[20] == ("저점 부근 도지 - 롱 무효 (장대 음봉 01/19)", "reference")
-    assert run(base + [BIG_BEAR, BULL, BULL, doji(1015)])[21] == ("저점 부근 도지", "long")
+    assert run(base + [BIG_BEAR, doji(1015)])[19] == ("저점 부근 도지", "long")
+    assert run(base + [BIG_BULL, doji(1085)])[19] == ("고점 부근 도지", "short")
 
 
 def test_near_zone_does_not_change_the_decision():
@@ -121,22 +116,18 @@ def test_near_zone_does_not_change_the_decision():
 
 
 # --- 고정 일봉 전체
-def _cause(text):
-    return text.split("무효 (")[1].split(")")[0] if "무효 (" in text else None
-
-
-def test_invalidation_matches_the_original_rule_on_the_fixed_daily_data(frozen_daily_data):
-    """같은 날 같은 방향 신호가 옛 함수에도 있으면 무효 여부와 원인이 똑같아야 한다."""
-    old = candle_patterns.compute_candle_pattern_signals(frozen_daily_data)
-    new = candle_patterns.compute_candle_range_signals(frozen_daily_data)
-
-    def by_side(sigs):
-        return {("long" if s.direction == "long" or "롱 무효" in s.text else "short"): _cause(s.text)
-                for s in sigs if "고점/저점 아님" not in s.text}
-
-    pairs = [(by_side(old[i])[side], cause) for i in new for side, cause in by_side(new[i]).items() if side in by_side(old[i])]
-    assert len(pairs) > 100 and all(a == b for a, b in pairs)
-    assert any(a and "음봉" in a for a, _ in pairs) and any(a and "양봉" in a for a, _ in pairs)
+def test_opposite_move_causes_match_the_original_invalidation_rule(frozen_daily_data):
+    """옛 함수가 무효로 만든(또는 안 만든) 날과 원인이 opposite_move_causes와 똑같아야 한다."""
+    causes = {side: candle_patterns.opposite_move_causes(frozen_daily_data, side) for side in ("long", "short")}
+    checked = []
+    for i, sigs in candle_patterns.compute_candle_pattern_signals(frozen_daily_data).items():
+        for s in sigs:
+            if "고점/저점 아님" in s.text:
+                continue
+            side = "long" if s.direction == "long" or "롱 무효" in s.text else "short"
+            checked.append((s.text.split("무효 (")[1].split(")")[0] if "무효 (" in s.text else None, causes[side][i]))
+    assert len(checked) > 200 and all(a == b for a, b in checked)
+    assert any(a and "음봉" in a for a, _ in checked) and any(a and "양봉" in a for a, _ in checked)
 
 
 def test_shapes_are_unchanged_and_no_future_reference(frozen_daily_data):

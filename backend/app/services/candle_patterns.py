@@ -3,7 +3,7 @@
 10(고점스피닝탑)을 전부 폐기하고 대체하는 통합 모듈.
 
 일봉 패널은 compute_candle_range_signals()(맨 아래, docs/signal-redesign-spec.md 2-3: 최근 20일 범위 안의 위치)만 쓴다.
-모양 판정, near_zone, 장대봉 무효 기준은 아래 설명 그대로 같이 쓰고, 그 밖의 아래 규칙(고점 판정/다음 봉/참고 표시,
+모양 판정과 near_zone은 아래 설명 그대로 같이 쓰고, 장대봉/급등락 기준은 위험 단계(trend_risk.py)가 쓴다. 그 밖의 아래 규칙(고점 판정/다음 봉/무효/참고 표시,
 compute_candle_pattern_signals)은 꺼 둔 2층 엔진용으로 남겨 둔 옛 규칙이다.
 
 모양 판정 (모든 비율은 캔들 범위 = 고가 - 저가 대비, 기준값은 아래 상수):
@@ -416,6 +416,16 @@ def _suppress_cause(i: int, direction: str, op: list, cl: list, md: list, body_p
     return None
 
 
+def opposite_move_causes(df: pd.DataFrame, direction: str) -> list:
+    """행별로 direction("long"/"short")의 반대쪽 장대봉/급등락 원인 문구 또는 None (모양과 무관하게 모든 날).
+    위험 단계의 장대봉 조건(trend_risk.py)이 쓴다."""
+    df = df.reset_index(drop=True)
+    op, cl = df["open"].tolist(), df["close"].tolist()
+    md = df["open_time"].dt.strftime("%m/%d").tolist()
+    body_pct, surge = _body_pct(df), _surge_matches(df)
+    return [_suppress_cause(i, direction, op, cl, md, body_pct, surge) for i in range(len(df))]
+
+
 def classify_range_position(df: pd.DataFrame) -> list:
     """행별 (위치 문구, 방향) 또는 None - 모양과 무관하게 그날의 위치만 판정한다.
 
@@ -451,26 +461,18 @@ def compute_candle_range_signals(df: pd.DataFrame, zones: list | None = None) ->
     df: open_time/open/high/low/close/volume 컬럼을 가진 캔들 데이터프레임 (0-based 연속 인덱스)
     zones: lines_store.list_lines()의 결과. 넘기면 near_zone(True/False)을 채운다(표시용, 판정에는 영향 없음).
     반환: {row_index: [Signal("저점 부근 망치형", "long", next_bar=False), ...]}
-    장대봉/급등락 직후의 반대 방향 신호는 "저점 부근 망치형 - 롱 무효 (장대 음봉 10/20)"(reference, 카운트 제외)로 바뀐다.
+    장대봉/급등락 직후인지는 여기서 보지 않는다 - 위험 단계(trend_risk.py)가 다른 조건과 함께 센다.
     다음 봉 규칙이 없으므로 next_bar는 항상 False. 그날 마감까지의 값만 쓴다(미래 참조 없음)."""
     df = df.reset_index(drop=True)
     signals = {i: [] for i in range(len(df))}
     shapes = compute_candle_shape(df)["shape"].tolist()
     positions = classify_range_position(df)
     near_flags = _near_zone_flags(df, zones) if zones is not None else None
-    op, cl = df["open"].tolist(), df["close"].tolist()
-    md = df["open_time"].dt.strftime("%m/%d").tolist()
-    body_pct, surge = _body_pct(df), _surge_matches(df)
 
     for i, (shape, position) in enumerate(zip(shapes, positions, strict=True)):
         if shape is None or position is None:
             continue
         place, direction = position
-        text = f"{place} {PATTERN_LABEL_KR[shape]}"
-        cause = _suppress_cause(i, direction, op, cl, md, body_pct, surge)
-        if cause is not None:
-            text = f"{text} - {'롱' if direction == 'long' else '숏'} 무효 ({cause})"
-            direction = "reference"
         near = None if near_flags is None else near_flags[i]
-        signals[i].append(Signal(text, direction, near_zone=near, next_bar=False))
+        signals[i].append(Signal(f"{place} {PATTERN_LABEL_KR[shape]}", direction, near_zone=near, next_bar=False))
     return signals

@@ -2,7 +2,7 @@
 from fastapi import APIRouter, HTTPException, Query
 from requests import RequestException
 
-from app.schemas.dashboard import DashboardResponse
+from app.schemas.dashboard import DailyDashboardResponse, DashboardResponse
 from app.services import dashboard as svc
 from app.services import weekly as weekly_svc
 from data_fetcher import DailyPriceError
@@ -10,15 +10,15 @@ from data_fetcher import DailyPriceError
 router = APIRouter(prefix="/api", tags=["dashboard"])
 
 
-@router.get("/dashboard", response_model=DashboardResponse)
-def get_dashboard(refresh: bool = Query(False)) -> DashboardResponse:
+@router.get("/dashboard", response_model=DailyDashboardResponse)
+def get_dashboard(refresh: bool = Query(False)) -> DailyDashboardResponse:
     try:
         data = svc.get_dashboard_data(force_refresh=refresh)
     except DailyPriceError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except RequestException as exc:
         raise HTTPException(status_code=503, detail="거래소의 일봉 시세를 조회할 수 없습니다.") from exc
-    return DashboardResponse(**data)
+    return DailyDashboardResponse(**data)
 
 
 @router.get("/dashboard/weekly", response_model=DashboardResponse)

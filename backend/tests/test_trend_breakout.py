@@ -266,5 +266,7 @@ def test_dashboard_lists_trend_breakout_signals_with_ref(client):
     assert breakouts, "연장한 추세선을 실제 가격이 가로지르는 구간이 있어야 함"
     assert all(d >= "2023-01-01" for d, _ in breakouts)
     assert all(s["ref_id"] == trend_id and s["ref_created_at"] == created for _, s in breakouts)
-    assert {s["direction"] for _, s in breakouts} <= {"long", "short"}
-    assert all(s["text"].endswith((") 상향 돌파", ") 하향 이탈")) for _, s in breakouts)
+    counted = [s for _, s in breakouts if s["direction"] != "reference"]
+    assert counted and {s["direction"] for s in counted} <= {"long", "short"}
+    assert all(s["text"].endswith((") 상향 돌파", ") 하향 이탈")) for s in counted)
+    assert all(s["risk"]["stage"] == "금지" for _, s in breakouts if s["direction"] == "reference")

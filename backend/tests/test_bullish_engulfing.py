@@ -52,7 +52,8 @@ def test_no_future_reference_and_panel_connection(frozen_daily_data):
     for cut in (300, 700, 1200, 1761):
         assert bullish_engulfing.compute_bullish_engulfing_signals(df.iloc[:cut]) == {i: v for i, v in full.items() if i < cut}
     data = dashboard.get_dashboard_data(force_refresh=True)
-    shown = {d: [(s["text"], s["direction"]) for s in v if s["text"].startswith("장악형 상승")] for d, v in data["signals"].items()}
+    # 위험/금지로 빠진 신호는 원래 문구와 방향으로 되돌려 비교한다(위험 단계는 test_trend_risk.py)
+    shown = {d: [(s["text"].split(" - 롱 ")[0] + " - 롱 신호", s["risk"]["side"]) if s["risk"] else (s["text"], s["direction"]) for s in v if s["text"].startswith("장악형 상승")] for d, v in data["signals"].items()}
     dates = df["open_time"].dt.strftime("%Y-%m-%d")
     assert {d: v for d, v in shown.items() if v} == {dates[i]: [(s.text, s.direction) for s in v] for i, v in full.items()}
     assert len(full) > 10
