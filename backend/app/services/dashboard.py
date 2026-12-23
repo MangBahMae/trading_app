@@ -29,6 +29,7 @@ import manual_lines  # noqa: E402
 import candle_patterns  # noqa: E402
 import zone_signals  # noqa: E402
 import bullish_engulfing  # noqa: E402
+import selling_climax  # noqa: E402
 import market_state  # noqa: E402
 import feature_flags  # noqa: E402
 from config import SYMBOL, INTERVAL  # noqa: E402
@@ -65,7 +66,8 @@ def _get_base_data(force_refresh: bool = False):
 
 def get_dashboard_data(force_refresh: bool = False) -> dict:
     df, signals, divergence_markers = _get_base_data(force_refresh)
-    signals = pipeline.panel_signals_by_date(df, signals)
+    climax_signals = selling_climax.compute_selling_climax_signals(df)
+    signals = selling_climax.prefer_climax(pipeline.panel_signals_by_date(df, signals), climax_signals)
     bullish_engulfing_signals = bullish_engulfing.compute_bullish_engulfing_signals(df)
 
     lines = lines_store.list_lines(SYMBOL, INTERVAL, read_only=True)
@@ -83,6 +85,7 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
     for i in range(n):
         day_all = (
             signals.get(i, [])
+            + climax_signals.get(i, [])
             + bullish_engulfing_signals.get(i, [])
             + line_signals.get(i, [])
             + candle_pattern_signals.get(i, [])
