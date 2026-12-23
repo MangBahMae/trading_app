@@ -20,9 +20,9 @@
   color: var(--muted-color);
 }
 
-/* 폰: 상단 바 글자가 겹치지 않게 데이터 범위를 숨긴다 (일봉만 - 주봉 화면은 그대로) */
+/* 폰: 상단 바 글자가 겹치지 않게 데이터 범위를 숨긴다 */
 @media (max-width: 480px) {
-  .dailyCaption {
+  .dateRange {
     display: none;
   }
 }

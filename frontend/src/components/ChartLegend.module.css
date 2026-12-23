@@ -135,7 +135,7 @@
 
 /* 폰: 1줄 날짜와 시/고/저/종, 2줄 EMA/RSI 버튼. 켜짐/꺼짐은 눈 아이콘 대신 테두리와 글자 밝기로 구분한다 */
 @media (max-width: 480px) {
-  .phoneDocked {
+  .legend {
     position: relative;
     top: auto;
     left: auto;
@@ -144,7 +144,7 @@
     margin: 6px 6px 4px;
   }
 
-  .phoneDocked .ohlc {
+  .legend .ohlc {
     flex-wrap: nowrap;
     justify-content: space-between;
     gap: 4px;
@@ -152,24 +152,24 @@
     white-space: nowrap;
   }
 
-  .phoneDocked .field {
+  .legend .field {
     gap: 2px;
   }
 
-  .phoneDocked [data-short] {
+  .legend [data-short] {
     font-size: 0;
   }
 
-  .phoneDocked [data-short]::after {
+  .legend [data-short]::after {
     content: attr(data-short);
     font-size: 0.66rem;
   }
 
-  .phoneDocked .toggles {
+  .legend .toggles {
     gap: 3px;
   }
 
-  .phoneDocked .toggles > button {
+  .legend .toggles > button {
     flex: 1 1 auto;
     gap: 3px;
     font-size: 0.7rem;
@@ -179,11 +179,11 @@
     white-space: nowrap;
   }
 
-  .phoneDocked .toggles > button svg {
+  .legend .toggles > button svg {
     display: none;
   }
 
-  .phoneDocked .toggleOn {
+  .legend .toggleOn {
     border-color: var(--accent-color);
   }
 }

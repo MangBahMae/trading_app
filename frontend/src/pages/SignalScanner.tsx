@@ -328,13 +328,12 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
     <AppTopBar
       nav={nav}
       actions={refreshButton}
-      keepPhoneLayout={timeframe === "1W"}
       left={
         <>
           <span className={styles.symbol}>BTCUSDT · {timeframe}</span>
           <IntervalSwitch value={timeframe} onChange={switchTimeframe} />
           {data && (
-            <span className={timeframe === "1D" ? `${styles.caption} ${styles.dailyCaption}` : styles.caption} title="마지막으로 마감된 캔들까지만 반영">
+            <span className={`${styles.caption} ${styles.dateRange}`} title="마지막으로 마감된 캔들까지만 반영">
               데이터 범위: {data.date_range.min} ~ {data.date_range.max}
             </span>
           )}
@@ -432,7 +431,6 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
         <div className={styles.chartColumn}>
           <ChartArea
             dockLegend={overlayControls}
-            dockLegendOnPhone={timeframe === "1D"}
             candles={data.candles}
             selectedDate={selectedDate}
             toggles={overlayControls ? legendToggles.filter((toggle) => !toggle.experimental) : legendToggles}

@@ -63,7 +63,7 @@ cd frontend && npx tsc --noEmit -p . && npx vitest run && npm run build   # vite
 - **주봉**(`weekly_*.py`, `docs/weekly_signals.md`): 반전 캔들/장악형/매물소진/EMA20·50·200 터치, 주봉 전용 상수. 선/존은 일봉에서 그린 것을 **표시만**(주봉 신호엔 안 씀, 1W에서 그리기/편집/삭제 불가).
 - **일봉 신호 패널**(`DailySignalPanel.tsx`, `docs/signal-redesign-spec.md` 2-8): `현재 추세`와 `롱 n · 숏 n`만 보이고, 누른 쪽의 근거만 펼친다(날짜를 바꾸면 접힘). 서버에서 꺼 둔 실험 기능은 패널에 아무것도 안 그린다. 주봉은 옛 `SignalPanel.tsx`를 쓴다.
 - 화면: 상단 바 `1D / 1W`, 왼쪽 도구 막대, 차트 위 범례(OHLC + 지표 토글), 아래 기간 바(기본 "전체"), 오른쪽 신호 패널.
-- **폰 배치**(너비 480px 이하, 일봉만): 상단 바는 두 줄(데이터 범위 숨김), 범례는 차트 위 별도 두 줄. 주봉 화면은 사용자 요청으로 옛 배치 그대로 둔다(`keepPhoneLayout`, `dockLegendOnPhone`).
+- **폰 배치**(너비 480px 이하, 일봉/주봉 공통, CSS만): 상단 바는 두 줄(데이터 범위 숨김), 범례는 차트 위 별도 두 줄.
 
 ## 작업 방식 (사용자 선호)
 
