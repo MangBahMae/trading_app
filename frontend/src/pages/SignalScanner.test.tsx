@@ -19,11 +19,11 @@ import App from "../App";
 import { featureFlags } from "../featureFlags";
 
 vi.mock("../components/chart/TvChart", () => ({
-  default: (props: { marketStateBlocks?: unknown[]; readOnly?: boolean; barStepDays?: number; bars?: unknown[] }) => (
+  default: (props: { marketStateBlocks?: unknown[]; doublePatternFills?: unknown[]; readOnly?: boolean; barStepDays?: number; bars?: unknown[] }) => (
     <div
       data-testid="tv-chart-mock" data-market-blocks={props.marketStateBlocks?.length ?? -1}
       data-read-only={String(props.readOnly ?? false)} data-step-days={props.barStepDays ?? 1}
-      data-bars={props.bars?.length ?? 0}
+      data-bars={props.bars?.length ?? 0} data-double-fills={props.doublePatternFills?.length ?? -1}
     />
   ),
 }));
@@ -243,7 +243,15 @@ describe("1D / 1W 전환 (주봉)", () => {
     const dailyBars = Number(chart().getAttribute("data-bars"));
     expect(screen.getByRole("radio", { name: /추세선 그리기/ })).toBeEnabled();
     // 횡보 음영과 2층 실험 버튼은 숨겨 두었다(featureFlags.showExperimentButtons) - EMA/RSI만 남는다
-    expect(screen.getAllByRole("checkbox").map((el) => el.getAttribute("aria-label"))).toEqual(["EMA9", "EMA20", "EMA50", "EMA200", "RSI"]);
+    expect(screen.getAllByRole("checkbox").map((el) => el.getAttribute("aria-label"))).toEqual(["EMA9", "EMA20", "EMA50", "EMA200", "더블 패턴", "RSI"]);
+    // 더블 패턴 색칠은 처음부터 켜져 있고, 끄면 차트에서 사라진다. 주봉에는 버튼도 색칠도 없다.
+    const fills = () => Number(chart().getAttribute("data-double-fills"));
+    const allFills = fills();
+    expect(allFills).toBeGreaterThan(0);
+    await user.click(screen.getByRole("checkbox", { name: "더블 패턴" }));
+    expect(fills()).toBe(0);
+    await user.click(screen.getByRole("checkbox", { name: "더블 패턴" }));
+    expect(fills()).toBe(allFills);
 
     await user.click(screen.getByRole("radio", { name: "1W" }));
     await waitFor(() => expect(screen.getByText("BTCUSDT · 1W")).toBeInTheDocument(), { timeout: 10000 });
@@ -257,6 +265,8 @@ describe("1D / 1W 전환 (주봉)", () => {
     expect(screen.getByRole("radio", { name: /수평선 그리기/ })).toBeDisabled();
     expect(screen.getByRole("radio", { name: "캔들 선택" })).toBeEnabled();
     expect(screen.queryByRole("checkbox", { name: "횡보 음영" })).not.toBeInTheDocument();   // 일봉 전용 실험 기능
+    expect(screen.queryByRole("checkbox", { name: "더블 패턴" })).not.toBeInTheDocument();
+    expect(fills()).toBe(0);
     expect(screen.getByRole("checkbox", { name: "EMA200" })).toBeInTheDocument();             // EMA/RSI 토글은 그대로
     expect(screen.getByText(/주봉: 선\/존은 1D에서 그린 것을 표시만/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "삭제" })).not.toBeInTheDocument();           // 그은 선 관리에 삭제 버튼 없음

@@ -11,11 +11,12 @@ import {
   type SeriesMarker,
   type Time,
 } from "lightweight-charts";
-import type { DivergenceMarker, DrawMode, ManualLine, MarketStateBlock } from "../../types";
+import type { DivergenceMarker, DoublePatternFill, DrawMode, ManualLine, MarketStateBlock } from "../../types";
 import type { Bar } from "./chartLogic";
 import { THEME } from "./chartTheme";
 import { ZonePrimitive } from "./ZonePrimitive";
 import { MarketStatePrimitive } from "./MarketStatePrimitive";
+import { DoublePatternPrimitive } from "./DoublePatternPrimitive";
 import { StructurePrimitive, VOLUME_TOP_WITH_ANNOTATIONS } from "./StructurePrimitive";
 import { currentStructure, focusStructure, STRUCTURE_NAMES, STRUCTURE_STAGES, type StructureSnapshot } from "./structureOverlay";
 import structureStyles from "./StructureOverlay.module.css";
@@ -106,6 +107,7 @@ interface TvChartProps {
   divMarkerColors: Record<string, string>;
   // 시장 상태 횡보 구간 배경 음영(신호 아님). 빈 배열이면 아무것도 안 그린다(토글 OFF).
   marketStateBlocks: MarketStateBlock[];
+  doublePatternFills: DoublePatternFill[];
   structureOverlay?: StructureSnapshot | null;
   showStructureNeckline?: boolean;
   drawMode: DrawMode;
@@ -140,7 +142,7 @@ interface TvChartProps {
 export default function TvChart({
   bars, selectedDate, height, emaSeries, rsiSeries, divergenceMarkers,
   structureOverlay, showStructureNeckline = true,
-  divMarkerColors, marketStateBlocks, drawMode, readOnly = false, barStepDays = 1, lines, onSelectDate, onAddHorizontalLine, onAddTrendLine, onAddZone,
+  divMarkerColors, marketStateBlocks, doublePatternFills, drawMode, readOnly = false, barStepDays = 1, lines, onSelectDate, onAddHorizontalLine, onAddTrendLine, onAddZone,
   onFinishDrawing, onDeleteLine, onUpdateZone, onUpdateTrend, onCrosshairDate,
 }: TvChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -172,6 +174,7 @@ export default function TvChart({
   const pendingZonePointRef = useRef<{ time: string; price: number } | null>(null);
   const trendPrimitivesRef = useRef<TrendLinePrimitive[]>([]);
   const marketStateRef = useRef<MarketStatePrimitive | null>(null);
+  const doublePatternRef = useRef<DoublePatternPrimitive | null>(null);
   const barIndexRef = useRef<BarIndex>(makeBarIndex([]));
   const readOnlyRef = useRef(readOnly);
   readOnlyRef.current = readOnly;
@@ -300,6 +303,11 @@ export default function TvChart({
     const marketState = new MarketStatePrimitive();
     candleSeries.attachPrimitive(marketState);
     marketStateRef.current = marketState;
+
+    // 완성된 더블바텀/더블탑 색칠 - 위와 같은 방식.
+    const doublePattern = new DoublePatternPrimitive();
+    candleSeries.attachPrimitive(doublePattern);
+    doublePatternRef.current = doublePattern;
 
     // 미리보기(고무줄) 프리미티브 - 그리는 중인 도형을 마우스를 따라 보여준다.
     const preview = new PreviewPrimitive();
@@ -702,6 +710,7 @@ export default function TvChart({
       previewRef.current?.clear(); // 미리보기 잔상 제거(StrictMode 재마운트 포함)
       previewRef.current = null;
       marketStateRef.current = null;
+      doublePatternRef.current = null;
       chart.remove();
       chartRef.current = null;
       // 지워진 차트에 속한 시리즈 참조가 남으면 StrictMode 재마운트 때 새 차트에
@@ -740,6 +749,7 @@ export default function TvChart({
     const axis = axisFor(chart, barIndexRef.current);
     previewRef.current?.setAxis(axis);
     marketStateRef.current?.setData(marketStateBlocks, axis);
+    doublePatternRef.current?.setData(doublePatternFills, bars);
 
     if (bars.length > 0) {
       firstBarTimeRef.current = bars[0].time;
@@ -907,7 +917,7 @@ export default function TvChart({
       chart.timeScale().fitContent();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bars, selectedDate, emaSeries, rsiSeries, divergenceMarkers, divMarkerColors, marketStateBlocks, drawMode, readOnly, barStepDays, lines, selectedLineId]);
+  }, [bars, selectedDate, emaSeries, rsiSeries, divergenceMarkers, divMarkerColors, marketStateBlocks, doublePatternFills, drawMode, readOnly, barStepDays, lines, selectedLineId]);
 
   // 선택 사건/넥라인만 바꾸면 캔들·수동 도형은 그대로 두고 이 프리미티브만 교체한다.
   useEffect(() => {

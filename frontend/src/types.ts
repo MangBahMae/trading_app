@@ -132,12 +132,22 @@ export interface ManualLine {
   label: string;
 }
 
+// 완성된 더블바텀(long)/더블탑(short)의 차트 색칠 구간
+export interface DoublePatternFill {
+  side: Direction;
+  start: string;
+  end: string;
+  neckline: number;   // 완성선
+}
+
 export interface DashboardResponse {
   candles: Candle[];
   date_range: DateRange;
   signals: Record<string, SignalItem[]>;
   trend_by_date?: Record<string, TrendName>;                    // 일봉만
   risk_by_date?: Record<string, Record<Direction, RiskInfo>>;   // 일봉만
+  double_pattern_by_date?: Record<string, Partial<Record<Direction, string>>>;   // 일봉만: 표시 문구(개수 제외)
+  double_pattern_fills?: DoublePatternFill[];                   // 일봉만
   divergence_markers: DivergenceMarker[];
   manual_lines: ManualLine[];
 }

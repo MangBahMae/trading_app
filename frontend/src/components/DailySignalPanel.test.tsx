@@ -90,6 +90,19 @@ describe("일봉 신호 패널", () => {
     expect(items()).toEqual(["투매 소진 · 거래량 평소의 3.1배"]);
   });
 
+  it("더블 패턴 문구는 센 신호 바로 아래에 자기 방향에만 나오고 개수는 그대로다", async () => {
+    const pattern = { long: "더블바텀 만드는 중 · 저점 40,833 · 완성선 51,100", short: "더블탑 완성 · 완성선 90,000" };
+    const { rerender } = render(<DailySignalPanel candle={candle} signals={signals} risk={risk} doublePattern={pattern} />);
+    await userEvent.click(button(/롱 2/));
+    const rows = Array.from(evidence()!.querySelectorAll("p, li, :scope > div > div")).map((n) => n.textContent);
+    expect(rows.slice(2, 5)).toEqual(["음봉 뒤 도지존 근처", pattern.long, "개수에서 뺀 신호"]);
+    expect(evidence()).not.toHaveTextContent("더블탑");
+    rerender(<DailySignalPanel candle={candle} signals={[]} doublePattern={{ short: pattern.short }} />);
+    expect(evidence()).toHaveTextContent(/^신호 없음$/);
+    await userEvent.click(button(/숏 0/));
+    expect(evidence()).toHaveTextContent(/^더블탑 완성 · 완성선 90,000$/);
+  });
+
   it("키보드(Tab, Enter, Space)로도 펼치고 접는다", async () => {
     const user = userEvent.setup();
     render(<DailySignalPanel candle={candle} signals={signals} risk={risk} />);

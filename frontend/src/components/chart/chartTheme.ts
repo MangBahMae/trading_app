@@ -37,6 +37,10 @@ export const THEME = {
     above: { fill: "rgba(239, 83, 80, 0.18)", border: "rgba(239, 83, 80, 0.85)" },
     inside: { fill: "rgba(245, 190, 40, 0.22)", border: "rgba(214, 158, 0, 0.9)" },
   },
+  doublePattern: {
+    long: { fill: "rgba(38, 166, 154, 0.15)", line: "rgba(38, 166, 154, 0.9)" },
+    short: { fill: "rgba(239, 83, 80, 0.15)", line: "rgba(239, 83, 80, 0.9)" },
+  },
   marketState: { A: "rgba(160, 160, 160, 0.16)", BC: "rgba(66, 133, 244, 0.18)" },
 
   preview: {

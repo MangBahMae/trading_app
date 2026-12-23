@@ -31,6 +31,7 @@ import zone_signals  # noqa: E402
 import bullish_engulfing  # noqa: E402
 import selling_climax  # noqa: E402
 import trend_risk  # noqa: E402
+import double_pattern  # noqa: E402
 import market_state  # noqa: E402
 import feature_flags  # noqa: E402
 from config import SYMBOL, INTERVAL  # noqa: E402
@@ -112,6 +113,8 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
                 for s, side in day_all
             ]
 
+    double_patterns = double_pattern.compute_double_patterns(df)   # 표시 전용 - signals와 섞지 않는다(개수 제외)
+
     candle_cols = ["open", "high", "low", "close", "volume"] + EMA_COLS + ["rsi"]
     candles = []
     for row in df.itertuples():
@@ -129,6 +132,8 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
         "signals": signals_by_date,
         "trend_by_date": dict(zip(dates, trend_risk.compute_trend(df), strict=True)),
         "risk_by_date": risk_by_date,
+        "double_pattern_by_date": {dates[i]: texts for i, texts in sorted(double_pattern.pattern_texts(double_patterns).items())},
+        "double_pattern_fills": double_pattern.chart_fills(double_patterns, df["close"].tolist(), dates),
         "divergence_markers": divergence_markers,
         "manual_lines": lines,
     }

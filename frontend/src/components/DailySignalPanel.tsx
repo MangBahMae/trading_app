@@ -12,6 +12,7 @@ interface Props {
   signals: SignalItem[];
   trend?: TrendName;
   risk?: Record<Direction, RiskInfo>;
+  doublePattern?: Partial<Record<Direction, string>>;   // 더블바텀(롱)/더블탑(숏) 문구 - 개수에 안 들어간다
   marketState?: MarketStateRow | null;
   marketStateParams?: { n: number; k: number } | null;
   children?: ReactNode;   // 켜 둔 실험 기능 패널 - 기본 화면 아래에 붙는다
@@ -29,12 +30,14 @@ const isExcluded = (s: SignalItem, side: Direction) =>
 // 금지 단계인데도 개수에 센 신호(투매 소진). 화면에만 덧붙이고 서버 문구는 그대로다.
 const isForbiddenException = (s: SignalItem) => s.risk?.stage === "금지" && s.direction === s.risk.side;
 
-function Evidence({ id, side, signals, risk }: { id: string; side: Direction; signals: SignalItem[]; risk?: RiskInfo }) {
+function Evidence({ id, side, signals, risk, pattern }: {
+  id: string; side: Direction; signals: SignalItem[]; risk?: RiskInfo; pattern?: string;
+}) {
   const counted = signals.filter((s) => s.direction === side);
   const excluded = signals.filter((s) => isExcluded(s, side));
   const inside = signals.filter(isInsideZone);
   const hasRisk = risk !== undefined && risk.level >= 1;
-  const nothing = !hasRisk && counted.length + excluded.length + inside.length === 0;
+  const nothing = !hasRisk && !pattern && counted.length + excluded.length + inside.length === 0;
 
   return (
     <div id={id} role="region" aria-label={`${SIDE_LABEL[side]} 근거`} className={styles.evidence} data-side={side}>
@@ -51,6 +54,7 @@ function Evidence({ id, side, signals, risk }: { id: string; side: Direction; si
           ))}
         </ul>
       )}
+      {pattern && <p className={styles.pattern}>{pattern}</p>}
       {excluded.length > 0 && (
         <div className={styles.muted}>
           <div className={styles.mutedTitle}>개수에서 뺀 신호</div>
@@ -65,7 +69,7 @@ function Evidence({ id, side, signals, risk }: { id: string; side: Direction; si
 }
 
 // 날짜를 key로 받아서, 다른 날짜를 고르면 펼친 상태가 처음(둘 다 접힘)으로 돌아간다.
-function SignalCounts({ signals, risk }: Pick<Props, "signals" | "risk">) {
+function SignalCounts({ signals, risk, doublePattern }: Pick<Props, "signals" | "risk" | "doublePattern">) {
   const [open, setOpen] = useState<Direction | null>(null);
   const evidenceId = useId();
   return (
@@ -87,12 +91,12 @@ function SignalCounts({ signals, risk }: Pick<Props, "signals" | "risk">) {
           </span>
         ))}
       </div>
-      {open && <Evidence id={evidenceId} side={open} signals={signals} risk={risk?.[open]} />}
+      {open && <Evidence id={evidenceId} side={open} signals={signals} risk={risk?.[open]} pattern={doublePattern?.[open]} />}
     </>
   );
 }
 
-export default function DailySignalPanel({ candle, signals, trend, risk, marketState = null, marketStateParams = null, children }: Props) {
+export default function DailySignalPanel({ candle, signals, trend, risk, doublePattern, marketState = null, marketStateParams = null, children }: Props) {
   if (!candle) {
     return (
       <div className={base.panel}>
@@ -106,7 +110,7 @@ export default function DailySignalPanel({ candle, signals, trend, risk, marketS
       <h2>신호</h2>
       <div><strong>{candle.date}</strong></div>
       <div className={styles.trend}>현재 추세: <strong>{trend ?? "-"}</strong></div>
-      <SignalCounts key={candle.date} signals={signals} risk={risk} />
+      <SignalCounts key={candle.date} signals={signals} risk={risk} doublePattern={doublePattern} />
       {marketState && <div className={styles.extra}><MarketStateBox row={marketState} params={marketStateParams} /></div>}
       {children}
     </div>
