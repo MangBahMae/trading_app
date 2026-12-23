@@ -111,6 +111,19 @@ export function zoneHorizontalSpan(
   return [Math.min(x1, x2), Math.max(x1, x2)];
 }
 
+// 주봉처럼 여러 날을 묶은 봉에서는 시작과 끝이 같은 캔들에 들어가 폭이 0이 될 수 있다. 그때는 그 캔들
+// 한 칸 너비로 넓혀서 보이게 한다. 일봉(stepDays 1)은 그대로 둔다.
+export function widenWithinBar(
+  span: [number, number], time2: string, stepDays: number, dateToX: (date: string) => number | null,
+): [number, number] {
+  if (stepDays === 1 || span[0] !== span[1]) return span;
+  const next = addDays(time2, stepDays);
+  const xn = next === null ? null : dateToX(next);
+  if (xn === null) return span;
+  const half = Math.abs(xn - span[1]) / 2;
+  return [span[0] - half, span[1] + half];
+}
+
 // --- 시장 상태(횡보) 배경 음영 - 색/가로 범위 결정 순수 로직 (캔버스 없이 테스트 가능) ---
 
 // 신호가 아니라 보기용 음영이다. A(EMA 꼬임)는 회색, BC(간격 축소 + 9 교차)는 연한 파랑 -
@@ -205,6 +218,21 @@ export function trendRayPixels(
   if (xb === null || yb === null) return null;
   // 옛 행처럼 time1 > time2로 저장돼도 이른 쪽 점부터 시작한다(백엔드 _trend_start와 같다)
   return xa <= xb ? extendToRight(xa, ya, xb, yb, rightX) : extendToRight(xb, yb, xa, ya, rightX);
+}
+
+// 주봉에서 두 점이 같은 캔들에 들어가면 x가 같아져 기울기가 사라진다. 그때는 원래 기울기로 한 칸 뒤의
+// 가격을 구해 두 번째 점으로 쓴다. 일봉(stepDays 1)과 같은 날 추세선(수평)은 그대로 둔다.
+export function trendAcrossBars(
+  t: TrendSpec, stepDays: number, dateToX: (date: string) => number | null,
+): TrendSpec {
+  if (stepDays === 1 || t.time1 === t.time2 || dateToX(t.time1) !== dateToX(t.time2)) return t;
+  const first = t.time1 < t.time2 ? { time: t.time1, price: t.price1 } : { time: t.time2, price: t.price2 };
+  const next = addDays(first.time, stepDays);
+  if (next === null) return t;
+  return {
+    time1: first.time, price1: first.price,
+    time2: next, price2: trendPriceAt(t.time1, t.price1, t.time2, t.price2, next),
+  };
 }
 
 // 미리보기용: 화면 좌표 두 점의 반직선(왼쪽 점에서 시작). 같은 x면 수평.

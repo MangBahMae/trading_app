@@ -2,7 +2,7 @@ import type {
   ISeriesApi, ISeriesPrimitive, ISeriesPrimitivePaneRenderer, ISeriesPrimitivePaneView,
   SeriesAttachedParameter, SeriesType, Time,
 } from "lightweight-charts";
-import { trendHandlePoints, trendRayPixels, type TrendSpec } from "./chartLogic";
+import { trendAcrossBars, trendHandlePoints, trendRayPixels, type TrendSpec } from "./chartLogic";
 import { THEME } from "./chartTheme";
 import type { TimeAxis } from "./timeAxis";
 
@@ -64,7 +64,7 @@ export class TrendLinePrimitive implements ISeriesPrimitive<Time> {
 
     target.useMediaCoordinateSpace(({ context, mediaSize }) => {
       const priceToY = (p: number) => series.priceToCoordinate(p);
-      const seg = trendRayPixels(spec, axis.dateToX, priceToY, mediaSize.width);
+      const seg = trendRayPixels(trendAcrossBars(spec, axis.stepDays, axis.dateToX), axis.dateToX, priceToY, mediaSize.width);
       if (!seg) return;
 
       context.strokeStyle = spec.selected ? THEME.trendLineSelected : THEME.trendLine;

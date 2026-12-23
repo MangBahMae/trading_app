@@ -200,6 +200,25 @@ describe("주봉(칸 = 7일) 시간축", () => {
     expect(logicalToDate(daily, 3)).toBe("2026-10-08");
   });
 
+  it("dateToX는 월요일이 아닌 날짜를 그 날이 들어 있는 주봉 캔들에 맞춘다(항상 정수 인덱스)", () => {
+    // 실제 차트처럼 정수가 아닌 인덱스에는 0을 돌려주는 가짜 시간축
+    const axis = createTimeAxis(idx, {
+      logicalToCoordinate: (l) => (Number.isInteger(l) ? 100 + 20 * l : 0), coordinateToLogical: () => null,
+    });
+    expect(axis.dateToX("2026-10-12")).toBe(120);    // 월요일
+    expect(axis.dateToX("2026-10-15")).toBe(120);    // 목요일
+    expect(axis.dateToX("2026-10-18")).toBe(120);    // 일요일도 같은 주
+    expect(axis.dateToX("2026-10-25")).toBe(140);    // 마지막 캔들 주의 일요일
+    expect(axis.dateToX("2026-10-28")).toBe(160);    // 미래 주
+    expect(axis.dateToX("2026-10-04")).toBe(80);     // 첫 캔들 바로 앞 주의 일요일
+  });
+
+  it("일봉은 맞추지 않고 그대로 변환한다", () => {
+    const gappy = makeBarIndex(["2026-01-01", "2026-01-03"]);
+    const axis = createTimeAxis(gappy, { logicalToCoordinate: (l) => 10 * l, coordinateToLogical: () => null });
+    expect(axis.dateToX("2026-01-02")).toBe(5);
+  });
+
   it("createTimeAxis로 미래 날짜 <-> x 변환도 7일 칸을 따른다", () => {
     const axis = createTimeAxis(idx, { logicalToCoordinate: (l) => 100 + 20 * l, coordinateToLogical: (x) => (x - 100) / 20 });
     expect(axis.dateToX("2026-10-26")).toBe(160);

@@ -4,7 +4,7 @@ import {
   cornerPoint, hitTestShapes, hitTestTrendHandle, hitTestZoneHandle, nearestOnSegment, oppositeCorner,
   otherTrendHandle, sameTrend, sameZone, toDateString, trendFromPoints, trendHandlePoints, trendPoint,
   trendRayPixels, rayFromScreenPoints, trendVisibleGeom, zoneColorKind, zoneFromCorners, zoneHorizontalSpan, zoneIsDegenerate,
-  zoneRectPixels, type HitCoords, type ShapeLine, type ZoneGeom,
+  zoneRectPixels, type HitCoords, type ShapeLine, type ZoneGeom, trendAcrossBars, widenWithinBar,
 } from "./chartLogic";
 import { createTimeAxis, makeBarIndex } from "./timeAxis";
 
@@ -425,5 +425,37 @@ describe("marketStateBlockSpan (횡보 배경 음영의 가로 범위)", () => {
 
   it("A / BC 음영 색이 서로 달라 구분된다", () => {
     expect(MARKET_STATE_COLORS.A).not.toBe(MARKET_STATE_COLORS.BC);
+  });
+});
+
+describe("주봉에서 시작과 끝이 같은 캔들에 들어갈 때", () => {
+  // 월요일 2026-10-05가 x=100, 한 주에 20px. 그 주 안의 날짜는 모두 같은 x
+  const weekX = (date: string) =>
+    100 + 20 * Math.floor((Date.parse(date) - Date.parse("2026-10-05")) / (7 * 86_400_000));
+
+  it("존은 그 캔들 한 칸 너비로 그린다", () => {
+    const span = zoneHorizontalSpan("2026-10-06", "2026-10-09", "2026-10-05", weekX)!;
+    expect(span).toEqual([100, 100]);
+    expect(widenWithinBar(span, "2026-10-09", 7, weekX)).toEqual([90, 110]);
+  });
+
+  it("폭이 있는 존과 일봉은 그대로다", () => {
+    expect(widenWithinBar([100, 140], "2026-10-20", 7, weekX)).toEqual([100, 140]);
+    expect(widenWithinBar([100, 100], "2026-10-09", 1, weekX)).toEqual([100, 100]);
+  });
+
+  it("추세선은 원래 기울기를 유지한다(저장 순서가 뒤바뀐 옛 행도)", () => {
+    const expected = { time1: "2026-10-06", price1: 100, time2: "2026-10-13", price2: 170 };   // 하루 10
+    expect(trendAcrossBars({ time1: "2026-10-06", price1: 100, time2: "2026-10-09", price2: 130 }, 7, weekX)).toEqual(expected);
+    expect(trendAcrossBars({ time1: "2026-10-09", price1: 130, time2: "2026-10-06", price2: 100 }, 7, weekX)).toEqual(expected);
+  });
+
+  it("다른 캔들에 있는 추세선, 같은 날 추세선, 일봉은 그대로다", () => {
+    const wide = { time1: "2026-10-06", price1: 100, time2: "2026-10-20", price2: 130 };
+    const sameDay = { time1: "2026-10-06", price1: 100, time2: "2026-10-06", price2: 130 };
+    const short = { time1: "2026-10-06", price1: 100, time2: "2026-10-09", price2: 130 };
+    expect(trendAcrossBars(wide, 7, weekX)).toBe(wide);
+    expect(trendAcrossBars(sameDay, 7, weekX)).toBe(sameDay);
+    expect(trendAcrossBars(short, 1, weekX)).toBe(short);
   });
 });
