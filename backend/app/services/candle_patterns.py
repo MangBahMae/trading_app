@@ -2,6 +2,10 @@
 캔들패턴 4종 (도지/망치형/역망치형) - 롱/숏 각각. 신호2(일반도지)/9(고점도지)/
 10(고점스피닝탑)을 전부 폐기하고 대체하는 통합 모듈.
 
+일봉 패널은 compute_candle_range_signals()(맨 아래, docs/signal-redesign-spec.md 2-3: 최근 20일 범위 안의 위치)만 쓴다.
+모양 판정, near_zone, 장대봉 무효 기준은 아래 설명 그대로 같이 쓰고, 그 밖의 아래 규칙(고점 판정/다음 봉/참고 표시,
+compute_candle_pattern_signals)은 꺼 둔 2층 엔진용으로 남겨 둔 옛 규칙이다.
+
 모양 판정 (모든 비율은 캔들 범위 = 고가 - 저가 대비, 기준값은 아래 상수):
     몸통비율 = |종가-시가| / 범위, 위꼬리비율 = 위꼬리 / 범위, 아래꼬리비율 = 아래꼬리 / 범위
     망치형:   몸통비율 <= 35%  AND 위꼬리비율 <= 10%  AND 아래꼬리 >= 몸통 x 2
@@ -85,6 +89,11 @@ POSITION_LOOKBACK_N = 10
 LOW_PREV_BEAR_MIN_PCT = 0.0
 # 미사용: True면 예전 롱 판정(몸통 신저점 저점 캔들 + 다음 봉 규칙)을 쓰고 위 직전 음봉 규칙은 건너뛴다.
 USE_BODY_NEW_LOW_FOR_LONG = False
+
+# 일봉 패널의 위치 판정(compute_candle_range_signals) - 검증 전 시작값
+RANGE_LOOKBACK_DAYS = 20   # 위치를 재는 최고가~최저가 기간(오늘 포함)
+RANGE_LOW_MAX = 0.25       # 위치가 이 값 이하면 저점 부근(롱)
+RANGE_HIGH_MIN = 0.75      # 위치가 이 값 이상이면 고점 부근(숏)
 
 # 장대봉/급등락 무효
 BIG_CANDLE_MIN_PCT = 3.5     # 장대봉: 몸통 변화율 |종가-시가|/시가*100 이 이 값 이상
@@ -388,4 +397,80 @@ def compute_candle_pattern_signals(
         if not emitted and feature_flags.ENABLE_CANDLE_REFERENCE:
             signals[i].append(Signal(f"{label} - {REFERENCE_SUFFIX}", "reference", near_zone=near, next_bar=False))
 
+    return signals
+
+
+def _suppress_cause(i: int, direction: str, op: list, cl: list, md: list, body_pct: list, surge: dict) -> str | None:
+    """i번째 캔들의 롱/숏 신호를 무효로 만드는 원인 문구(없으면 None). compute_candle_pattern_signals 안의 규칙과 같다:
+    직전 BIG_CANDLE_SUPPRESS_BARS봉 안의 장대봉(가까운 것부터)을 먼저, 그다음 급등락을 본다.
+    롱은 하락 원인(장대 음봉/급락), 숏은 상승 원인(장대 양봉/급등)만 막는다."""
+    up = direction == "short"
+    for j in range(i - 1, max(i - BIG_CANDLE_SUPPRESS_BARS, 0) - 1, -1):
+        if body_pct[j] >= BIG_CANDLE_MIN_PCT and (cl[j] > op[j] if up else cl[j] < op[j]):
+            return f"장대 {'양봉' if up else '음봉'} {md[j]}"
+    for j in range(i, i - BIG_CANDLE_SUPPRESS_BARS, -1):
+        matches = surge["up" if up else "down"].get(j)
+        if matches:
+            window = matches[0][0]
+            return f"{'급등' if up else '급락'} {window}봉 {md[j - window]}~{md[j - 1]}"
+    return None
+
+
+def classify_range_position(df: pd.DataFrame) -> list:
+    """행별 (위치 문구, 방향) 또는 None - 모양과 무관하게 그날의 위치만 판정한다.
+
+    위치 = (오늘 종가 - 최저가) / (최고가 - 최저가), 최고가/최저가는 오늘을 포함한 최근 RANGE_LOOKBACK_DAYS일.
+      RANGE_LOW_MAX 이하 -> ("저점 부근", 롱), RANGE_HIGH_MIN 이상 -> ("고점 부근", 숏)
+      그 사이 -> 직전 캔들의 반대 방향: ("음봉 뒤", 롱) / ("양봉 뒤", 숏), 직전 시가 == 종가면 None
+    기간이 안 채워진 날과 최고가 == 최저가인 날은 None."""
+    highest = df["high"].rolling(RANGE_LOOKBACK_DAYS).max().tolist()
+    lowest = df["low"].rolling(RANGE_LOOKBACK_DAYS).min().tolist()
+    op, cl = df["open"].tolist(), df["close"].tolist()
+    out = []
+    for i in range(len(df)):
+        if i < RANGE_LOOKBACK_DAYS - 1 or highest[i] == lowest[i]:
+            out.append(None)
+            continue
+        position = (cl[i] - lowest[i]) / (highest[i] - lowest[i])
+        if position <= RANGE_LOW_MAX:
+            out.append(("저점 부근", "long"))
+        elif position >= RANGE_HIGH_MIN:
+            out.append(("고점 부근", "short"))
+        elif cl[i - 1] < op[i - 1]:
+            out.append(("음봉 뒤", "long"))
+        elif cl[i - 1] > op[i - 1]:
+            out.append(("양봉 뒤", "short"))
+        else:
+            out.append(None)
+    return out
+
+
+def compute_candle_range_signals(df: pd.DataFrame, zones: list | None = None) -> dict:
+    """일봉 패널용 도지/망치형/역망치형 신호 - 모양이 나온 그날에만, 하루 최대 1개.
+
+    df: open_time/open/high/low/close/volume 컬럼을 가진 캔들 데이터프레임 (0-based 연속 인덱스)
+    zones: lines_store.list_lines()의 결과. 넘기면 near_zone(True/False)을 채운다(표시용, 판정에는 영향 없음).
+    반환: {row_index: [Signal("저점 부근 망치형", "long", next_bar=False), ...]}
+    장대봉/급등락 직후의 반대 방향 신호는 "저점 부근 망치형 - 롱 무효 (장대 음봉 10/20)"(reference, 카운트 제외)로 바뀐다.
+    다음 봉 규칙이 없으므로 next_bar는 항상 False. 그날 마감까지의 값만 쓴다(미래 참조 없음)."""
+    df = df.reset_index(drop=True)
+    signals = {i: [] for i in range(len(df))}
+    shapes = compute_candle_shape(df)["shape"].tolist()
+    positions = classify_range_position(df)
+    near_flags = _near_zone_flags(df, zones) if zones is not None else None
+    op, cl = df["open"].tolist(), df["close"].tolist()
+    md = df["open_time"].dt.strftime("%m/%d").tolist()
+    body_pct, surge = _body_pct(df), _surge_matches(df)
+
+    for i, (shape, position) in enumerate(zip(shapes, positions, strict=True)):
+        if shape is None or position is None:
+            continue
+        place, direction = position
+        text = f"{place} {PATTERN_LABEL_KR[shape]}"
+        cause = _suppress_cause(i, direction, op, cl, md, body_pct, surge)
+        if cause is not None:
+            text = f"{text} - {'롱' if direction == 'long' else '숏'} 무효 ({cause})"
+            direction = "reference"
+        near = None if near_flags is None else near_flags[i]
+        signals[i].append(Signal(text, direction, near_zone=near, next_bar=False))
     return signals

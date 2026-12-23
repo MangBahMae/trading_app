@@ -353,19 +353,15 @@ def client(tmp_path, monkeypatch):
     return TestClient(app)
 
 
-def test_dashboard_exposes_next_bar_only_on_candle_pattern_signals(client, monkeypatch):
-    monkeypatch.setattr(feature_flags, "ENABLE_CANDLE_REFERENCE", True)
+def test_dashboard_candle_signals_have_no_next_bar_and_no_reference_texts(client):
     data = client.get("/api/dashboard").json()
     items = [s for v in data["signals"].values() for s in v]
-    candle = [s for s in items if s["text"].split(" - ")[0] in ("도지", "망치형", "역망치형")]
+    candle = [s for s in items if s["text"].split(" - ")[0].endswith(("도지", "망치형"))]
     other = [s for s in items if s not in candle]
     assert candle and other
-    assert all(s["next_bar"] in (True, False) for s in candle)
-    assert any(s["next_bar"] for s in candle) and not all(s["next_bar"] for s in candle)
+    assert all(s["next_bar"] is False for s in candle)
     assert all(s["next_bar"] is None for s in other)
-    assert all(s["text"].endswith("(다음 봉)") == s["next_bar"] for s in candle)
-    refs = [s for s in candle if "참고" in s["text"]]
-    assert refs and all(s["text"].endswith("참고 (고점/저점 아님)") and s["direction"] == "reference" for s in refs)
+    assert not [s["text"] for s in items if "다음 봉" in s["text"] or "고점/저점 아님" in s["text"] or "후보" in s["text"]]
     invalid = [s for s in candle if " 무효 (" in s["text"]]
-    assert invalid and all(s["direction"] == "reference" for s in invalid)
+    assert all((s["direction"] == "reference") == (s in invalid) for s in candle)
     assert {s["text"].split(" - ")[1].startswith("롱") for s in invalid} == {True, False}      # 롱 무효 / 숏 무효 둘 다

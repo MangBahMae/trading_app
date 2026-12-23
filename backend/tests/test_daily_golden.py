@@ -35,7 +35,9 @@ def test_golden_covers_every_signal_family_of_the_snapshot_lines(expected_summar
     assert all(has("존 ", kind) for kind in ("지지", "저항", "상향 돌파", "하향 이탈", "보합중"))
     assert set(expected_summary["zone_signals_by_ref"]) == {"27", "28", "54"}
     assert expected_summary["manual_line_ids"] == [27, 28, 54, 9001, 9002]
-    assert expected_summary["near_zone"]["true"] > 0 and expected_summary["next_bar_true"] > 0
+    assert expected_summary["near_zone"]["true"] > 0 and expected_summary["next_bar_true"] == 0   # 다음 봉 규칙은 없앴다
+    assert all(has(place, shape) for place in ("저점 부근", "고점 부근", "음봉 뒤", "양봉 뒤") for shape in ("도지", "망치형"))
+    assert has("롱 무효") and has("숏 무효") and not has("고점/저점 아님")
 
 
 def test_failure_message_shows_which_item_changed_from_what_to_what():
