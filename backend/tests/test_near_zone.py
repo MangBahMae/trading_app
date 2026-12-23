@@ -105,7 +105,7 @@ def test_dashboard_exposes_near_zone_only_on_candle_pattern_signals(client):
                                          "price2": 60000.0})
     data = client.get("/api/dashboard").json()
     items = [s for v in data["signals"].values() for s in v]
-    candle = [s for s in items if s["text"].split(" - ")[0] in ("도지", "망치형", "역망치형")]
+    candle = [s for s in items if s["text"].split(" - ")[0].endswith(("도지", "망치형"))]
     other = [s for s in items if s not in candle]
     assert candle and other
     assert all(s["near_zone"] in (True, False) for s in candle)

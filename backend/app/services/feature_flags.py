@@ -22,6 +22,7 @@ ENABLE_DIVERGENCE_MARKERS = False
 # 캔들에 "{모양} - 참고 (고점/저점 아님)"을 내는 표시. 같은 캔들에 신호가 났으면 내지 않는다.
 # 위치 판정을 새 방식으로 바꿀 때 한 번 껐다가 다시 켰다(False로 두면 신호 안 되는 모양 캔들은 아무것도 안 낸다).
 # candle_patterns.py가 `feature_flags.ENABLE_CANDLE_REFERENCE`로 읽는다.
+# 일봉 패널은 이 표시가 없는 compute_candle_range_signals를 쓰므로, 이 플래그는 보존된 옛 함수에만 영향을 준다.
 ENABLE_CANDLE_REFERENCE = True
 
 # 기본 OFF인 독립 실험 API. 기존 신호에는 합산하지 않는다.
