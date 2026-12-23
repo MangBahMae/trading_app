@@ -77,6 +77,11 @@
   color: var(--warning-text);
 }
 
+/* 개수에 안 들어가는 표시라 롱/숏 색을 쓰지 않는다 */
+.pattern {
+  margin: 0;
+}
+
 .muted {
   color: var(--muted-color);
   font-size: 0.85rem;

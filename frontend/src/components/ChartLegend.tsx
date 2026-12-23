@@ -19,6 +19,7 @@ export function pickLegendCandle(
   return byDate(hoverDate) ?? byDate(selectedDate) ?? candles[candles.length - 1] ?? null;
 }
 
+const ONE_PHONE_ROW = 5;   // 폰에서 버튼을 줄이지 않고 한 줄에 넣을 수 있는 개수
 const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 const fmtShort = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });   // 폰: 한 줄에 맞게 정수로 (CSS가 바꿔 보여준다)
 
@@ -82,7 +83,7 @@ export default function ChartLegend({ candle, toggles, extra, docked }: Props) {
           <span className={styles.fieldLabel}>-</span>
         )}
       </div>
-      <div className={styles.toggles}>
+      <div className={toggles.length > ONE_PHONE_ROW ? `${styles.toggles} ${styles.manyToggles}` : styles.toggles}>
         {toggles.map((toggle) => <LegendButton key={toggle.key} toggle={toggle} />)}
         {extra}
       </div>

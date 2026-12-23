@@ -179,6 +179,21 @@
     white-space: nowrap;
   }
 
+  /* 버튼이 많으면(일봉) 색 표시를 글자 아래 밑줄로 옮겨 360px에서도 한 줄에 들어가게 한다 */
+  .legend .manyToggles > button {
+    position: relative;
+    padding: 2px;
+  }
+
+  .legend .manyToggles > button .swatch {
+    position: absolute;
+    bottom: 4px;
+    left: 6px;
+    right: 6px;
+    width: auto;
+    height: 2px;
+  }
+
   .legend .toggles > button svg {
     display: none;
   }

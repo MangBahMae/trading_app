@@ -89,10 +89,20 @@ class DailyRisk(BaseModel):
     short: RiskInfo
 
 
+class DoublePatternFill(BaseModel):
+    """완성된 더블바텀(long)/더블탑(short)의 차트 색칠 구간."""
+    side: Literal["long", "short"]
+    start: str
+    end: str                                             # 완성된 날
+    neckline: float                                      # 완성선
+
+
 class DailyDashboardResponse(DashboardResponse):
     signals: dict[str, list[DailySignalItem]]
     trend_by_date: dict[str, Literal["정배열", "역배열", "없음"]]
     risk_by_date: dict[str, DailyRisk]
+    double_pattern_by_date: dict[str, dict[Literal["long", "short"], str]]   # 표시 문구 - 신호 개수와 무관
+    double_pattern_fills: list[DoublePatternFill]
 
 
 class HorizontalLineRequest(BaseModel):

@@ -60,6 +60,7 @@ cd frontend && npx tsc --noEmit -p . && npx vitest run && npm run build   # vite
 - **투매 소진**(`selling_climax.py`, 패널 전용): 전날 장대음봉(3.5%) + 오늘 몸통 70% 이하 + 거래량 80% 이상이면 롱. 거래량 배수는 문구일 뿐 조건이 아니다. 같은 날 매물소진 롱은 패널에서 뺀다.
 - **추세와 위험 단계**(`trend_risk.py`, 패널 전용, `docs/signal-redesign-spec.md` 2-6/2-7): 정배열/역배열은 신호가 아니라 `trend_by_date` 값. 롱은 역배열 / 장대음봉(2봉) / 지지 붕괴(2봉, 되찾으면 해제) 충족 개수로 주의·위험·금지(숏은 반대).
   위험(2개)은 도지류·장악형, 금지(3개)는 투매 소진 외 전부를 참고로 바꿔 개수에서 뺀다. 세는 신호의 문구는 그대로 두고 `signals[].risk`, `risk_by_date`로 내려준다. 주봉 응답 스키마에는 이 필드가 없다.
+- **더블바텀·더블탑**(`double_pattern.py`, 패널/차트 표시 전용, `docs/signal-redesign-spec.md` 2-7b): 신호가 아니라 `double_pattern_by_date`(근거 문구)와 `double_pattern_fills`(완성된 것의 차트 색칠)로 내려주고 개수에 넣지 않는다. 꺼 둔 엔진의 `double_top.py`, `chart_structure.py`와는 별개다.
 - **주봉**(`weekly_*.py`, `docs/weekly_signals.md`): 반전 캔들/장악형/매물소진/EMA20·50·200 터치, 주봉 전용 상수. 선/존은 일봉에서 그린 것을 **표시만**(주봉 신호엔 안 씀, 1W에서 그리기/편집/삭제 불가).
 - **일봉 신호 패널**(`DailySignalPanel.tsx`, `docs/signal-redesign-spec.md` 2-8): `현재 추세`와 `롱 n · 숏 n`만 보이고, 누른 쪽의 근거만 펼친다(날짜를 바꾸면 접힘). 서버에서 꺼 둔 실험 기능은 패널에 아무것도 안 그린다. 주봉은 옛 `SignalPanel.tsx`를 쓴다.
 - 화면: 상단 바 `1D / 1W`, 왼쪽 도구 막대, 차트 위 범례(OHLC + 지표 토글), 아래 기간 바(기본 "전체"), 오른쪽 신호 패널.
