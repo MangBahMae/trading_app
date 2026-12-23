@@ -95,8 +95,17 @@ export interface TimeScaleLike {
 export interface TimeAxis {
   firstDate: string | null;  // 표시 중인 첫/마지막 캔들 날짜
   lastDate: string | null;
+  stepDays: number;          // 캔들 한 칸이 나타내는 일수 (일봉 1, 주봉 7)
   dateToX: (date: string) => number | null;
   xToDate: (x: number) => string | null;
+}
+
+// 여러 날을 묶은 봉(주봉)에서는 날짜를 그 날이 들어 있는 캔들에 맞춘다. 차트의 logicalToCoordinate는
+// 정수가 아닌 인덱스에 0(왼쪽 끝)을 돌려주므로 보간한 소수 인덱스를 그대로 넘기면 안 된다.
+// 일봉은 날짜마다 캔들이 있어 그대로 둔다.
+function barLogical(index: BarIndex, date: string): number | null {
+  const logical = dateToLogical(index, date);
+  return logical === null || index.stepDays === 1 ? logical : Math.floor(logical);
 }
 
 export function createTimeAxis(index: BarIndex, scale: TimeScaleLike): TimeAxis {
@@ -104,8 +113,9 @@ export function createTimeAxis(index: BarIndex, scale: TimeScaleLike): TimeAxis 
   return {
     firstDate: n > 0 ? index.dates[0] : null,
     lastDate: n > 0 ? index.dates[n - 1] : null,
+    stepDays: index.stepDays,
     dateToX: (date) => {
-      const logical = dateToLogical(index, date);
+      const logical = barLogical(index, date);
       return logical === null ? null : scale.logicalToCoordinate(logical);
     },
     xToDate: (x) => {

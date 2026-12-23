@@ -2,7 +2,7 @@ import type {
   IChartApi, ISeriesApi, ISeriesPrimitive, ISeriesPrimitivePaneRenderer, ISeriesPrimitivePaneView,
   SeriesAttachedParameter, SeriesType, Time,
 } from "lightweight-charts";
-import { ZONE_COLORS, zoneColorKind, zoneHorizontalSpan, type ZoneGeom } from "./chartLogic";
+import { widenWithinBar, ZONE_COLORS, zoneColorKind, zoneHorizontalSpan, type ZoneGeom } from "./chartLogic";
 import { THEME } from "./chartTheme";
 import type { TimeAxis } from "./timeAxis";
 
@@ -86,7 +86,7 @@ export class ZonePrimitive implements ISeriesPrimitive<Time> {
       const span = zoneHorizontalSpan(spec.time1, spec.time2, ctx.axis.firstDate, ctx.axis.dateToX);
       if (!span) return;
 
-      const [x1, x2] = span;
+      const [x1, x2] = widenWithinBar(span, spec.time2, ctx.axis.stepDays, ctx.axis.dateToX);
       const y = Math.min(yTop, yBottom);
       const h = Math.abs(yBottom - yTop);
       const color = ZONE_COLORS[zoneColorKind(spec.top, spec.bottom, ctx.lastClose)];
