@@ -73,6 +73,15 @@ export interface DateRange {
   max: string;
 }
 
+// 일봉 전용: 추세와 위험 단계 (주봉 응답에는 없다)
+export type TrendName = "정배열" | "역배열" | "없음";
+
+export interface RiskInfo {
+  level: number;               // 충족한 위험 조건 개수 0~3
+  stage: "없음" | "주의" | "위험" | "금지";
+  conditions: string[];
+}
+
 export interface SignalItem {
   text: string;
   direction: SignalDirection;
@@ -87,6 +96,8 @@ export interface SignalItem {
   near_zone?: boolean | null;
   // 캔들 패턴 신호만: 고점/저점 캔들의 다음 봉(t+1)에서 난 신호면 true(텍스트에도 "(다음 봉)"이 붙는다), 당일 신호면 false
   next_bar?: boolean | null;
+  // 일봉만: 위험 단계와 원래 방향(side). 위험/금지로 빠져 reference가 된 신호에도 남는다. 원래부터 참고인 신호는 null.
+  risk?: (RiskInfo & { side: Direction }) | null;
 }
 
 // 봉 간격: 1D 일봉 / 1W 주봉 (상단 바 전환)
@@ -125,6 +136,8 @@ export interface DashboardResponse {
   candles: Candle[];
   date_range: DateRange;
   signals: Record<string, SignalItem[]>;
+  trend_by_date?: Record<string, TrendName>;                    // 일봉만
+  risk_by_date?: Record<string, Record<Direction, RiskInfo>>;   // 일봉만
   divergence_markers: DivergenceMarker[];
   manual_lines: ManualLine[];
 }

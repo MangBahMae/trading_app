@@ -28,11 +28,11 @@ describe("급락 대응 실제 API → 기존 패널", () => {
     await user.click(screen.getByRole("checkbox", { name: "급락 대응 · 실험" }));
     await waitFor(() => expect(fetchSpy.mock.calls.some(([url]) => String(url).includes("/api/rapid-drop?date=2023-06-11"))).toBe(true));
     await waitFor(() => expect(screen.queryByText("선택한 날짜의 급락 대응을 불러오는 중...")).not.toBeInTheDocument(), { timeout: 10000 });
-    const panel = screen.getByTestId("rapid-drop-panel");
-    expect(panel.querySelector('[role="alert"]')).toBeNull();
-    if (!expected.enabled) {
-      expect(panel).toHaveTextContent("서버에서 급락 대응 실험 기능이 꺼져 있습니다.");
+    if (!expected.enabled) {   // 서버에서 꺼 둔 기능은 패널에 아무것도 안 나온다
+      expect(screen.queryByTestId("rapid-drop-panel")).not.toBeInTheDocument();
     } else {
+      const panel = screen.getByTestId("rapid-drop-panel");
+      expect(panel.querySelector('[role="alert"]')).toBeNull();
       const summary = screen.getByTestId("rapid-drop-summary");
       expect(summary).toHaveTextContent(expected.summary.title);
       if (expected.summary.caution) expect(summary).not.toHaveTextContent(expected.summary.caution);

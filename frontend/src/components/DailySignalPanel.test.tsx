@@ -1,0 +1,94 @@
+// 일봉 신호 패널(설계 문서 2-8): 추세 한 줄 + 롱/숏 개수, 누르면 그쪽 근거만 펼친다. props만으로 렌더하므로 백엔드가 필요 없다.
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import DailySignalPanel from "./DailySignalPanel";
+import type { Candle, Direction, RiskInfo, SignalItem } from "../types";
+
+const candle: Candle = {
+  date: "2026-02-01", open: 100, high: 110, low: 90, close: 105, volume: 1,
+  ema9: null, ema20: null, ema50: null, ema200: null, rsi: null,
+};
+const none: RiskInfo = { level: 0, stage: "없음", conditions: [] };
+const danger: RiskInfo = { level: 2, stage: "위험", conditions: ["역배열", "장대음봉"] };
+const counted = (text: string, side: Direction, more: Partial<SignalItem> = {}): SignalItem =>
+  ({ text, direction: side, risk: { side, ...none }, ...more });
+const blocked = (text: string, side: Direction): SignalItem => ({ text, direction: "reference", risk: { side, ...danger } });
+const inside: SignalItem = { text: "존 1~2 보합중", direction: "reference", source: "zone", risk: null };
+
+const signals: SignalItem[] = [
+  inside,
+  blocked("저점 부근 도지 - 롱 위험 (역배열·장대음봉)", "long"),
+  counted("EMA50 지지", "long"),
+  counted("음봉 뒤 도지", "long", { near_zone: true }),
+  counted("EMA200 저항", "short"),
+  { text: "장악형 상승 - 롱 신호 (급락 구간 - 카운트 제외)", direction: "reference", risk: null },
+  { text: "장악형 하락 - 숏 신호 (시세분출 구간 - 카운트 제외)", direction: "reference", risk: null },
+  { text: "다른 참고 신호", direction: "reference", risk: null },
+];
+const risk = { long: danger, short: none };
+const button = (name: RegExp) => screen.getByRole("button", { name });
+const evidence = () => screen.queryByRole("region", { name: /근거$/ });
+
+describe("일봉 신호 패널", () => {
+  it("처음에는 날짜, 추세, 롱/숏 개수만 보인다", () => {
+    render(<DailySignalPanel candle={candle} signals={signals} trend="역배열" risk={risk} />);
+    expect(screen.getByTestId("daily-signal-panel")).toHaveTextContent(/^신호2026-02-01현재 추세: 역배열롱 2·숏 1$/);
+    expect(button(/롱/)).toHaveAttribute("aria-expanded", "false");
+    expect(button(/숏/)).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("롱 근거는 위험 단계, 센 신호, 뺀 신호, 보합중 순서이고 다른 참고와 숏은 없다", async () => {
+    render(<DailySignalPanel candle={candle} signals={signals} trend="역배열" risk={risk} />);
+    await userEvent.click(button(/롱/));
+    expect(Array.from(evidence()!.querySelectorAll("p, li, :scope > div > div")).map((n) => n.textContent)).toEqual([
+      "롱 위험 · 역배열·장대음봉", "EMA50 지지", "음봉 뒤 도지존 근처", "개수에서 뺀 신호",
+      "저점 부근 도지 - 롱 위험 (역배열·장대음봉)", "장악형 상승 - 롱 신호 (급락 구간 - 카운트 제외)", "존 1~2 보합중",
+    ]);
+  });
+
+  it("한 번에 하나만 펼치고, 다시 누르면 접힌다. 숏 쪽은 숏 근거와 보합중만", async () => {
+    render(<DailySignalPanel candle={candle} signals={signals} trend="역배열" risk={risk} />);
+    await userEvent.click(button(/롱/));
+    await userEvent.click(button(/숏/));
+    expect(button(/롱/)).toHaveAttribute("aria-expanded", "false");
+    expect(button(/숏/)).toHaveAttribute("aria-expanded", "true");
+    expect(within(evidence()!).getAllByRole("listitem").map((n) => n.textContent)).toEqual([
+      "EMA200 저항", "장악형 하락 - 숏 신호 (시세분출 구간 - 카운트 제외)", "존 1~2 보합중",
+    ]);
+    expect(evidence()).not.toHaveTextContent("숏 없음");   // 0단계면 위험 줄이 없다
+    await userEvent.click(button(/숏/));
+    expect(evidence()).toBeNull();
+  });
+
+  it("다른 날짜를 고르면 접히고, 같은 날짜의 데이터 갱신에는 그대로 있는다", async () => {
+    const { rerender } = render(<DailySignalPanel candle={candle} signals={signals} risk={risk} />);
+    await userEvent.click(button(/롱/));
+    rerender(<DailySignalPanel candle={{ ...candle }} signals={[...signals]} risk={risk} />);
+    expect(evidence()).not.toBeNull();
+    rerender(<DailySignalPanel candle={{ ...candle, date: "2026-02-02" }} signals={signals} risk={risk} />);
+    expect(evidence()).toBeNull();
+  });
+
+  it("0개여도 누를 수 있고, 보여줄 게 없으면 '신호 없음'", async () => {
+    render(<DailySignalPanel candle={candle} signals={[]} trend="없음" risk={{ long: none, short: danger }} />);
+    await userEvent.click(button(/롱 0/));
+    expect(evidence()).toHaveTextContent(/^신호 없음$/);
+    await userEvent.click(button(/숏 0/));   // 위험 단계 줄이 있으면 보여줄 게 있는 것이다
+    expect(evidence()).toHaveTextContent(/^숏 위험 · 역배열·장대음봉$/);
+  });
+
+  it("키보드(Tab, Enter, Space)로도 펼치고 접는다", async () => {
+    const user = userEvent.setup();
+    render(<DailySignalPanel candle={candle} signals={signals} risk={risk} />);
+    await user.tab();
+    expect(button(/롱/)).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(evidence()).toHaveAccessibleName("롱 근거");
+    await user.tab();
+    await user.keyboard(" ");
+    expect(evidence()).toHaveAccessibleName("숏 근거");
+    await user.keyboard(" ");
+    expect(evidence()).toBeNull();
+  });
+});

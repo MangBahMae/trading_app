@@ -45,26 +45,22 @@ describe("신호 스캐너 화면", () => {
     render(<App />);
     await waitForLatestDate();
 
-    // 통합 탭 기본 진입 - 롱/숏 건수 메트릭이 숫자로 표시된다
-    // "롱"이라는 텍스트는 탭 버튼과 메트릭 라벨 둘 다에 있어 getAllByText로
-    // 받고, 버튼이 아닌(메트릭 라벨) 쪽의 부모(.metric)에서 숫자를 확인한다.
-    const longTexts = screen.getAllByText("롱");
-    const longLabel = longTexts.find((el) => el.tagName !== "BUTTON");
-    expect(longLabel?.parentElement).toHaveTextContent(/\d+/);
+    // 기본 화면은 날짜 아래에 추세 한 줄과 롱/숏 개수뿐이다
+    expect(screen.getByTestId("daily-signal-panel"))
+      .toHaveTextContent(/^신호\d{4}-\d{2}-\d{2}현재 추세: (정배열|역배열|없음)롱 \d+·숏 \d+$/);
   });
 
-  it("숏 탭을 누르면 통합 탭의 건수 메트릭이 사라지고 숏 신호 목록(없으면 안내)이 뜬다", async () => {
+  it("숏을 누르면 숏 근거(없으면 신호 없음)가 펼쳐지고 다시 누르면 접힌다", async () => {
     const user = userEvent.setup();
     render(<App />);
 
     await waitForLatestDate();
 
-    await user.click(screen.getByRole("button", { name: "숏" }));
-    // 그날 숏 신호가 있는지는 데이터에 따라 달라서(매일 바뀜) 목록 또는 안내문 중 하나가 보이면 된다.
-    const hasEmptyMessage = screen.queryByText("이 날짜에 숏 신호가 없습니다.") !== null;
-    const hasShortList = document.querySelectorAll("ul li").length > 0;
-    expect(hasEmptyMessage || hasShortList).toBe(true);
-    expect(screen.queryAllByText("롱").some((el) => el.tagName !== "BUTTON")).toBe(false);
+    // 그날 숏 신호가 있는지는 데이터에 따라 달라서(매일 바뀜) 내용이 비어 있지 않은지만 본다.
+    await user.click(screen.getByRole("button", { name: /^숏 \d+$/ }));
+    expect(screen.getByRole("region", { name: "숏 근거" })).not.toBeEmptyDOMElement();
+    await user.click(screen.getByRole("button", { name: /^숏 \d+$/ }));
+    expect(screen.queryByRole("region", { name: "숏 근거" })).not.toBeInTheDocument();
   });
 
   it("표시 기간/드로우 모드/EMA·RSI 체크박스가 정상 토글된다", async () => {
@@ -278,6 +274,8 @@ describe("1D / 1W 전환 (주봉)", () => {
     const caption = screen.getByText(/데이터 범위:/).textContent ?? "";
     const weeklyLast = /~\s*(\d{4}-\d{2}-\d{2})/.exec(caption)?.[1] as string;
     expect(weeklyLast <= dailyLast).toBe(true);
+    expect(screen.queryByTestId("daily-signal-panel")).not.toBeInTheDocument();       // 주봉은 옛 패널(통합/롱/숏 탭) 그대로
+    expect(screen.getByRole("button", { name: "통합" })).toBeInTheDocument();
     expect((await screen.findAllByText(weeklyLast)).length).toBeGreaterThan(0);       // 주봉의 마지막 주가 패널에 선택돼 있다
     // 패널의 신호 문구는 전부 주봉 신호("주봉 ...")다 - 일봉 신호 문구가 섞여 나오지 않는다
     const texts = Array.from(document.querySelectorAll("ul li")).map((li) => li.textContent ?? "");
