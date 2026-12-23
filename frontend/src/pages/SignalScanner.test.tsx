@@ -16,6 +16,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
+import { featureFlags } from "../featureFlags";
 
 vi.mock("../components/chart/TvChart", () => ({
   default: (props: { marketStateBlocks?: unknown[]; readOnly?: boolean; barStepDays?: number; bars?: unknown[] }) => (
@@ -123,6 +124,9 @@ describe("신호 스캐너 화면", () => {
 
   // 시장 상태(횡보 음영)는 실험 단계라 기본 OFF다 - 켜기 전에는 요청도, 음영도, 상태 박스도, N/K 입력칸도 없다.
   describe("시장 상태(횡보 음영, 신호 아님) - 실험 단계, 기본 OFF", () => {
+    beforeEach(() => { featureFlags.showExperimentButtons = true; });   // 버튼은 숨겨 두었다
+    afterEach(() => { featureFlags.showExperimentButtons = false; });
+
     const marketStateRequests = () =>
       vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes("/api/market-state")).length;
 
@@ -238,7 +242,8 @@ describe("1D / 1W 전환 (주봉)", () => {
     expect(chart()).toHaveAttribute("data-step-days", "1");
     const dailyBars = Number(chart().getAttribute("data-bars"));
     expect(screen.getByRole("radio", { name: /추세선 그리기/ })).toBeEnabled();
-    expect(screen.getByRole("checkbox", { name: "횡보 음영" })).toBeInTheDocument();
+    // 횡보 음영과 2층 실험 버튼은 숨겨 두었다(featureFlags.showExperimentButtons) - EMA/RSI만 남는다
+    expect(screen.getAllByRole("checkbox").map((el) => el.getAttribute("aria-label"))).toEqual(["EMA9", "EMA20", "EMA50", "EMA200", "RSI"]);
 
     await user.click(screen.getByRole("radio", { name: "1W" }));
     await waitFor(() => expect(screen.getByText("BTCUSDT · 1W")).toBeInTheDocument(), { timeout: 10000 });
@@ -262,7 +267,7 @@ describe("1D / 1W 전환 (주봉)", () => {
     expect(chart()).toHaveAttribute("data-step-days", "1");
     expect(Number(chart().getAttribute("data-bars"))).toBe(dailyBars);
     expect(screen.getByRole("radio", { name: /추세선 그리기/ })).toBeEnabled();
-    expect(screen.getByRole("checkbox", { name: "횡보 음영" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "횡보 음영" })).not.toBeInTheDocument();
   });
 
   it("1W 패널에는 주봉 신호만 나오고, 일봉/주봉이 선택한 날짜를 따로 들고 있다", async () => {

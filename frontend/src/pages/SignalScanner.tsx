@@ -14,6 +14,7 @@ import { useDayExperiment } from "../hooks/useDayExperiment";
 import { useExpectedDay } from "../hooks/useExpectedDay";
 import { useRapidDrop } from "../hooks/useRapidDrop";
 import { useServerOff } from "../hooks/useServerOff";
+import { featureFlags } from "../featureFlags";
 import NumberInput from "../components/NumberInput";
 import type { EmaSeriesConfig } from "../components/chart/TvChart";
 import { THEME } from "../components/chart/chartTheme";
@@ -332,7 +333,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
           <span className={styles.symbol}>BTCUSDT · {timeframe}</span>
           <IntervalSwitch value={timeframe} onChange={switchTimeframe} />
           {data && (
-            <span className={styles.caption} title="마지막으로 마감된 캔들까지만 반영">
+            <span className={`${styles.caption} ${styles.dateRange}`} title="마지막으로 마감된 캔들까지만 반영">
               데이터 범위: {data.date_range.min} ~ {data.date_range.max}
             </span>
           )}
@@ -356,6 +357,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
   const displayed = showStructures ? explicit ?? options.find((item) => item.active && item.representative)
     ?? options.find((item) => item.active) : undefined;
 
+  const experimentButtons = timeframe === "1D" && featureFlags.showExperimentButtons;
   const legendToggles: LegendToggle[] = [
     ...Object.keys(EMA_STYLE).map((key) => ({
       key, label: EMA_STYLE[key].label, color: EMA_STYLE[key].color, active: showEma[key],
@@ -365,13 +367,13 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
     ...(data.divergence_markers.length > 0
       ? [{ key: "div", label: "다이버전스", color: THEME.divergenceUp, active: showDivergence, onToggle: () => setShowDivergence((v) => !v) }]
       : []),
-    ...(timeframe === "1D"    // 횡보 음영은 일봉 전용 실험 기능
+    ...(experimentButtons    // 횡보 음영은 일봉 전용 실험 기능
       ? [{
         key: "ms", label: "횡보 음영", color: "#5b8def", active: showMarketState, experimental: true,
         onToggle: () => setShowMarketState((v) => !v),
       }]
       : []),
-    ...(timeframe === "1D"
+    ...(experimentButtons
       ? [{ key: "unified-signals", label: unifiedSignalsTitle, color: THEME.text, active: showUnified,
         onToggle: () => setShowUnified((value) => !value) },
         { key: "rapid-drop", label: "급락 대응 · 실험", color: "#efad76", active: showRapidDrop, experimental: true,
@@ -432,7 +434,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
             candles={data.candles}
             selectedDate={selectedDate}
             toggles={overlayControls ? legendToggles.filter((toggle) => !toggle.experimental) : legendToggles}
-            legendExtra={overlayControls
+            legendExtra={overlayControls && experimentButtons
               ? <ExperimentControls toggles={legendToggles.filter((toggle) => toggle.experimental)}>{marketStateControls}</ExperimentControls>
               : marketStateControls}
             chartProps={{

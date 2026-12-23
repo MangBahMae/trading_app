@@ -20,6 +20,7 @@ export function pickLegendCandle(
 }
 
 const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+const fmtShort = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });   // 폰: 한 줄에 맞게 정수로 (CSS가 바꿔 보여준다)
 
 function Eye({ open }: { open: boolean }) {
   return (
@@ -58,6 +59,7 @@ interface Props {
 }
 
 // 차트 왼쪽 위에 겹쳐 놓는 범례: 1줄 시/고/저/종, 2줄 지표 토글(색 + 눈 아이콘).
+// 폰에서는 캔들을 가리지 않게 겹치지 않고 차트 위에 따로 놓는다(CSS).
 // 겹침 영역은 마우스를 통과시키고(차트 조작을 막지 않도록) 토글/입력칸만 클릭을 받는다.
 export default function ChartLegend({ candle, toggles, extra, docked }: Props) {
   const up = candle ? candle.close >= candle.open : true;
@@ -71,7 +73,7 @@ export default function ChartLegend({ candle, toggles, extra, docked }: Props) {
               ([label, value]) => (
                 <span key={label} className={styles.field}>
                   <span className={styles.fieldLabel}>{label}</span>
-                  <span className={up ? styles.up : styles.down}>{fmt(value)}</span>
+                  <span className={up ? styles.up : styles.down} data-short={fmtShort(value)}>{fmt(value)}</span>
                 </span>
               ),
             )}

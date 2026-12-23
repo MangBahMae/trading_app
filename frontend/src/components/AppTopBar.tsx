@@ -33,7 +33,7 @@ interface Props {
   actions?: ReactNode;  // 화면별 오른쪽 동작 (스캐너: 새로고침 아이콘 버튼)
 }
 
-// 얇은 공용 상단 바: 왼쪽 정보 | 오른쪽 메뉴 탭 + 동작.
+// 얇은 공용 상단 바: 왼쪽 정보 | 오른쪽 메뉴 탭 + 동작. 폰에서는 [정보 + 동작] / [메뉴] 두 줄로 나눈다.
 export default function AppTopBar({ left, nav, actions }: Props) {
   return (
     <header className={styles.bar}>

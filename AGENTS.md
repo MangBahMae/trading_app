@@ -44,6 +44,7 @@ cd frontend && npx tsc --noEmit -p . && npx vitest run && npm run build   # vite
    일봉 응답 JSON을 수정 전/후로 비교해 동일함을 증명하는 방식을 썼다. 기준값은 상수로 빼고(일봉/주봉 상수 분리), 매직 넘버를 코드에 박지 않는다.
 6. **기능 플래그**(`feature_flags.py`): RSI 과매도 신호/다이버전스 마커는 `False`로 꺼 둔 것(코드는 보존), 캔들 패턴 "참고"는 `True`(패널이 안 쓰는 옛 함수에만 영향).
    `feature_flags.ENABLE_X`처럼 **모듈 속성으로 읽는다**(테스트가 바꿔 볼 수 있게 `from ... import` 금지).
+   화면 쪽 플래그는 `frontend/src/featureFlags.ts`: 차트 위 횡보 음영/2층 실험 버튼은 `showExperimentButtons: false`로 숨겨 두었다(코드는 보존).
 7. 삭제한 것(복원하지 않기로 함): 다우이론 라벨, RSI 과매수 신호. 지우지 않고 끈 것은 위 플래그로 되살린다.
 
 ## 신호 규칙 요약 (자세한 건 각 모듈 상단 docstring)
@@ -62,6 +63,7 @@ cd frontend && npx tsc --noEmit -p . && npx vitest run && npm run build   # vite
 - **주봉**(`weekly_*.py`, `docs/weekly_signals.md`): 반전 캔들/장악형/매물소진/EMA20·50·200 터치, 주봉 전용 상수. 선/존은 일봉에서 그린 것을 **표시만**(주봉 신호엔 안 씀, 1W에서 그리기/편집/삭제 불가).
 - **일봉 신호 패널**(`DailySignalPanel.tsx`, `docs/signal-redesign-spec.md` 2-8): `현재 추세`와 `롱 n · 숏 n`만 보이고, 누른 쪽의 근거만 펼친다(날짜를 바꾸면 접힘). 서버에서 꺼 둔 실험 기능은 패널에 아무것도 안 그린다. 주봉은 옛 `SignalPanel.tsx`를 쓴다.
 - 화면: 상단 바 `1D / 1W`, 왼쪽 도구 막대, 차트 위 범례(OHLC + 지표 토글), 아래 기간 바(기본 "전체"), 오른쪽 신호 패널.
+- **폰 배치**(너비 480px 이하, 일봉/주봉 공통, CSS만): 상단 바는 두 줄(데이터 범위 숨김), 범례는 차트 위 별도 두 줄.
 
 ## 작업 방식 (사용자 선호)
 

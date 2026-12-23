@@ -49,3 +49,37 @@
 .navButton:hover {
   color: var(--text-color);
 }
+
+/* 폰: 윗줄 [정보 | 동작], 아랫줄 [메뉴 3개를 같은 너비로] */
+@media (max-width: 480px) {
+  .bar {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    height: auto;
+    padding: 6px 8px;
+  }
+
+  .bar .left {
+    flex: 1 1 0;
+  }
+
+  .bar .left:empty {
+    display: none;
+  }
+
+  .bar .right {
+    display: contents;
+  }
+
+  .bar .nav {
+    order: 1;
+    flex: 1 0 100%;
+  }
+
+  .bar .nav button {
+    flex: 1 1 0;
+    min-height: 36px;
+    padding: 4px;
+    white-space: nowrap;
+  }
+}

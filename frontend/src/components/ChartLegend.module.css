@@ -132,3 +132,58 @@
   border: 1px solid var(--border-color);
   border-radius: 4px;
 }
+
+/* 폰: 1줄 날짜와 시/고/저/종, 2줄 EMA/RSI 버튼. 켜짐/꺼짐은 눈 아이콘 대신 테두리와 글자 밝기로 구분한다 */
+@media (max-width: 480px) {
+  .legend {
+    position: relative;
+    top: auto;
+    left: auto;
+    flex: none;
+    max-width: none;
+    margin: 6px 6px 4px;
+  }
+
+  .legend .ohlc {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 4px;
+    font-size: 0.66rem;
+    white-space: nowrap;
+  }
+
+  .legend .field {
+    gap: 2px;
+  }
+
+  .legend [data-short] {
+    font-size: 0;
+  }
+
+  .legend [data-short]::after {
+    content: attr(data-short);
+    font-size: 0.66rem;
+  }
+
+  .legend .toggles {
+    gap: 3px;
+  }
+
+  .legend .toggles > button {
+    flex: 1 1 auto;
+    gap: 3px;
+    font-size: 0.7rem;
+    justify-content: center;
+    min-height: 32px;
+    padding: 2px 4px;
+    white-space: nowrap;
+  }
+
+  .legend .toggles > button svg {
+    display: none;
+  }
+
+  .legend .toggleOn {
+    border-color: var(--accent-color);
+  }
+}

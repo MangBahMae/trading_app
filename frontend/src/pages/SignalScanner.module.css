@@ -20,6 +20,13 @@
   color: var(--muted-color);
 }
 
+/* 폰: 상단 바 글자가 겹치지 않게 데이터 범위를 숨긴다 */
+@media (max-width: 480px) {
+  .dateRange {
+    display: none;
+  }
+}
+
 .refresh {
   display: flex;
   align-items: center;

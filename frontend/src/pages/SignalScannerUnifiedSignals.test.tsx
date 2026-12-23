@@ -8,6 +8,7 @@ import UnifiedSignalsPanel from "../components/UnifiedSignalsPanel";
 import type { StructureOverlay, StructureSnapshot } from "../components/chart/structureOverlay";
 import type { DashboardResponse } from "../types";
 import SignalScanner from "./SignalScanner";
+import { featureFlags } from "../featureFlags";
 
 vi.mock("../api/dashboard", () => ({ getDashboard: vi.fn() }));
 vi.mock("../components/chart/TvChart", () => ({
@@ -87,6 +88,10 @@ async function load() {
   await screen.findByRole("checkbox", { name: unifiedSignalsTitle });
   return user;
 }
+
+// 숨겨 둔 실험 버튼의 동작은 플래그를 켜고 검사한다
+beforeEach(() => { featureFlags.showExperimentButtons = true; });
+afterEach(() => { featureFlags.showExperimentButtons = false; });
 
 describe("통합 롱·숏 요약", () => {
   beforeEach(() => {
