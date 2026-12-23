@@ -214,6 +214,11 @@ def classify_zone_sides(df: pd.DataFrame, top: float, bottom: float, time1: str,
     return events
 
 
+def is_complete_zone(line: dict) -> bool:
+    """판정할 수 있는 존인지(존이고 시간/가격이 다 있음)."""
+    return line["line_type"] == "zone" and line["time1"] is not None and line["time2"] is not None and line["price2"] is not None
+
+
 def compute_zone_side_signals(df: pd.DataFrame, lines: list) -> dict:
     """일봉 패널용 존 신호 - classify_zone_sides 규칙. 존 하나에 하루 최대 1개.
 
@@ -224,7 +229,7 @@ def compute_zone_side_signals(df: pd.DataFrame, lines: list) -> dict:
     df = df.reset_index(drop=True)
     signals = {i: [] for i in range(len(df))}
     for zone in lines:
-        if zone["line_type"] != "zone" or zone["time1"] is None or zone["time2"] is None or zone["price2"] is None:
+        if not is_complete_zone(zone):
             continue
         top, bottom = zone["price1"], zone["price2"]
         for i, event in enumerate(classify_zone_sides(df, top, bottom, zone["time1"], zone["time2"])):

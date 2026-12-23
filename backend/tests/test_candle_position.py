@@ -362,6 +362,8 @@ def test_dashboard_candle_signals_have_no_next_bar_and_no_reference_texts(client
     assert all(s["next_bar"] is False for s in candle)
     assert all(s["next_bar"] is None for s in other)
     assert not [s["text"] for s in items if "다음 봉" in s["text"] or "고점/저점 아님" in s["text"] or "후보" in s["text"]]
-    invalid = [s for s in candle if " 무효 (" in s["text"]]
-    assert all((s["direction"] == "reference") == (s in invalid) for s in candle)
-    assert {s["text"].split(" - ")[1].startswith("롱") for s in invalid} == {True, False}      # 롱 무효 / 숏 무효 둘 다
+    assert not [s["text"] for s in items if "무효" in s["text"]]
+    # 참고로 바뀐 캔들 신호는 전부 위험/금지로 빠진 것이다 (롱/숏 둘 다 있다)
+    blocked = [s for s in candle if s["direction"] == "reference"]
+    assert all((s["risk"]["level"] >= 2) == (s in blocked) for s in candle)
+    assert {s["risk"]["side"] for s in blocked} == {"long", "short"}

@@ -30,6 +30,7 @@ import candle_patterns  # noqa: E402
 import zone_signals  # noqa: E402
 import bullish_engulfing  # noqa: E402
 import selling_climax  # noqa: E402
+import trend_risk  # noqa: E402
 import market_state  # noqa: E402
 import feature_flags  # noqa: E402
 from config import SYMBOL, INTERVAL  # noqa: E402
@@ -68,6 +69,7 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
     df, signals, divergence_markers = _get_base_data(force_refresh)
     climax_signals = selling_climax.compute_selling_climax_signals(df)
     signals = selling_climax.prefer_climax(pipeline.panel_signals_by_date(df, signals), climax_signals)
+    signals = trend_risk.drop_trend_signals(signals)   # 추세는 신호가 아니라 날짜별 값(trend_by_date)으로 내려준다
     bullish_engulfing_signals = bullish_engulfing.compute_bullish_engulfing_signals(df)
 
     lines = lines_store.list_lines(SYMBOL, INTERVAL, read_only=True)
@@ -80,26 +82,34 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
     # 자리 판정에는 연결하지 않고, 기존 신호의 순서가 안 바뀌게 맨 뒤에 붙인다.
     zone_signal_map = zone_signals.compute_zone_side_signals(df, lines) if lines else {}
 
-    n = len(df)
+    dates = df["open_time"].dt.strftime("%Y-%m-%d").tolist()
+    risk = trend_risk.compute_risk(df, lines)
+    signal_groups = (
+        (signals, trend_risk.OTHER),
+        (climax_signals, trend_risk.CLIMAX),
+        (bullish_engulfing_signals, trend_risk.ENGULFING),
+        (line_signals, trend_risk.OTHER),
+        (candle_pattern_signals, trend_risk.CANDLE),
+        (zone_signal_map, trend_risk.OTHER),
+    )
     signals_by_date = {}
-    for i in range(n):
-        day_all = (
-            signals.get(i, [])
-            + climax_signals.get(i, [])
-            + bullish_engulfing_signals.get(i, [])
-            + line_signals.get(i, [])
-            + candle_pattern_signals.get(i, [])
-            + zone_signal_map.get(i, [])
-        )
+    risk_by_date = {}
+    for i, date in enumerate(dates):
+        day_risk = {side: risk[side][i] for side in risk}
+        risk_by_date[date] = {side: trend_risk.risk_to_dict(r) for side, r in day_risk.items()}
+        day_all = [
+            item for group, kind in signal_groups
+            for item in trend_risk.apply_risk(group.get(i, []), day_risk, kind)
+        ]
         if day_all:
-            date = df["open_time"].iloc[i].strftime("%Y-%m-%d")
             signals_by_date[date] = [
                 {
                     "text": s.text, "direction": s.direction,
                     "source": s.source, "tier": s.tier, "evidence": list(s.evidence),
                     "ref_id": s.ref_id, "ref_created_at": s.ref_created_at, "near_zone": s.near_zone, "next_bar": s.next_bar,
+                    "risk": None if side is None else {"side": side, **risk_by_date[date][side]},
                 }
-                for s in day_all
+                for s, side in day_all
             ]
 
     candle_cols = ["open", "high", "low", "close", "volume"] + EMA_COLS + ["rsi"]
@@ -117,6 +127,8 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
             "max": df["open_time"].iloc[-1].strftime("%Y-%m-%d"),
         },
         "signals": signals_by_date,
+        "trend_by_date": dict(zip(dates, trend_risk.compute_trend(df), strict=True)),
+        "risk_by_date": risk_by_date,
         "divergence_markers": divergence_markers,
         "manual_lines": lines,
     }
