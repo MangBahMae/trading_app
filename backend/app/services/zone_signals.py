@@ -1,5 +1,10 @@
 """
-기능 1 개편 3b단계: 존(가격 구간 직사각형) 신호 판정.
+존(가격 구간 직사각형) 신호 판정.
+
+일봉 패널은 compute_zone_side_signals()(맨 아래, docs/signal-redesign-spec.md 2-2)만 쓴다. 바로 아래에 적힌
+이탈/스윕/반응 규칙(compute_zone_signals, _classify_day, sweep_direction)은 꺼 둔 2층 엔진용으로 남겨 둔 옛 규칙이다.
+
+[옛 규칙 - 기능 1 개편 3b단계]
 
 존: price1=상단(T), price2=하단(B), time1=시작, time2=끝 (lines_store의 line_type="zone").
 일봉 확정 캔들만 쓰고, 그날 캔들(O/H/L/C)과 직전 종가(PC)만 본다(미래 참조 없음).
@@ -47,6 +52,7 @@
 """
 import pandas as pd
 
+import line_side
 from signal_types import Signal
 
 SOURCE = "zone"
@@ -150,4 +156,84 @@ def compute_zone_signals(df: pd.DataFrame, lines: list, first_touch_only: bool =
                 ref_id=zone["id"], ref_created_at=zone["created_at"],
             ))
 
+    return signals
+
+
+INSIDE_EVENT = "inside"
+INSIDE_LABEL_KR = "보합중"
+
+
+def _side_of_zone(close: float, top: float, bottom: float) -> str:
+    if close > top:
+        return "above"
+    if close < bottom:
+        return "below"
+    return "inside"   # 경계 포함
+
+
+def classify_zone_sides(df: pd.DataFrame, top: float, bottom: float, time1: str, time2: str) -> list:
+    """존 하나의 날짜별 이벤트 - 존에 들어오기 전 쪽과 오늘 마감한 쪽을 비교한다(line_side.py와 같은 생각).
+
+    존에 닿았거나(저가 <= 상단, 고가 >= 하단) 전날 종가가 존 안이었던 날:
+      - 존 안 마감(경계 포함) -> "inside"(보합중). 들어오기 전 쪽은 존 안에 머무는 동안 계속 기억한다.
+      - 들어오기 전과 같은 쪽으로 마감 -> 위 "support" / 아래 "resistance"
+      - 반대쪽으로 마감, 또는 들어오기 전 쪽을 모름 -> 위 "break_up" / 아래 "break_down"
+    닿지 않고 반대쪽으로 건너뛴 날도 돌파/이탈이다. 닿지 않고 같은 쪽에 있으면 None.
+
+    time1 <= 날짜 <= time2(양 끝 포함)만 판정한다. 첫날의 쪽은 바로 전날 종가로만 정하고, 그 종가도 존 안이면
+    모르는 것으로 본다(더 앞은 보지 않는다). 전날 캔들 자체가 없으면(데이터의 첫 캔들) 비교할 종가가 없으므로
+    그날은 보합중 외의 신호가 없다. 그날 마감까지의 값만 쓴다(미래 참조 없음).
+
+    반환: 행별 이벤트 이름(line_side.EVENT_LABEL_KR의 키 또는 INSIDE_EVENT) 또는 None."""
+    events = []
+    prev_close = None
+    entry_side = None   # 존에 들어오기 전 쪽: "above" | "below" | None(모름)
+    started = False
+    dates = df["open_time"].dt.strftime("%Y-%m-%d")
+    for date, close, low, high in zip(dates, df["close"], df["low"], df["high"], strict=True):
+        event = None
+        if time1 <= date <= time2:
+            prev_side = None if prev_close is None else _side_of_zone(prev_close, top, bottom)
+            if not started:
+                entry_side = prev_side if prev_side != "inside" else None
+                started = True
+
+            side = _side_of_zone(close, top, bottom)
+            touched = low <= top and high >= bottom
+            if side == "inside":
+                event = INSIDE_EVENT
+            else:
+                if prev_side is not None and (touched or prev_side == "inside" or side != prev_side):
+                    if side == entry_side:
+                        event = "support" if side == "above" else "resistance"
+                    else:
+                        event = "break_up" if side == "above" else "break_down"
+                entry_side = side
+        events.append(event)
+        prev_close = close
+    return events
+
+
+def compute_zone_side_signals(df: pd.DataFrame, lines: list) -> dict:
+    """일봉 패널용 존 신호 - classify_zone_sides 규칙. 존 하나에 하루 최대 1개.
+
+    df: open_time/close/low/high 컬럼을 가진 캔들 데이터프레임 (0-based 연속 인덱스)
+    lines: lines_store.list_lines()의 결과 (line_type이 "zone"인 행만 사용)
+    반환: {row_index: [Signal("존 28,000~29,000 지지", "long", source="zone", ref_id=..., ref_created_at=...), ...]}
+    "보합중"은 direction="reference"라 롱/숏 개수에 들어가지 않는다."""
+    df = df.reset_index(drop=True)
+    signals = {i: [] for i in range(len(df))}
+    for zone in lines:
+        if zone["line_type"] != "zone" or zone["time1"] is None or zone["time2"] is None or zone["price2"] is None:
+            continue
+        top, bottom = zone["price1"], zone["price2"]
+        for i, event in enumerate(classify_zone_sides(df, top, bottom, zone["time1"], zone["time2"])):
+            if event is None:
+                continue
+            label = INSIDE_LABEL_KR if event == INSIDE_EVENT else line_side.EVENT_LABEL_KR[event]
+            direction = "reference" if event == INSIDE_EVENT else line_side.EVENT_DIRECTION[event]
+            signals[i].append(Signal(
+                f"{_zone_label(top, bottom)} {label}", direction, source=SOURCE,
+                ref_id=zone["id"], ref_created_at=zone["created_at"],
+            ))
     return signals
