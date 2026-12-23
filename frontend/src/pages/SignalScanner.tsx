@@ -41,7 +41,7 @@ import styles from "./SignalScanner.module.css";
 const WINDOW_OPTIONS: Record<string, number | null> = {
   "최근 3개월": 90, "최근 6개월": 180, "최근 1년": 365, "전체": null,
 };
-const DEFAULT_WINDOW = "전체";   // 처음 열 때 전체 기간을 보여준다 (기간 바에서 3M/6M/1Y로 줄일 수 있다)
+const DEFAULT_WINDOW = "최근 6개월";   // 처음 열 때 보여주는 기간 (기간 바에서 바꾼다)
 
 const EMA_STYLE: Record<string, { label: string; color: string; dashed: boolean }> = {
   ema9: { label: "EMA9", color: THEME.ema9, dashed: false },
@@ -85,6 +85,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
   const pendingDashboard = useRef<{ timeframe: Timeframe } | null>(null);
 
   const [windowLabel, setWindowLabel] = useState(DEFAULT_WINDOW);
+  const [fitRequest, setFitRequest] = useState(0);   // 기간 버튼을 누를 때마다 늘려서 차트를 그 기간에 맞춘다
   const [drawMode, setDrawMode] = useState<DrawMode>("select");
   const [showEma, setShowEma] = useState<Record<string, boolean>>({
     ema9: false, ema20: false, ema50: false, ema200: false,
@@ -445,6 +446,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
               : marketStateControls}
             chartProps={{
               bars,
+              fitRequest,
               selectedDate,
               emaSeries: emaSeriesConfig,
               rsiSeries: rsiSeriesConfig,
@@ -471,7 +473,10 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
           <PeriodBar
             options={Object.keys(WINDOW_OPTIONS).map((value) => ({ value, short: WINDOW_SHORT[value] }))}
             value={windowLabel}
-            onChange={setWindowLabel}
+            onChange={(label) => {
+              setWindowLabel(label);
+              setFitRequest((n) => n + 1);
+            }}
             hint={timeframe === "1W" ? WEEKLY_HINT : drawHint}
           />
         </div>

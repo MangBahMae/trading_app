@@ -98,13 +98,16 @@ export class StructurePrimitive implements ISeriesPrimitive<Time> {
   private readonly snapshot: StructureSnapshot;
   private readonly showNeckline: boolean;
   private readonly firstBar: string;
+  private readonly volumeTop: number;   // 곡선/넥라인이 거래량을 덮지 않게 자르는 높이(차트 높이 비율)
   private readonly bodyEdges: Map<string, number>;
   private readonly views: ISeriesPrimitivePaneView[] = [{
     zOrder: () => "normal",
     renderer: () => ({ draw: (target: DrawTarget) => this.draw(target) }),
   }];
 
-  constructor(snapshot: StructureSnapshot, showNeckline: boolean, firstBar: string, bars: readonly Bar[] = []) {
+  constructor(snapshot: StructureSnapshot, showNeckline: boolean, firstBar: string, bars: readonly Bar[] = [],
+    volumeTop = VOLUME_TOP_WITH_ANNOTATIONS) {
+    this.volumeTop = volumeTop;
     this.snapshot = snapshot;
     this.showNeckline = showNeckline;
     this.firstBar = firstBar;
@@ -138,7 +141,7 @@ export class StructurePrimitive implements ISeriesPrimitive<Time> {
     target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
       ctx.save();
       ctx.beginPath();
-      ctx.rect(0, 0, mediaSize.width, mediaSize.height * VOLUME_TOP_WITH_ANNOTATIONS);
+      ctx.rect(0, 0, mediaSize.width, mediaSize.height * this.volumeTop);
       ctx.clip();
       ctx.lineJoin = "round";
       ctx.lineCap = "round";

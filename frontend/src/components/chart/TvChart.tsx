@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   createChart,
   CrosshairMode,
@@ -17,7 +17,7 @@ import { THEME } from "./chartTheme";
 import { ZonePrimitive } from "./ZonePrimitive";
 import { MarketStatePrimitive } from "./MarketStatePrimitive";
 import { DoublePatternPrimitive } from "./DoublePatternPrimitive";
-import { StructurePrimitive, VOLUME_TOP_WITH_ANNOTATIONS } from "./StructurePrimitive";
+import { StructurePrimitive } from "./StructurePrimitive";
 import { currentStructure, focusStructure, STRUCTURE_NAMES, STRUCTURE_STAGES, type StructureSnapshot } from "./structureOverlay";
 import structureStyles from "./StructureOverlay.module.css";
 import { PreviewPrimitive } from "./PreviewPrimitive";
@@ -28,6 +28,9 @@ import {
   trendFromPoints, trendHandlePoints, trendPoint, trendVisibleGeom, ZONE_DRAG_MIN_PX, zoneFromCorners,
   zoneIsDegenerate, zoneRectPixels, type TrendHandle, type ZoneCorner, type ZoneGeom,
 } from "./chartLogic";
+import {
+  formatPrice, minBarSpacing, paneLayout, periodRange, PRICE_MIN_MOVE, rightOffsetBars, RSI_MARGINS, showsWholePeriod,
+} from "./chartView";
 import { createTimeAxis, makeBarIndex, type BarIndex, type TimeAxis } from "./timeAxis";
 
 // 시간 <-> 화면 좌표 변환은 전부 이 함수가 만드는 TimeAxis로 한다(그리기 클릭, 미리보기, 존/추세선
@@ -39,9 +42,15 @@ function axisFor(chart: IChartApi, index: BarIndex): TimeAxis {
   });
 }
 
-// 처음 열 때/표시 기간을 바꿀 때 마지막 캔들 오른쪽에 이 만큼(봉 수)의 빈 공간을 둔다.
-// fitContent()가 [첫 봉, 마지막 봉 + rightOffset] 범위로 맞춘다.
-const RIGHT_OFFSET_BARS = 25;
+// 받은 캔들 전체(= 고른 표시 기간)가 화면에 다 들어오게 맞춘다.
+function fitPeriod(chart: IChartApi, barCount: number) {
+  chart.timeScale().applyOptions({
+    minBarSpacing: minBarSpacing(chart.options().width, barCount),
+    rightOffset: rightOffsetBars(barCount),
+  });
+  // fitContent()는 첫 봉의 가운데를 왼쪽 끝에 맞춰 반이 잘리므로 범위를 직접 준다.
+  if (barCount > 0) chart.timeScale().setVisibleLogicalRange(periodRange(barCount));
+}
 
 // 클릭과 드래그를 구분하는 이동 거리(px) - 이 이상 움직이고 놓은 건 클릭으로 처리하지 않는다.
 const DRAG_THRESHOLD_PX = 5;
@@ -98,6 +107,7 @@ export interface RsiSeriesConfig {
 
 interface TvChartProps {
   bars: Bar[];
+  fitRequest?: number;   // 값이 바뀌면 bars가 그대로여도 전체를 다시 맞춘다(같은 기간 버튼을 다시 누른 경우)
   selectedDate: string | null;
   // 지정하지 않으면 부모 컨테이너를 꽉 채우고(ResizeObserver로 크기를 따라감), 지정하면 처음 높이로만 쓴다(부모 높이를 못 구할 때의 대비)
   height?: number;
@@ -140,7 +150,7 @@ interface TvChartProps {
 // 여기선 컴포넌트 인스턴스 생애주기 동안 유지되는 ref로 대응한다(리렌더 때마다
 // 새로 만들지 않음 - 이게 줌/이동 상태 보존의 핵심).
 export default function TvChart({
-  bars, selectedDate, height, emaSeries, rsiSeries, divergenceMarkers,
+  bars, fitRequest = 0, selectedDate, height, emaSeries, rsiSeries, divergenceMarkers,
   structureOverlay, showStructureNeckline = true,
   divMarkerColors, marketStateBlocks, doublePatternFills, drawMode, readOnly = false, barStepDays = 1, lines, onSelectDate, onAddHorizontalLine, onAddTrendLine, onAddZone,
   onFinishDrawing, onDeleteLine, onUpdateZone, onUpdateTrend, onCrosshairDate,
@@ -188,6 +198,9 @@ export default function TvChart({
   const firstStructureDate = structureDates[0];
   const lastStructureDate = structureDates.at(-1);
   const firstBar = bars[0]?.time;
+  const hasCurves = Boolean(item?.annotation_curves?.length);
+  const rsiOn = !!rsiSeries.visible;
+  const layout = useMemo(() => paneLayout(rsiOn, hasCurves), [rsiOn, hasCurves]);
 
   // 클릭 핸들러(subscribeClick)는 최초 마운트 시 한 번만 등록하는데, 그 안에서
   // 항상 "최신" 콜백/드로우모드를 참조해야 하므로 ref에 담아 매 렌더마다 갱신한다.
@@ -255,7 +268,7 @@ export default function TvChart({
       layout: { textColor: THEME.text, background: { color: THEME.background } },
       grid: { vertLines: { color: THEME.grid }, horzLines: { color: THEME.grid } },
       rightPriceScale: { borderColor: THEME.border },
-      timeScale: { borderColor: THEME.border, tickMarkFormatter: () => "", rightOffset: RIGHT_OFFSET_BARS },
+      timeScale: { borderColor: THEME.border, tickMarkFormatter: () => "" },
       localization: { timeFormatter: formatDateWithWeekday },
       crosshair: {
         mode: CrosshairMode.Normal,
@@ -271,24 +284,22 @@ export default function TvChart({
       upColor: THEME.up, downColor: THEME.down,
       wickUpColor: THEME.up, wickDownColor: THEME.down,
       borderUpColor: THEME.up, borderDownColor: THEME.down,
+      priceFormat: { type: "custom", formatter: formatPrice, minMove: PRICE_MIN_MOVE },
     });
     candleSeriesRef.current = candleSeries;
-
-    chart.priceScale("right").applyOptions({ scaleMargins: { top: 0.05, bottom: 0.45 } });
 
     const volumeSeries = chart.addHistogramSeries({
       priceFormat: { type: "volume" },
       priceScaleId: "volume",
     });
     volumeSeriesRef.current = volumeSeries;
-    chart.priceScale("volume").applyOptions({ scaleMargins: { top: 0.55, bottom: 0.25 } });
 
     const rsiSeriesApi = chart.addLineSeries({
       color: THEME.rsi, lineWidth: 1, priceScaleId: "rsi", visible: false,
       crosshairMarkerVisible: false, lastValueVisible: false, priceLineVisible: false, title: "RSI",
     });
     rsiSeriesRef.current = rsiSeriesApi;
-    chart.priceScale("rsi").applyOptions({ scaleMargins: { top: 0.78, bottom: 0.02 } });
+    chart.priceScale("rsi").applyOptions({ scaleMargins: RSI_MARGINS });
 
     rsi70SeriesRef.current = chart.addLineSeries({
       color: THEME.rsi70, lineWidth: 1, lineStyle: LineStyle.Dotted, priceScaleId: "rsi",
@@ -685,7 +696,10 @@ export default function TvChart({
       const h = container.clientHeight;
       if (w <= 0 || h <= 0) return; // 숨겨져 있거나 아직 레이아웃 전이면 무시
       if (w === chart.options().width && h === chart.options().height) return;
+      const barCount = barIndexRef.current.dates.length;
+      const wasFitted = showsWholePeriod(chart.timeScale().getVisibleLogicalRange(), barCount);
       chart.applyOptions({ width: w, height: h });
+      if (wasFitted) fitPeriod(chart, barCount); // 확대/이동한 화면은 건드리지 않는다
       cancelShapeDrag();
       setSelection(null); // 리사이즈하면 툴바 위치가 어긋나므로 선택 해제
     };
@@ -716,6 +730,7 @@ export default function TvChart({
       // 지워진 차트에 속한 시리즈 참조가 남으면 StrictMode 재마운트 때 새 차트에
       // EMA/추세선이 안 만들어진다.
       emaSeriesMapRef.current = {};
+      lastBarTimesRef.current = null; // 새 차트도 처음에 기간을 맞춰야 한다
       priceLineRefsRef.current = [];
       zonePrimitivesRef.current = [];
       trendPrimitivesRef.current = [];
@@ -914,7 +929,7 @@ export default function TvChart({
     // 데이터 구성 자체가 바뀐 경우(최초 로드, 표시 기간 변경)에만 전체 보기로
     // 맞추고, 캔들 선택/EMA 토글만 바뀐 경우엔 절대 건드리지 않는다 - 줌 유지의 핵심.
     if (dataChanged) {
-      chart.timeScale().fitContent();
+      fitPeriod(chart, bars.length);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bars, selectedDate, emaSeries, rsiSeries, divergenceMarkers, divMarkerColors, marketStateBlocks, doublePatternFills, drawMode, readOnly, barStepDays, lines, selectedLineId]);
@@ -923,17 +938,24 @@ export default function TvChart({
   useEffect(() => {
     const series = candleSeriesRef.current;
     if (!series || !item || !selectedDate || !firstBar || selectedDate < firstBar) return;
-    const overlay = new StructurePrimitive({ item, asOf: selectedDate }, showStructureNeckline, firstBar, bars);
+    const overlay = new StructurePrimitive({ item, asOf: selectedDate }, showStructureNeckline, firstBar, bars, layout.volume.top);
     series.attachPrimitive(overlay);
     return () => { if (chartRef.current) series.detachPrimitive(overlay); };
-  }, [item, selectedDate, firstBar, showStructureNeckline, bars]);
+  }, [item, selectedDate, firstBar, showStructureNeckline, bars, layout]);
 
-  const hasCurves = Boolean(item?.annotation_curves?.length);
+  // 같은 기간 버튼을 다시 누르면 확대/이동을 풀고 그 기간 전체로 돌아간다.
+  const lastFitRequestRef = useRef(fitRequest);
   useEffect(() => {
-    chartRef.current?.priceScale("volume").applyOptions({
-      scaleMargins: { top: hasCurves ? VOLUME_TOP_WITH_ANNOTATIONS : 0.55, bottom: 0.25 },
-    });
-  }, [hasCurves]);
+    if (fitRequest === lastFitRequestRef.current) return;
+    lastFitRequestRef.current = fitRequest;
+    if (chartRef.current) fitPeriod(chartRef.current, barIndexRef.current.dates.length);
+  }, [fitRequest]);
+
+  // 캔들/거래량의 세로 자리 - RSI가 꺼져 있으면 RSI 자리까지 채운다.
+  useEffect(() => {
+    chartRef.current?.priceScale("right").applyOptions({ scaleMargins: layout.price });
+    chartRef.current?.priceScale("volume").applyOptions({ scaleMargins: layout.volume });
+  }, [layout]);
 
   function handleFocusStructure() {
     if (chartRef.current && snapshot && firstStructureDate && lastStructureDate) {

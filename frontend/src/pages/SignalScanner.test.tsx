@@ -19,11 +19,11 @@ import App from "../App";
 import { featureFlags } from "../featureFlags";
 
 vi.mock("../components/chart/TvChart", () => ({
-  default: (props: { marketStateBlocks?: unknown[]; doublePatternFills?: unknown[]; readOnly?: boolean; barStepDays?: number; bars?: unknown[] }) => (
+  default: (props: { marketStateBlocks?: unknown[]; doublePatternFills?: unknown[]; readOnly?: boolean; barStepDays?: number; bars?: unknown[]; fitRequest?: number }) => (
     <div
       data-testid="tv-chart-mock" data-market-blocks={props.marketStateBlocks?.length ?? -1}
       data-read-only={String(props.readOnly ?? false)} data-step-days={props.barStepDays ?? 1}
-      data-bars={props.bars?.length ?? 0} data-double-fills={props.doublePatternFills?.length ?? -1}
+      data-bars={props.bars?.length ?? 0} data-fit-request={props.fitRequest ?? 0} data-double-fills={props.doublePatternFills?.length ?? -1}
     />
   ),
 }));
@@ -70,12 +70,18 @@ describe("신호 스캐너 화면", () => {
     await waitForLatestDate();
 
     // 기간 바 / 범례 토글 / 도구 막대는 role=radio·checkbox 버튼이라 접근성 이름과 toBeChecked 로 확인한다
-    expect(screen.getByRole("radio", { name: "전체" })).toBeChecked();            // 기본 기간은 전체
+    expect(screen.getByRole("radio", { name: "최근 6개월" })).toBeChecked();      // 기본 기간은 6M
     const yearRadio = screen.getByRole("radio", { name: "최근 1년" });
     expect(yearRadio).not.toBeChecked();
     await user.click(yearRadio);
     expect(yearRadio).toBeChecked();
-    expect(screen.getByRole("radio", { name: "전체" })).not.toBeChecked();         // 하나만 활성
+    expect(screen.getByRole("radio", { name: "최근 6개월" })).not.toBeChecked();   // 하나만 활성
+
+    // 이미 고른 기간을 다시 눌러도 차트에 다시 맞추라고 알린다
+    const fitRequest = () => Number(screen.getByTestId("tv-chart-mock").getAttribute("data-fit-request"));
+    const before = fitRequest();
+    await user.click(yearRadio);
+    expect(fitRequest()).toBe(before + 1);
 
     const emaCheckbox = screen.getByRole("checkbox", { name: "EMA20" });
     expect(emaCheckbox).not.toBeChecked();

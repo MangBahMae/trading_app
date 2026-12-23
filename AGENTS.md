@@ -63,7 +63,7 @@ cd frontend && npx tsc --noEmit -p . && npx vitest run && npm run build   # vite
 - **더블바텀·더블탑**(`double_pattern.py`, 패널/차트 표시 전용, `docs/signal-redesign-spec.md` 2-7b): 신호가 아니라 `double_pattern_by_date`(근거 문구)와 `double_pattern_fills`(완성된 것의 차트 색칠)로 내려주고 개수에 넣지 않는다. 꺼 둔 엔진의 `double_top.py`, `chart_structure.py`와는 별개다.
 - **주봉**(`weekly_*.py`, `docs/weekly_signals.md`): 반전 캔들/장악형/매물소진/EMA20·50·200 터치, 주봉 전용 상수. 선/존은 일봉에서 그린 것을 **표시만**(주봉 신호엔 안 씀, 1W에서 그리기/편집/삭제 불가).
 - **일봉 신호 패널**(`DailySignalPanel.tsx`, `docs/signal-redesign-spec.md` 2-8): `현재 추세`와 `롱 n · 숏 n`만 보이고, 누른 쪽의 근거만 펼친다(날짜를 바꾸면 접힘). 서버에서 꺼 둔 실험 기능은 패널에 아무것도 안 그린다. 주봉은 옛 `SignalPanel.tsx`를 쓴다.
-- 화면: 상단 바 `1D / 1W`, 왼쪽 도구 막대, 차트 위 범례(OHLC + 지표 토글), 아래 기간 바(기본 "전체"), 오른쪽 신호 패널.
+- 화면: 상단 바 `1D / 1W`, 왼쪽 도구 막대, 차트 위 범례(OHLC + 지표 토글), 아래 기간 바(기본 6M, 고른 기간이 폰에서도 다 보이게 맞춘다), 오른쪽 신호 패널.
 - **폰 배치**(너비 480px 이하, 일봉/주봉 공통, CSS만): 상단 바는 두 줄(데이터 범위 숨김), 범례는 차트 위 별도 두 줄.
 
 ## 작업 방식 (사용자 선호)
