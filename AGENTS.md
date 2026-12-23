@@ -55,6 +55,7 @@ cd frontend && npx tsc --noEmit -p . && npx vitest run && npm run build   # vite
 - **수동 선**(`manual_lines.py`): 패널은 `compute_line_side_signals()`만 쓴다. 근접/돌파/유지 중을 내는 옛 함수는 꺼 둔 2층 엔진용으로 보존. **추세선은 이른 점부터 오른쪽으로 끝없이 연장**해 평가한다.
 - **존**(`zone_signals.py`): 시간 범위는 time1~time2만(오른쪽 연장 안 함). 패널은 `compute_zone_side_signals()`만 쓴다(`docs/signal-redesign-spec.md` 2-2): 들어오기 전 쪽과 마감한 쪽을 비교해 지지/저항/상향 돌파/하향 이탈, 존 안 마감은 "보합중"(참고, 개수 제외). 반응/이탈/스윕을 내는 옛 함수와 `sweep_direction()`은 2층 엔진용으로 보존. 존 근처 판정은 캔들 신호의 `near_zone` 플래그.
 - **EMA**(`sr_touch.py`): EMA50/200. 패널은 `compute_ema_side_signals()`를 쓴다(`pipeline.panel_signals_by_date`가 옛 EMA 신호와 바꿔 넣음). 옛 `compute_sr_touch`(0.1%/0.5% 구간)는 `scripts/` 회귀 비교용으로 보존.
+- **장악형 상승**(`bullish_engulfing.py`, 패널 전용): `bearish_engulfing.py`를 뒤집은 롱. 3~4봉 급락 직후는 카운트 제외. 꺼 둔 엔진의 `daily_bullish_engulfing.py`와는 별개다.
 - **주봉**(`weekly_*.py`, `docs/weekly_signals.md`): 반전 캔들/장악형/매물소진/EMA20·50·200 터치, 주봉 전용 상수. 선/존은 일봉에서 그린 것을 **표시만**(주봉 신호엔 안 씀, 1W에서 그리기/편집/삭제 불가).
 - 화면: 상단 바 `1D / 1W`, 왼쪽 도구 막대, 차트 위 범례(OHLC + 지표 토글), 아래 기간 바(기본 "전체"), 오른쪽 신호 패널.
 

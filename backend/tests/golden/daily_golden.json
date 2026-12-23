@@ -35,6 +35,8 @@
     "음봉 뒤 망치형 - 롱 무효 (장대 음봉 #/#)": 2,
     "음봉 뒤 역망치형": 3,
     "음봉 뒤 역망치형 - 롱 무효 (장대 음봉 #/#)": 1,
+    "장악형 상승 - 롱 신호": 42,
+    "장악형 상승 - 롱 신호 (급락 구간 - 카운트 제외)": 2,
     "장악형 하락 - 숏 신호": 30,
     "장악형 하락 - 숏 신호 (시세분출 구간 - 카운트 제외)": 1,
     "저점 부근 도지": 53,
@@ -55,8 +57,8 @@
     "추세선 (#-#-# # → #-#-# #) 하향 이탈": 11
   },
   "by_direction": {
-    "long": 1127,
-    "reference": 228,
+    "long": 1169,
+    "reference": 230,
     "short": 1151
   },
   "candles": 1762,
@@ -71,13 +73,13 @@
   ],
   "near_zone": {
     "false": 366,
-    "none": 2133,
+    "none": 2177,
     "true": 7
   },
   "next_bar_true": 0,
-  "signal_days": 1603,
-  "signals_sha256": "74e9dfb0cc56f67d17368e5e2298fde9d88aebb24081a31be18cfaf4f5bcad08",
-  "signals_total": 2506,
+  "signal_days": 1606,
+  "signals_sha256": "88d3411862ab5555911dd2b90cd7f881fc255bad9a501bb62955ad709762d107",
+  "signals_total": 2550,
   "zone_signals_by_ref": {
     "27": 6,
     "28": 24,
