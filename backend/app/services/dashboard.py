@@ -32,6 +32,7 @@ import bullish_engulfing  # noqa: E402
 import selling_climax  # noqa: E402
 import trend_risk  # noqa: E402
 import double_pattern  # noqa: E402
+import ema_cross  # noqa: E402
 import market_state  # noqa: E402
 import feature_flags  # noqa: E402
 from config import SYMBOL, INTERVAL  # noqa: E402
@@ -113,7 +114,9 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
                 for s, side in day_all
             ]
 
-    double_patterns = double_pattern.compute_double_patterns(df)   # 표시 전용 - signals와 섞지 않는다(개수 제외)
+    # 아래 둘은 표시 전용 - signals와 섞지 않는다(개수와 위험 단계에서 제외)
+    double_patterns = double_pattern.compute_double_patterns(df)
+    ema_crosses = ema_cross.compute_ema_crosses(df)
 
     candle_cols = ["open", "high", "low", "close", "volume"] + EMA_COLS + ["rsi"]
     candles = []
@@ -134,6 +137,7 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
         "risk_by_date": risk_by_date,
         "double_pattern_by_date": {dates[i]: texts for i, texts in sorted(double_pattern.pattern_texts(double_patterns).items())},
         "double_pattern_lines": double_pattern.chart_lines(double_patterns, df, dates),
+        "ema_cross_by_date": {date: [ema_cross.cross_to_dict(c) for c in day] for date, day in zip(dates, ema_crosses, strict=True) if day},
         "divergence_markers": divergence_markers,
         "manual_lines": lines,
     }

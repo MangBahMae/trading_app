@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import DailySignalPanel from "./DailySignalPanel";
-import type { Candle, Direction, RiskInfo, SignalItem } from "../types";
+import type { Candle, Direction, EmaCross, RiskInfo, SignalItem } from "../types";
 
 const candle: Candle = {
   date: "2026-02-01", open: 100, high: 110, low: 90, close: 105, volume: 1,
@@ -34,6 +34,22 @@ describe("일봉 신호 패널", () => {
     expect(screen.getByTestId("daily-signal-panel")).toHaveTextContent(/^신호2026-02-01현재 추세: 역배열롱 2 \(막힘 1\)·숏 1$/);
     expect(button(/롱/)).toHaveAttribute("aria-expanded", "false");
     expect(button(/숏/)).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("골든·데드크로스는 추세 바로 아래에 한 줄씩, 롱/숏을 안 눌러도 보인다. 개수에는 안 들어간다", () => {
+    const crosses: EmaCross[] = [
+      { kind: "golden", status: "crossed", price: null, text: "골든크로스 발생 (20/50)" },
+      { kind: "dead", status: "notice", price: 63948.4, text: "데드크로스 예고 (50/200) · 내일 63,948 아래로 마감하면 발생 (-1.5%)" },
+    ];
+    const { rerender } = render(<DailySignalPanel candle={candle} signals={signals} trend="역배열" risk={risk} emaCrosses={crosses} />);
+    const list = screen.getByRole("list", { name: "골든·데드크로스" });
+    expect(within(list).getAllByRole("listitem").map((n) => [n.textContent, n.dataset.kind])).toEqual(crosses.map((c) => [c.text, c.kind]));
+    expect(list.previousElementSibling).toHaveTextContent(/^현재 추세: 역배열$/);
+    expect(evidence()).toBeNull();
+    expect(button(/롱/)).toHaveTextContent(/^롱 2 \(막힘 1\)$/);
+    expect(button(/숏/)).toHaveTextContent(/^숏 1$/);
+    rerender(<DailySignalPanel candle={candle} signals={signals} trend="역배열" risk={risk} emaCrosses={[]} />);
+    expect(screen.queryByRole("list", { name: "골든·데드크로스" })).toBeNull();
   });
 
   it("롱 근거는 위험 단계, 센 신호, 뺀 신호 순서이고 다른 참고와 숏은 없다", async () => {

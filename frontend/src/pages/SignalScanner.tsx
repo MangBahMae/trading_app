@@ -37,7 +37,7 @@ import DoubleTopPanel from "../components/DoubleTopPanel";
 import TripleStructurePanel from "../components/TripleStructurePanel";
 import UnifiedSignalsPanel from "../components/UnifiedSignalsPanel";
 import ToolRail from "../components/ToolRail";
-import type { DashboardResponse, DoublePatternLine, DrawMode, MarketStateBlock, MarketStateResponse, Timeframe } from "../types";
+import type { DashboardResponse, DoublePatternLine, DrawMode, EmaCross, MarketStateBlock, MarketStateResponse, Timeframe } from "../types";
 import styles from "./SignalScanner.module.css";
 
 const WINDOW_OPTIONS: Record<string, number | null> = {
@@ -61,6 +61,7 @@ const DEFAULT_MS_N = 10;
 const DEFAULT_MS_K = 4;
 const MS_DEBOUNCE_MS = 200;
 const NO_PATTERNS: DoublePatternLine[] = [];
+const NO_CROSSES: EmaCross[] = [];
 const NO_BLOCKS: MarketStateBlock[] = []; // 토글 OFF일 때 넘기는 빈 배열(참조 고정 - 불필요한 재렌더 방지)
 
 // 1W에서 기간 바 오른쪽에 보이는 안내
@@ -351,6 +352,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
   if (error && !data) return <div className={styles.page}>{topBar}<div className={styles.message}>오류: {error}</div></div>;
   if (!data) return null;
 
+  const emaCrosses = (selectedDate && data.ema_cross_by_date?.[selectedDate]) || NO_CROSSES;   // 주봉 응답에는 없다
   const overlayControls = timeframe === "1D" && hasOverlayFeature;
   const delayed = live && selectedDate === data.date_range.max && selectedDate < expectedDay;
   const current = unified.data;
@@ -452,6 +454,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
               divMarkerColors: DIV_MARKER_COLOR,
               marketStateBlocks,
               doublePatternLines: (timeframe === "1D" && showPatterns && data.double_pattern_lines) || NO_PATTERNS,
+              emaCrosses,
               structureOverlay: displayed && selectedDate ? { asOf: selectedDate, item: displayed } : null,
               showStructureNeckline: showNeckline,
               drawMode,
@@ -485,6 +488,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
               candle={selectedCandle}
               signals={selectedSignals}
               trend={selectedDate ? data.trend_by_date?.[selectedDate] : undefined}
+              emaCrosses={emaCrosses}
               doublePattern={selectedDate ? data.double_pattern_by_date?.[selectedDate] : undefined}
               risk={selectedDate ? data.risk_by_date?.[selectedDate] : undefined}
               marketState={showMarketState && selectedDate ? marketStateByDate.get(selectedDate) ?? null : null}

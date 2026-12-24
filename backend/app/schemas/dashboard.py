@@ -104,12 +104,21 @@ class DoublePatternLine(BaseModel):
     points: list[PatternPoint]                           # 시작점, 첫 저점, 가운데 고점, 두 번째 저점, 끝
 
 
+class EmaCross(BaseModel):
+    """골든크로스/데드크로스 발생과 예고 - 표시 전용(신호 개수, 위험 단계와 무관)."""
+    kind: Literal["golden", "dead"]
+    status: Literal["crossed", "notice"]
+    price: float | None                                  # 예고만: 크로스가 나는 다음 날 종가(차트 점선의 높이)
+    text: str
+
+
 class DailyDashboardResponse(DashboardResponse):
     signals: dict[str, list[DailySignalItem]]
     trend_by_date: dict[str, Literal["정배열", "역배열", "없음"]]
     risk_by_date: dict[str, DailyRisk]
     double_pattern_by_date: dict[str, dict[Literal["long", "short"], str]]   # 표시 문구 - 신호 개수와 무관
     double_pattern_lines: list[DoublePatternLine]
+    ema_cross_by_date: dict[str, list[EmaCross]]         # 표시할 것이 있는 날만
 
 
 class HorizontalLineRequest(BaseModel):

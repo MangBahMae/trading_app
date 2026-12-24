@@ -142,6 +142,14 @@ export interface DoublePatternLine {
   points: { date: string; price: number }[];   // 시작점, 첫 저점, 가운데 고점, 두 번째 저점, 끝
 }
 
+// 골든/데드크로스 발생과 예고 (일봉만, 표시 전용 - 신호 개수와 위험 단계에 안 들어간다)
+export interface EmaCross {
+  kind: "golden" | "dead";
+  status: "crossed" | "notice";
+  price: number | null;   // 예고만: 크로스가 나는 다음 날 종가(차트 점선의 높이)
+  text: string;
+}
+
 export interface DashboardResponse {
   candles: Candle[];
   date_range: DateRange;
@@ -150,6 +158,7 @@ export interface DashboardResponse {
   risk_by_date?: Record<string, Record<Direction, RiskInfo>>;   // 일봉만
   double_pattern_by_date?: Record<string, Partial<Record<Direction, string>>>;   // 일봉만: 표시 문구(개수 제외)
   double_pattern_lines?: DoublePatternLine[];                   // 일봉만
+  ema_cross_by_date?: Record<string, EmaCross[]>;               // 일봉만: 표시할 것이 있는 날만
   divergence_markers: DivergenceMarker[];
   manual_lines: ManualLine[];
 }
