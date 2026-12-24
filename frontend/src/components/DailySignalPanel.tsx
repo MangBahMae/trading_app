@@ -23,11 +23,10 @@ const SIDE_LABEL: Record<Direction, string> = { long: "롱", short: "숏" };
 // 급등락 구간이라 빠진 장악형은 위험 단계와 무관해서 risk가 없다 - 문구로 방향을 안다
 const ENGULFING_PREFIX: Record<Direction, string> = { long: "장악형 상승", short: "장악형 하락" };
 
-const isInsideZone = (s: SignalItem) => s.direction === "reference" && s.source === "zone" && s.text.endsWith("보합중");
 const isExcluded = (s: SignalItem, side: Direction) =>
   s.direction === "reference" && (s.risk ? s.risk.side === side : s.text.startsWith(ENGULFING_PREFIX[side]));
 
-// 위험·금지 단계 때문에 개수에서 빠진 신호. 급등락으로 빠진 장악형, 보합중, 더블 패턴은 세지 않는다.
+// 위험·금지 단계 때문에 개수에서 빠진 신호. 급등락으로 빠진 장악형과 더블 패턴은 세지 않는다.
 const isBlocked = (s: SignalItem, side: Direction) => s.direction === "reference" && s.risk?.side === side;
 
 // 금지 단계인데도 개수에 센 신호(투매 소진). 화면에만 덧붙이고 서버 문구는 그대로다.
@@ -38,9 +37,8 @@ function Evidence({ id, side, signals, risk, pattern }: {
 }) {
   const counted = signals.filter((s) => s.direction === side);
   const excluded = signals.filter((s) => isExcluded(s, side));
-  const inside = signals.filter(isInsideZone);
   const hasRisk = risk !== undefined && risk.level >= 1;
-  const nothing = !hasRisk && !pattern && counted.length + excluded.length + inside.length === 0;
+  const nothing = !hasRisk && !pattern && counted.length + excluded.length === 0;
 
   return (
     <div id={id} role="region" aria-label={`${SIDE_LABEL[side]} 근거`} className={styles.evidence} data-side={side}>
@@ -64,16 +62,13 @@ function Evidence({ id, side, signals, risk, pattern }: {
           <ul aria-label="개수에서 뺀 신호">{excluded.map((s, i) => <li key={i}>{s.text}</li>)}</ul>
         </div>
       )}
-      {inside.length > 0 && (
-        <ul aria-label="보합중" className={styles.muted}>{inside.map((s, i) => <li key={i}>{s.text}</li>)}</ul>
-      )}
     </div>
   );
 }
 
-// 날짜를 key로 받아서, 다른 날짜를 고르면 펼친 상태가 처음(둘 다 접힘)으로 돌아간다.
-function SignalCounts({ signals, risk, doublePattern }: Pick<Props, "signals" | "risk" | "doublePattern">) {
-  const [open, setOpen] = useState<Direction | null>(null);
+function SignalCounts({ signals, risk, doublePattern, open, setOpen }: Pick<Props, "signals" | "risk" | "doublePattern"> & {
+  open: Direction | null; setOpen: (side: Direction | null) => void;
+}) {
   const evidenceId = useId();
   return (
     <>
@@ -104,6 +99,8 @@ function SignalCounts({ signals, risk, doublePattern }: Pick<Props, "signals" | 
 }
 
 export default function DailySignalPanel({ candle, signals, trend, risk, doublePattern, marketState = null, marketStateParams = null, children }: Props) {
+  // 펼친 쪽. 다른 날짜를 골라도 유지하고, 저장하지 않으므로 새로고침하면 접힌 상태로 시작한다.
+  const [open, setOpen] = useState<Direction | null>(null);
   if (!candle) {
     return (
       <div className={base.panel}>
@@ -117,7 +114,7 @@ export default function DailySignalPanel({ candle, signals, trend, risk, doubleP
       <h2>신호</h2>
       <div><strong>{candle.date}</strong></div>
       <div className={styles.trend}>현재 추세: <strong>{trend ?? "-"}</strong></div>
-      <SignalCounts key={candle.date} signals={signals} risk={risk} doublePattern={doublePattern} />
+      <SignalCounts signals={signals} risk={risk} doublePattern={doublePattern} open={open} setOpen={setOpen} />
       {marketState && <div className={styles.extra}><MarketStateBox row={marketState} params={marketStateParams} /></div>}
       {children}
     </div>

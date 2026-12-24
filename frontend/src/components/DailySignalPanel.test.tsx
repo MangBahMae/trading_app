@@ -14,10 +14,8 @@ const danger: RiskInfo = { level: 2, stage: "위험", conditions: ["역배열", 
 const counted = (text: string, side: Direction, more: Partial<SignalItem> = {}): SignalItem =>
   ({ text, direction: side, risk: { side, ...none }, ...more });
 const blocked = (text: string, side: Direction): SignalItem => ({ text, direction: "reference", risk: { side, ...danger } });
-const inside: SignalItem = { text: "존 1~2 보합중", direction: "reference", source: "zone", risk: null };
 
 const signals: SignalItem[] = [
-  inside,
   blocked("7.0% 하락 뒤 도지 - 롱 위험 (역배열·장대음봉)", "long"),
   counted("EMA50 지지", "long"),
   counted("3.2% 하락 뒤 도지", "long", { near_zone: true }),
@@ -38,18 +36,18 @@ describe("일봉 신호 패널", () => {
     expect(button(/숏/)).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("롱 근거는 위험 단계, 센 신호, 뺀 신호, 보합중 순서이고 다른 참고와 숏은 없다", async () => {
+  it("롱 근거는 위험 단계, 센 신호, 뺀 신호 순서이고 다른 참고와 숏은 없다", async () => {
     render(<DailySignalPanel candle={candle} signals={signals} trend="역배열" risk={risk} />);
     await userEvent.click(button(/롱/));
     expect(Array.from(evidence()!.querySelectorAll("p, li, :scope > div > div")).map((n) => n.textContent)).toEqual([
       "롱 위험 · 역배열·장대음봉", "EMA50 지지", "3.2% 하락 뒤 도지존 근처", "개수에서 뺀 신호",
-      "7.0% 하락 뒤 도지 - 롱 위험 (역배열·장대음봉)", "장악형 상승 - 롱 신호 (급락 구간 - 카운트 제외)", "존 1~2 보합중",
+      "7.0% 하락 뒤 도지 - 롱 위험 (역배열·장대음봉)", "장악형 상승 - 롱 신호 (급락 구간 - 카운트 제외)",
     ]);
   });
 
   it("위험·금지로 빠진 신호만 방향별로 '막힘'에 센다", () => {
     const { rerender } = render(<DailySignalPanel candle={candle} signals={[
-      inside, blocked("6.7% 상승 뒤 망치형 - 숏 금지", "short"), blocked("장악형 하락 - 숏 신호 - 숏 금지", "short"),
+      blocked("6.7% 상승 뒤 망치형 - 숏 금지", "short"), blocked("장악형 하락 - 숏 신호 - 숏 금지", "short"),
       { text: "장악형 하락 - 숏 신호 (시세분출 구간 - 카운트 제외)", direction: "reference", risk: null },
     ]} doublePattern={{ long: "더블바텀 만드는 중", short: "더블탑 완성" }} />);
     expect(button(/롱/)).toHaveTextContent(/^롱 0$/);
@@ -59,26 +57,38 @@ describe("일봉 신호 패널", () => {
     expect(button(/숏/)).toHaveTextContent(/^숏 0$/);
   });
 
-  it("한 번에 하나만 펼치고, 다시 누르면 접힌다. 숏 쪽은 숏 근거와 보합중만", async () => {
+  it("한 번에 하나만 펼치고, 다시 누르면 접힌다. 숏 쪽은 숏 근거만", async () => {
     render(<DailySignalPanel candle={candle} signals={signals} trend="역배열" risk={risk} />);
     await userEvent.click(button(/롱/));
     await userEvent.click(button(/숏/));
     expect(button(/롱/)).toHaveAttribute("aria-expanded", "false");
     expect(button(/숏/)).toHaveAttribute("aria-expanded", "true");
     expect(within(evidence()!).getAllByRole("listitem").map((n) => n.textContent)).toEqual([
-      "EMA200 저항", "장악형 하락 - 숏 신호 (시세분출 구간 - 카운트 제외)", "존 1~2 보합중",
+      "EMA200 저항", "장악형 하락 - 숏 신호 (시세분출 구간 - 카운트 제외)",
     ]);
     expect(evidence()).not.toHaveTextContent("숏 없음");   // 0단계면 위험 줄이 없다
     await userEvent.click(button(/숏/));
     expect(evidence()).toBeNull();
   });
 
-  it("다른 날짜를 고르면 접히고, 같은 날짜의 데이터 갱신에는 그대로 있는다", async () => {
-    const { rerender } = render(<DailySignalPanel candle={candle} signals={signals} risk={risk} />);
+  it("다른 날짜를 골라도 펼친 쪽이 유지되고 내용만 바뀐다. 새로 열면 접혀 있다", async () => {
+    const { rerender, unmount } = render(<DailySignalPanel candle={candle} signals={signals} risk={risk} />);
     await userEvent.click(button(/롱/));
     rerender(<DailySignalPanel candle={{ ...candle }} signals={[...signals]} risk={risk} />);
     expect(evidence()).not.toBeNull();
-    rerender(<DailySignalPanel candle={{ ...candle, date: "2026-02-02" }} signals={signals} risk={risk} />);
+    const next = [counted("EMA200 지지", "long"), counted("EMA50 저항", "short")];
+    rerender(<DailySignalPanel candle={{ ...candle, date: "2026-02-02" }} signals={next} risk={{ long: none, short: none }} />);
+    expect(button(/롱/)).toHaveAttribute("aria-expanded", "true");
+    expect(button(/숏/)).toHaveAttribute("aria-expanded", "false");
+    expect(evidence()).toHaveTextContent(/^EMA200 지지$/);
+    rerender(<DailySignalPanel candle={null} signals={[]} />);          // 선택이 잠깐 비어도 유지
+    rerender(<DailySignalPanel candle={candle} signals={next} />);
+    expect(evidence()).toHaveAccessibleName("롱 근거");
+    await userEvent.click(button(/롱/));                                 // 같은 버튼을 다시 누르면 접힌다
+    expect(evidence()).toBeNull();
+    await userEvent.click(button(/롱/));
+    unmount();
+    render(<DailySignalPanel candle={candle} signals={next} />);
     expect(evidence()).toBeNull();
   });
 
