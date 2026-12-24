@@ -1,17 +1,25 @@
 """더블바텀 · 더블탑 표시(double_pattern.py) - docs/signal-redesign-spec.md 2-7b."""
+import dataclasses
+
 import pandas as pd
 import pytest
 
 import dashboard  # noqa: F401, E402  (conftest가 services 경로를 sys.path에 넣어 둔다)
 import double_pattern as dp  # noqa: E402
+import double_pattern_reference as reference  # noqa: E402
 from golden_support import load_daily_df  # noqa: E402
 
-LEAD = [(130, 125, 128)] * 19          # 앞 19일. 20일째부터 최저가를 판정할 수 있다
-A = (110, 100, 105)                    # 19행: 첫 저점 100
-B = (120, 106, 118)                    # 20행: 반등 고점 120 -> H 20, 되밀림 기준 110, 실패 기준 90
-BACK = (112, 104, 110)                 # 21행: 종가가 정확히 되밀림 기준
-MID = (112, 105, 111)
-SECOND = (111, 101, 108)
+SIDES = (dp.BOTTOM, dp.TOP)
+
+# (고가, 저가, 종가) - 5행이 첫 저점 100, 6행이 가운데 고점 120(H 20), 9행이 두 번째 저점 102
+LEAD = [(130, 125, 128), (128, 122, 124), (126, 118, 120), (122, 112, 114), (116, 106, 108)]
+A = (110, 100, 106)
+B = (120, 104, 118)
+BACK = (118, 108, 110)      # 종가가 정확히 되밀림 기준
+SECOND = (111, 102, 105)
+BOUNCE = (114, 104, 112)    # 종가가 정확히 두 번째 저점 + H의 절반
+BREAK = (125, 111, 121)
+W = [A, B, BACK, (112, 105, 108), SECOND, BOUNCE, BREAK]
 
 
 def frame(rows, flip=False):
@@ -21,87 +29,134 @@ def frame(rows, flip=False):
 
 def run(rows, flip=False):
     side = dp.TOP if flip else dp.BOTTOM
-    return [p for p in dp.compute_double_patterns(frame(LEAD + rows, flip)) if p.side == side]
+    found = dp.compute_double_patterns(frame(LEAD + rows, flip))
+    return [p for p in found.completed if p.side == side], found.forming[side]
 
+
+@pytest.fixture(scope="module")
+def daily():
+    df = load_daily_df()
+    return df, df["open_time"].dt.strftime("%Y-%m-%d").tolist(), dp.compute_double_patterns(df)
+
+
+def as_reference(p: dp.DoublePattern) -> dict:
+    return dict(a=p.first, b=p.middle, li=p.second, z=p.day, A=p.first_price, B=p.neckline, L2=p.second_price, H=p.height)
+
+
+# --- 규칙 -------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("flip", [False, True])
-def test_completes_when_the_close_passes_b_and_the_lows_are_five_days_apart(flip):
-    p, = run([A, B, BACK, MID, MID, SECOND, (125, 110, 120), (125, 110, 121)], flip)   # 종가 = B는 아직
-    assert (p.first, p.neckline_at, p.forming, p.second, p.end, p.result) == (19, 20, 21, 24, 26, dp.COMPLETED)
-    assert (p.first_price, p.neckline) == ((200, 180) if flip else (100, 120))
+def test_forms_then_completes(flip):
+    done, forming = run(W, flip)
+    p, = done
+    assert (p.first, p.middle, p.second, p.day, p.height) == (5, 6, 9, 11, 20)
+    assert (p.first_price, p.neckline, p.second_price) == ((200, 180, 198) if flip else (100, 120, 102))
+    assert set(forming) == {10}
 
 
-@pytest.mark.parametrize("flip", [False, True])
-def test_lows_closer_than_five_days_end_without_a_mark(flip):
-    p, = run([A, B, BACK, MID, (111, 101, 108), MID, (125, 110, 121)], flip)   # 두 번째 저점이 4일 뒤
-    assert (p.second, p.result) == (23, dp.TOO_CLOSE)
-    assert set(dp.pattern_texts([p])) == {21, 22, 23, 24}
-    assert dp.chart_fills([p], [0.0] * 30, ["x"] * 30) == []
+def test_close_on_the_neckline_is_not_a_completion():
+    assert run(W[:-1] + [(125, 111, 120)])[0] == []
 
 
-def test_failure_needs_a_close_below_the_limit_and_the_low_restarts_the_search():
-    p, = run([A, B, BACK, (112, 85, 90)])
-    assert p.result == dp.ONGOING                      # 저가만 내려가거나 종가가 기준과 같으면 실패가 아니다
-    failed, again = run([A, B, BACK, (112, 85, 89), (100, 88, 99), (99, 86, 90)])
-    assert (failed.end, failed.result) == (22, dp.FAILED)
-    assert (again.first, again.first_price) == (22, 85)   # 실패한 날의 저가가 20일 최저가 -> 그날이 새 A
+def test_lows_closer_than_the_minimum_gap_are_not_shown():
+    assert run([A, B, BACK, SECOND, BOUNCE, BREAK]) == ([], {})
 
 
-def test_not_judged_on_the_day_it_becomes_forming():
-    p, = run([A, B, (112, 80, 85)][:2] + [(112, 101, 89)])   # 만드는 중이 된 날 종가가 실패 기준 아래
-    assert (p.forming, p.end, p.result) == (21, 21, dp.ONGOING)
+def test_second_low_too_far_from_the_first():
+    high_back = [A, B, (118, 109.8, 110), (112, 109.7, 110)]                          # 한도는 109 = 100 + 45%
+    assert run(high_back + [(112, 109.5, 110), BREAK])[0] == []
+    assert len(run(high_back + [(112, 109, 110), BREAK])[0]) == 1
+    assert run([A, B, BACK, (112, 105, 108), (111, 90.9, 105), BREAK])[0] == []       # 91 아래로 내려가면 버린다
 
 
-def test_rebound_must_reach_five_percent():
-    assert run([A, (104.9, 101, 104), (104, 101, 102)]) == []
-    assert run([A, (105, 101, 104), (104, 101, 102)])[0].forming == 21   # 정확히 5%
+# --- 기준 코드·정답과 비교 ----------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("side", SIDES)
+def test_same_as_the_reference_code(daily, side):
+    df, _, found = daily
+    done, forming = reference.find_double(*(df[c].tolist() for c in ("high", "low", "close")), top=side == dp.TOP)
+    completed = [p for p in found.completed if p.side == side]
+    assert [as_reference(p) for p in completed] == done
+    assert {i: as_reference(p) for i, p in found.forming[side].items()} == forming
+    reference.mark_small(done)
+    small = dp.small_patterns(found.completed)
+    assert [p in small for p in completed] == [p["small"] for p in done]
 
 
-def test_a_moves_to_a_new_low_until_forming():
-    p, = run([A, B, (112, 99, 105), (125, 104, 120), (118, 104, 111)])   # 되밀린 날이 새 최저가면 A부터 다시
-    assert (p.first, p.first_price, p.neckline, p.forming) == (21, 99, 125, 23)
+@pytest.mark.parametrize("side, counts", [(dp.BOTTOM, (56, 23, 281)), (dp.TOP, (44, 21, 302))])
+def test_counts_on_the_fixed_data(daily, side, counts):
+    _, _, found = daily
+    small = dp.small_patterns(found.completed)
+    assert (sum(p.side == side for p in found.completed), sum(p.side == side for p in small),
+            len(found.forming[side])) == counts
 
 
-def test_ends_forty_days_after_a():
-    p, = run([A, B, BACK] + [MID] * 40)
-    assert (p.end - p.first, p.result) == (dp.MAX_DAYS, dp.EXPIRED)
-    assert max(dp.pattern_texts([p])) == p.end - 1
-    assert run([A, B] + [(119, 112, 115)] * 38 + [(112, 105, 109)]) == []   # 만드는 중이 되기 전에도 40일이면 버린다
+def test_expected_double_bottoms(daily):
+    _, days, found = daily
+    done = {(days[p.first], days[p.second], days[p.day]) for p in found.completed if p.side == dp.BOTTOM}
+    assert {
+        ("2023-09-25", "2023-10-11", "2023-10-19"), ("2024-05-01", "2024-05-10", "2024-05-15"),
+        ("2024-08-05", "2024-09-06", "2024-09-26"), ("2024-10-03", "2024-10-10", "2024-10-14"),
+        ("2025-03-11", "2025-04-07", "2025-04-22"), ("2025-06-05", "2025-06-22", "2025-07-09"),
+        ("2026-03-29", "2026-04-02", "2026-04-07"), ("2026-06-05", "2026-07-01", "2026-08-19"),
+        ("2026-08-01", "2026-08-14", "2026-08-19"),
+    } <= done
 
+
+@pytest.mark.parametrize("side", SIDES)
+def test_no_lookahead(daily, side):
+    """모든 날짜에서 잘라 돌려도 그날까지의 완성과 만드는 중이 같다."""
+    df, _, found = daily
+    prices = [df[c].tolist() for c in ("high", "low", "close")]
+    completed = [p for p in found.completed if p.side == side]
+    for cut in range(1, len(df)):
+        done, forming = dp._find(side, *(values[:cut] for values in prices))
+        assert done == [p for p in completed if p.day < cut], cut
+        assert forming == {i: p for i, p in found.forming[side].items() if i < cut}, cut
+
+
+# --- 문구 · 차트 선 -----------------------------------------------------------------------------------------
 
 def test_texts():
-    done, = run([A, B, BACK, MID, MID, SECOND, (125, 110, 121)])
-    texts = dp.pattern_texts([done])
-    assert {i: t["long"] for i, t in texts.items()} == {
-        **{i: "더블바텀 만드는 중 · 저점 100 · 완성선 120" for i in range(21, 25)}, 25: "더블바텀 완성 · 완성선 120"}
-    top, = run([A, B, BACK], flip=True)
-    assert dp.pattern_texts([top]) == {21: {"short": "더블탑 만드는 중 · 고점 200 · 완성선 180"}}
+    df = frame(LEAD + W)
+    assert dp.pattern_texts(dp.compute_double_patterns(df)) == {
+        10: {"long": "더블바텀 만드는 중 · 저점 100 · 완성선 120"}, 11: {"long": "더블바텀 완성 · 완성선 120"}}
+    assert dp.pattern_texts(dp.compute_double_patterns(frame(LEAD + W[:-1], flip=True))) == {
+        10: {"short": "더블탑 만드는 중 · 고점 200 · 완성선 180"}}
 
 
-def test_fill_starts_where_the_close_came_inside_at_most_twenty_days_before_a():
-    p = dp.DoublePattern(dp.BOTTOM, 25, 26, 32, 28, 35, dp.COMPLETED, 100.0, 120.0)
-    assert dp.fill_start(p, [130.0] * 22 + [120.0] + [110.0] * 20) == 23   # 종가 = 완성선은 아직 바깥
-    assert dp.fill_start(p, [110.0] * 40) == 5
-    top = dp.DoublePattern(dp.TOP, 25, 26, 32, 28, 35, dp.COMPLETED, 140.0, 120.0)
-    assert dp.fill_start(top, [110.0] * 22 + [130.0] * 20) == 22
+def test_text_keeps_only_the_tallest_of_the_day():
+    p = dp.DoublePattern(dp.BOTTOM, 1, 2, 3, 9, 100.0, 110.0, 101.0, 10.0)
+    tall = dataclasses.replace(p, neckline=130.0, height=30.0)
+    texts = dp.pattern_texts(dp.DoublePatterns([p, tall], {dp.BOTTOM: {9: dataclasses.replace(p, height=20.0)}, dp.TOP: {}}))
+    assert texts == {9: {"long": "더블바텀 완성 · 완성선 130"}}
+    texts = dp.pattern_texts(dp.DoublePatterns([p], {dp.BOTTOM: {9: tall}, dp.TOP: {}}))
+    assert texts == {9: {"long": "더블바텀 만드는 중 · 저점 100 · 완성선 130"}}
 
 
-def test_completed_days_on_the_fixed_data():
-    df = load_daily_df()
-    days = df["open_time"].dt.strftime("%Y-%m-%d").tolist()
-    done = {side: [days[p.end] for p in dp.compute_double_patterns(df) if (p.side, p.result) == (side, dp.COMPLETED)]
-            for side in (dp.BOTTOM, dp.TOP)}
-    assert done == {
-        "long": ["2022-05-30", "2023-03-17", "2023-06-20", "2024-05-20", "2025-01-17", "2025-07-09", "2025-12-03",
-                 "2026-03-04", "2026-06-13"],
-        "short": ["2022-02-17", "2022-06-10", "2022-11-09", "2023-02-24", "2023-05-12", "2023-07-24", "2024-06-14",
-                  "2024-08-02", "2025-11-04", "2026-10-08"],
-    }
+@pytest.mark.parametrize("flip", [False, True])
+def test_chart_line_points(flip):
+    df = frame(LEAD + W, flip)
+    days = [f"d{i}" for i in range(len(df))]
+    line, = dp.chart_lines(dp.compute_double_patterns(df), df, days)
+    prices = [120, 100, 120, 102, 120]    # 시작점은 고가 130인 0행이지만 가격은 완성선에서 멈춘다
+    assert line["points"] == [{"date": d, "price": 300 - v if flip else v} for d, v in zip(["d0", "d5", "d6", "d9", "d11"], prices)]
+    assert (line["side"], line["status"], line["small"]) == ("short" if flip else "long", "completed", False)
 
 
-def test_no_lookahead():
-    df = load_daily_df()
-    full = dp.pattern_texts(dp.compute_double_patterns(df))
-    for cut in range(300, len(df), 97):
-        partial = dp.pattern_texts(dp.compute_double_patterns(df.iloc[:cut]))
-        assert partial == {i: t for i, t in full.items() if i < cut}
+def test_start_point_below_the_neckline_keeps_its_own_high():
+    p = dp.DoublePattern(dp.BOTTOM, 12, 14, 17, 20, 100.0, 120.0, 101.0, 20.0)
+    high = [200.0, 150.0] + [110.0] * 5 + [115.0] + [110.0] * 20    # 0~1행은 10일보다 앞
+    assert dp._start_point(p, high, [0.0] * 28) == (7, 115.0)
+
+
+def test_forming_line_only_on_the_last_day_and_ends_at_the_last_close(daily):
+    df, days, found = daily
+    forming = [x for x in dp.chart_lines(found, df, days) if x["status"] == dp.FORMING]
+    assert [x["side"] for x in forming] == ["short"]
+    assert forming[0]["points"][-1] == {"date": "2026-10-28", "price": df["close"].iloc[-1]}
+    cut = df.iloc[:-60]      # 과거에 만드는 중이던 것은 그리지 않는다
+    last = len(cut) - 1
+    partial = dp.compute_double_patterns(cut)
+    lines = [x for x in dp.chart_lines(partial, cut, days) if x["status"] == dp.FORMING]
+    assert len(lines) == sum(last in f for f in partial.forming.values())

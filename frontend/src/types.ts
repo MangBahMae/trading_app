@@ -132,12 +132,14 @@ export interface ManualLine {
   label: string;
 }
 
-// 완성된 더블바텀(long)/더블탑(short)의 차트 색칠 구간
-export interface DoublePatternFill {
+// 차트에 그릴 더블바텀(long)의 W / 더블탑(short)의 M
+export interface DoublePatternLine {
   side: Direction;
-  start: string;
-  end: string;
-  neckline: number;   // 완성선
+  status: "completed" | "forming";   // 만드는 중은 마지막 날 것만 온다
+  small: boolean;                    // 더 큰 패턴에 딸린 작은 것 - 흐리게, 글자 없이
+  height: number;
+  neckline: number;                  // 완성선
+  points: { date: string; price: number }[];   // 시작점, 첫 저점, 가운데 고점, 두 번째 저점, 끝
 }
 
 export interface DashboardResponse {
@@ -147,7 +149,7 @@ export interface DashboardResponse {
   trend_by_date?: Record<string, TrendName>;                    // 일봉만
   risk_by_date?: Record<string, Record<Direction, RiskInfo>>;   // 일봉만
   double_pattern_by_date?: Record<string, Partial<Record<Direction, string>>>;   // 일봉만: 표시 문구(개수 제외)
-  double_pattern_fills?: DoublePatternFill[];                   // 일봉만
+  double_pattern_lines?: DoublePatternLine[];                   // 일봉만
   divergence_markers: DivergenceMarker[];
   manual_lines: ManualLine[];
 }

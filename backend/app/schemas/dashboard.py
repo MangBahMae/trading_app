@@ -89,12 +89,19 @@ class DailyRisk(BaseModel):
     short: RiskInfo
 
 
-class DoublePatternFill(BaseModel):
-    """완성된 더블바텀(long)/더블탑(short)의 차트 색칠 구간."""
+class PatternPoint(BaseModel):
+    date: str
+    price: float
+
+
+class DoublePatternLine(BaseModel):
+    """차트에 그릴 더블바텀(long)의 W / 더블탑(short)의 M. 만드는 중(forming)은 마지막 날 것만 있다."""
     side: Literal["long", "short"]
-    start: str
-    end: str                                             # 완성된 날
+    status: Literal["completed", "forming"]
+    small: bool                                          # 더 큰 패턴에 딸린 작은 것 - 흐리게, 글자 없이
+    height: float                                        # 글자가 겹칠 때 큰 쪽을 남기는 기준
     neckline: float                                      # 완성선
+    points: list[PatternPoint]                           # 시작점, 첫 저점, 가운데 고점, 두 번째 저점, 끝
 
 
 class DailyDashboardResponse(DashboardResponse):
@@ -102,7 +109,7 @@ class DailyDashboardResponse(DashboardResponse):
     trend_by_date: dict[str, Literal["정배열", "역배열", "없음"]]
     risk_by_date: dict[str, DailyRisk]
     double_pattern_by_date: dict[str, dict[Literal["long", "short"], str]]   # 표시 문구 - 신호 개수와 무관
-    double_pattern_fills: list[DoublePatternFill]
+    double_pattern_lines: list[DoublePatternLine]
 
 
 class HorizontalLineRequest(BaseModel):

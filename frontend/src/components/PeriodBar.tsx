@@ -10,11 +10,12 @@ interface Props {
   options: PeriodOption[];
   value: string;
   onChange: (value: string) => void;
+  extra?: ReactNode; // 기간 버튼 옆에 따로 떨어뜨려 놓는 버튼 (패턴 켜짐/꺼짐)
   hint?: ReactNode; // 오른쪽 안내문 (그리기 모드 설명)
 }
 
 // 차트 아래 기간 바 - 3M / 6M / 1Y / 전체 (예전 라디오 대체). 하나만 활성.
-export default function PeriodBar({ options, value, onChange, hint }: Props) {
+export default function PeriodBar({ options, value, onChange, extra, hint }: Props) {
   return (
     <div className={styles.bar}>
       <div className={styles.group} role="radiogroup" aria-label="표시 기간">
@@ -32,6 +33,7 @@ export default function PeriodBar({ options, value, onChange, hint }: Props) {
           </button>
         ))}
       </div>
+      {extra}
       {hint && <div className={styles.hint}>{hint}</div>}
     </div>
   );
