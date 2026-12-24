@@ -27,6 +27,9 @@ const isInsideZone = (s: SignalItem) => s.direction === "reference" && s.source 
 const isExcluded = (s: SignalItem, side: Direction) =>
   s.direction === "reference" && (s.risk ? s.risk.side === side : s.text.startsWith(ENGULFING_PREFIX[side]));
 
+// 위험·금지 단계 때문에 개수에서 빠진 신호. 급등락으로 빠진 장악형, 보합중, 더블 패턴은 세지 않는다.
+const isBlocked = (s: SignalItem, side: Direction) => s.direction === "reference" && s.risk?.side === side;
+
 // 금지 단계인데도 개수에 센 신호(투매 소진). 화면에만 덧붙이고 서버 문구는 그대로다.
 const isForbiddenException = (s: SignalItem) => s.risk?.stage === "금지" && s.direction === s.risk.side;
 
@@ -75,21 +78,25 @@ function SignalCounts({ signals, risk, doublePattern }: Pick<Props, "signals" | 
   return (
     <>
       <div className={styles.counts}>
-        {SIDES.map((side, i) => (
-          <span key={side} className={styles.countCell}>
-            {i > 0 && <span className={styles.dot} aria-hidden="true">·</span>}
-            <button
-              type="button"
-              className={styles.count}
-              data-side={side}
-              aria-expanded={open === side}
-              aria-controls={open === side ? evidenceId : undefined}
-              onClick={() => setOpen(open === side ? null : side)}
-            >
-              {SIDE_LABEL[side]} {signals.filter((s) => s.direction === side).length}
-            </button>
-          </span>
-        ))}
+        {SIDES.map((side, i) => {
+          const blocked = signals.filter((s) => isBlocked(s, side)).length;
+          return (
+            <span key={side} className={styles.countCell}>
+              {i > 0 && <span className={styles.dot} aria-hidden="true">·</span>}
+              <button
+                type="button"
+                className={styles.count}
+                data-side={side}
+                aria-expanded={open === side}
+                aria-controls={open === side ? evidenceId : undefined}
+                onClick={() => setOpen(open === side ? null : side)}
+              >
+                {SIDE_LABEL[side]} {signals.filter((s) => s.direction === side).length}
+                {blocked > 0 && <span className={styles.blocked}> (막힘 {blocked})</span>}
+              </button>
+            </span>
+          );
+        })}
       </div>
       {open && <Evidence id={evidenceId} side={open} signals={signals} risk={risk?.[open]} pattern={doublePattern?.[open]} />}
     </>

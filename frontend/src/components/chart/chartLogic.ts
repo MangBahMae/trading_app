@@ -65,18 +65,6 @@ export function buildVolumeData(bars: Bar[], selectedDate: string | null) {
   });
 }
 
-// 파이썬 manual_lines.py의 _trend_line_price와 동일한 선형 보간/외삽 공식.
-export function trendPriceAt(
-  time1: string, price1: number, time2: string, price2: number, targetTime: string,
-): number {
-  const t1 = new Date(time1).getTime();
-  const t2 = new Date(time2).getTime();
-  const t = new Date(targetTime).getTime();
-  if (t2 === t1) return price1;
-  const frac = (t - t1) / (t2 - t1);
-  return price1 + frac * (price2 - price1);
-}
-
 // --- 존(가격 구간 직사각형) - 색/좌표 결정 순수 로직 (캔버스 없이 테스트 가능) ---
 
 export type ZoneColorKind = "below" | "above" | "inside";
@@ -117,10 +105,7 @@ export function widenWithinBar(
   span: [number, number], time2: string, stepDays: number, dateToX: (date: string) => number | null,
 ): [number, number] {
   if (stepDays === 1 || span[0] !== span[1]) return span;
-  const next = addDays(time2, stepDays);
-  const xn = next === null ? null : dateToX(next);
-  if (xn === null) return span;
-  const half = Math.abs(xn - span[1]) / 2;
+  const half = halfBarWidth(time2, stepDays, dateToX);
   return [span[0] - half, span[1] + half];
 }
 
@@ -162,7 +147,7 @@ export interface HitCoords {
   priceToY: (price: number) => number | null;
   dateToX: (date: string) => number | null;  // timeAxis 기반 - 미래 날짜도 좌표가 나온다
   firstTime: string | null;                  // 표시 중인 첫 캔들 날짜(데이터 이전 처리용)
-  rightX: number;                            // 차트 영역 오른쪽 끝 x(추세선 반직선의 끝)
+  stepDays: number;                          // 캔들 한 칸이 나타내는 일수(일봉 1, 주봉 7)
 }
 
 export interface ShapeHit {
@@ -183,9 +168,8 @@ export function nearestOnSegment(
   return { dist: Math.hypot(px - x, py - y), x, y };
 }
 
-// 추세선이 화면에 그려지는 모양: 이른 쪽 점(time1)에서 시작해 오른쪽 끝까지 끝없이 연장한 반직선(ray).
-// 백엔드 신호도 같은 규칙(time1 이전은 평가 안 함, 오른쪽은 선형 외삽)이라 화면과 신호가 일치한다.
-// 두 점이 같은 날이면 백엔드(_trend_line_price가 price1 고정)와 같이 그 날부터 price1 높이의 수평 반직선이다.
+// 추세선이 화면에 그려지는 모양: 찍은 두 점 사이의 선분. 오른쪽으로 연장하지 않는다. 백엔드의 일봉 신호도 두 점 사이
+// 기간(양 끝 날짜 포함)에서만 판정하므로 화면과 신호가 일치한다. 두 점이 같은 날이면 그 캔들 한 칸 너비의 수평선(price1)이다.
 export interface TrendSpec {
   time1: string;
   price1: number;
@@ -195,54 +179,34 @@ export interface TrendSpec {
 
 export type TrendHandle = "p1" | "p2"; // 1번 점 / 2번 점(끝점 핸들)
 
-// 두 점 (xa,ya),(xb,yb)를 지나 x = rightX까지 연장한 반직선. xa == xb면 수평(백엔드 same-day 규칙).
-function extendToRight(
-  xa: number, ya: number, xb: number, yb: number, rightX: number,
-): { x1: number; y1: number; x2: number; y2: number } {
-  const x2 = Math.max(rightX, xa);
-  if (xb === xa) return { x1: xa, y1: ya, x2, y2: ya };
-  return { x1: xa, y1: ya, x2, y2: ya + ((yb - ya) / (xb - xa)) * (x2 - xa) };
+export interface Segment {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
 }
 
-// 시간순으로 이른 점에서 시작해 rightX(차트 영역 오른쪽 끝, 화면 좌표)까지 그리는 반직선.
-export function trendRayPixels(
-  t: TrendSpec, dateToX: (date: string) => number | null, priceToY: (price: number) => number | null,
-  rightX: number,
-): { x1: number; y1: number; x2: number; y2: number } | null {
-  const xa = dateToX(t.time1);
-  const ya = priceToY(t.price1);
-  if (xa === null || ya === null) return null;
-  if (t.time1 === t.time2) return extendToRight(xa, ya, xa, ya, rightX);
-  const xb = dateToX(t.time2);
-  const yb = priceToY(t.price2);
-  if (xb === null || yb === null) return null;
-  // 옛 행처럼 time1 > time2로 저장돼도 이른 쪽 점부터 시작한다(백엔드 _trend_start와 같다)
-  return xa <= xb ? extendToRight(xa, ya, xb, yb, rightX) : extendToRight(xb, yb, xa, ya, rightX);
+// 날짜가 들어 있는 캔들 한 칸 폭의 절반(px). 좌표를 못 구하면 0.
+export function halfBarWidth(date: string, stepDays: number, dateToX: (date: string) => number | null): number {
+  const next = addDays(date, stepDays);
+  const x = dateToX(date);
+  const xn = next === null ? null : dateToX(next);
+  return x === null || xn === null ? 0 : Math.abs(xn - x) / 2;
 }
 
-// 주봉에서 두 점이 같은 캔들에 들어가면 x가 같아져 기울기가 사라진다. 그때는 원래 기울기로 한 칸 뒤의
-// 가격을 구해 두 번째 점으로 쓴다. 일봉(stepDays 1)과 같은 날 추세선(수평)은 그대로 둔다.
-export function trendAcrossBars(
-  t: TrendSpec, stepDays: number, dateToX: (date: string) => number | null,
-): TrendSpec {
-  if (stepDays === 1 || t.time1 === t.time2 || dateToX(t.time1) !== dateToX(t.time2)) return t;
-  const first = t.time1 < t.time2 ? { time: t.time1, price: t.price1 } : { time: t.time2, price: t.price2 };
-  const next = addDays(first.time, stepDays);
-  if (next === null) return t;
-  return {
-    time1: first.time, price1: first.price,
-    time2: next, price2: trendPriceAt(t.time1, t.price1, t.time2, t.price2, next),
-  };
+// 시간순으로 이른 점에서 늦은 점까지의 선분(화면 좌표). 옛 행처럼 time1 > time2로 저장돼도 왼쪽 점부터다.
+// 두 점의 x가 같으면(같은 날, 또는 주봉에서 같은 캔들) 그 캔들 한 칸 너비로 그린다.
+export function trendSegmentPixels(
+  t: TrendSpec, stepDays: number, dateToX: (date: string) => number | null, priceToY: (price: number) => number | null,
+): Segment | null {
+  const [a, b] = t.time1 <= t.time2 ? (["p1", "p2"] as const) : (["p2", "p1"] as const);
+  const pts = trendHandlePoints(t, dateToX, priceToY);
+  if (!pts) return null;
+  const half = pts.p1.x === pts.p2.x ? halfBarWidth(t.time1, stepDays, dateToX) : 0;
+  return { x1: pts[a].x - half, y1: pts[a].y, x2: pts[b].x + half, y2: pts[b].y };
 }
 
-// 미리보기용: 화면 좌표 두 점의 반직선(왼쪽 점에서 시작). 같은 x면 수평.
-export function rayFromScreenPoints(
-  p: { x: number; y: number }, q: { x: number; y: number }, rightX: number,
-): { x1: number; y1: number; x2: number; y2: number } {
-  return p.x <= q.x ? extendToRight(p.x, p.y, q.x, q.y, rightX) : extendToRight(q.x, q.y, p.x, p.y, rightX);
-}
-
-// 같은 날 추세선은 화면에서 price1 높이의 수평 반직선이므로, 편집 대상 모양도 price2 = price1로 본다
+// 같은 날 추세선은 화면에서 price1 높이의 수평선이므로, 편집 대상 모양도 price2 = price1로 본다
 // (보이지 않는 price2가 드래그 때 갑자기 튀어나오지 않게).
 export function trendVisibleGeom(t: TrendSpec): TrendSpec {
   return t.time1 === t.time2 ? { ...t, price2: t.price1 } : t;
@@ -298,7 +262,7 @@ export function sameTrend(a: TrendSpec, b: TrendSpec): boolean {
 
 // 클릭 지점에서 가장 가까운 도형 하나를 고른다(없으면 null).
 //   수평선: 클릭 y와 선 y의 거리 <= tolerance
-//   추세선: 화면에 실제로 그려진 반직선(이른 점 ~ 오른쪽 끝)과의 거리 <= tolerance - 이른 점 왼쪽은 제외
+//   추세선: 화면에 실제로 그려진 두 점 사이 선분과의 거리 <= tolerance
 //   존: 클릭이 직사각형 안. 선(수평선/추세선)이 tolerance 안에 있으면 선이 우선하고,
 //       존끼리 겹치면 더 작은 존이 우선한다.
 export function hitTestShapes(
@@ -318,9 +282,9 @@ export function hitTestShapes(
       if (d <= tolerance) { score = d; anchor = { x: click.x, y }; }
     } else if (line.line_type === "trend") {
       if (!line.time1 || !line.time2 || line.price2 === null) continue;
-      const seg = trendRayPixels(
+      const seg = trendSegmentPixels(
         { time1: line.time1, price1: line.price1, time2: line.time2, price2: line.price2 },
-        c.dateToX, c.priceToY, c.rightX,
+        c.stepDays, c.dateToX, c.priceToY,
       );
       if (!seg) continue;
       const near = nearestOnSegment(click.x, click.y, seg.x1, seg.y1, seg.x2, seg.y2);

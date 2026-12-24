@@ -11,6 +11,7 @@
      나왔거나, 종가가 그 전 BREAK_RANGE_DAYS일 최저가 아래(최고가 위)로 마감. 깨진 자리는 하나씩 따로 보고, 그 뒤 오늘까지
      종가가 그 자리 위(아래)로 다시 마감한 적이 있으면 그 자리는 풀린다. 하나라도 안 풀렸으면 충족이다.
      깨진 자리의 가격: 선/EMA는 비교하는 그날의 값, 존은 상단(숏은 하단), 20일 최저가(최고가)는 깨질 때의 값.
+     추세선은 두 점 사이 기간에만 있으므로, 끝 날짜가 지나면 그 선의 붕괴/돌파도 함께 끝난다.
 
 단계별 처리 (apply_risk):
   1개 주의: 그대로 센다 / 2개 위험: 도지·망치·역망치와 장악형을 뺀다 / 3개 금지: 투매 소진만 빼고 전부 뺀다(숏은 예외 없음).
@@ -99,7 +100,7 @@ def _broken_support(df: pd.DataFrame, lines: list, side: str) -> list:
 
     def recovered(i: int, level) -> bool:
         if level is None or pd.isna(level):
-            return False
+            return True   # 선이 끝난 날(추세선의 끝 날짜 이후) - 안 보이는 선은 위험으로 세지 않는다
         return close[i] > level if long else close[i] < level
 
     active = [False] * n

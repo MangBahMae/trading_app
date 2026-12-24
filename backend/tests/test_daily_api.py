@@ -58,8 +58,7 @@ def test_snapshot_lines_are_listed_with_labels_and_make_every_kind_of_signal(cli
 
     trend = [(d, s) for d, s in texts if s["text"].startswith("추세선")]
     assert trend and all(s["ref_id"] == 9002 for _, s in trend)
-    assert all(any(s["text"].endswith(k) for d, s in trend if d > "2023-11-14") for k in kinds)   # 오른쪽 연장 구간(time2 이후)
-    assert min(d for d, _ in trend) > "2023-10-27"                                          # time1 당일까지는 신호가 없다
+    assert all("2023-10-27" < d <= "2023-11-14" for d, _ in trend)   # 두 점 사이에서만(time1 당일은 신호가 없다)
 
     zone_refs = {s["ref_id"] for _, s in texts if s["source"] == "zone"}
     assert zone_refs == {27, 28, 54}

@@ -6,10 +6,9 @@
   위에 있으면 그 선은 지지, 아래 있으면 저항으로 그때그때 동적으로 판정 (위치 기반)
 - 근접 판정 기준: 그날 캔들의 저가~고가(꼬리 포함) 범위가 선의 가격 레벨과
   0.1% 이내로 가까운지 (4-4 이평선 터치와 동일한 방식 - 이미 걸쳐있으면 거리 0)
-- 추세선: 두 등록점을 지나는 직선을, 이른 쪽 점(time1)부터 오른쪽(미래)으로 끝없이 연장해서
-  판정한다. time1 이전 날짜는 평가하지 않는다(화면에도 같은 모양의 연장선으로 그린다).
-  추세선 돌파는 대부분 두 번째 점 이후에 일어나서, 두 점 사이 선분만 평가하면 실제 돌파를 못 잡기 때문.
-  그날의 선 가격은 두 점을 잇는 직선의 값(선형 보간/외삽).
+- 추세선(일봉 패널): 찍은 두 점 사이 기간(양 끝 날짜 포함)에서만 판정한다. 화면에도 두 점 사이에만 그린다.
+  그날의 선 가격은 두 점을 잇는 직선의 값(선형 보간).
+- 추세선(옛 규칙, 2층 엔진용 함수): 이른 쪽 점(time1)부터 오른쪽(미래)으로 끝없이 연장해서 판정한다.
 - 접근 상태가 여러 캔들 지속되면 매 캔들 반복 발생 (다른 임계값 조건들과 동일)
 - 일봉 패널은 compute_line_side_signals()(전날/오늘 종가의 쪽 비교, line_side.py)만 쓴다. 위의 근접과 아래의
   돌파/유지 중 규칙(compute_manual_line_signals / compute_manual_line_state_signals)은 꺼 둔 2층 엔진용으로 남겨 둔 것이다.
@@ -355,8 +354,13 @@ def compute_manual_line_state_signals(df: pd.DataFrame, lines: list) -> dict:
 
 
 def line_level_series(df: pd.DataFrame, line: dict) -> list:
-    """날짜(행)별 선 가격(없는 날은 None) - 다른 모듈용 공개 이름. 값은 _line_level_series 그대로."""
-    return _line_level_series(df, line)
+    """일봉 패널용 날짜(행)별 선 가격(없는 날은 None) - 패널 신호와 위험 단계(trend_risk.py)가 같이 쓴다.
+    수평선은 _line_level_series 그대로, 추세선은 두 점 사이(양 끝 날짜 포함)에만 값이 있다."""
+    levels = _line_level_series(df, line)
+    if line["line_type"] == "horizontal":
+        return levels
+    end = max(line["time1"], line["time2"])
+    return [level if ts.strftime("%Y-%m-%d") <= end else None for ts, level in zip(df["open_time"], levels, strict=True)]
 
 
 def compute_line_side_signals(df: pd.DataFrame, lines: list) -> dict:
@@ -374,7 +378,7 @@ def compute_line_side_signals(df: pd.DataFrame, lines: list) -> dict:
             continue
         label = line_label(line)
         ref = _trend_ref(line) if line["line_type"] == "trend" else {}
-        for i, event in enumerate(line_side.classify_line_sides(df, _line_level_series(df, line))):
+        for i, event in enumerate(line_side.classify_line_sides(df, line_level_series(df, line))):
             if event is not None:
                 text = f"{label} {line_side.EVENT_LABEL_KR[event]}"
                 signals[i].append(Signal(text, line_side.EVENT_DIRECTION[event], **ref))

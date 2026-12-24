@@ -3,8 +3,8 @@ import {
   MARKET_STATE_COLORS, marketStateBlockSpan,
   cornerPoint, hitTestShapes, hitTestTrendHandle, hitTestZoneHandle, nearestOnSegment, oppositeCorner,
   otherTrendHandle, sameTrend, sameZone, toDateString, trendFromPoints, trendHandlePoints, trendPoint,
-  trendRayPixels, rayFromScreenPoints, trendVisibleGeom, zoneColorKind, zoneFromCorners, zoneHorizontalSpan, zoneIsDegenerate,
-  zoneRectPixels, type HitCoords, type ShapeLine, type ZoneGeom, trendAcrossBars, widenWithinBar,
+  trendSegmentPixels, trendVisibleGeom, zoneColorKind, zoneFromCorners, zoneHorizontalSpan, zoneIsDegenerate,
+  zoneRectPixels, type HitCoords, type ShapeLine, type ZoneGeom, widenWithinBar,
 } from "./chartLogic";
 import { createTimeAxis, makeBarIndex } from "./timeAxis";
 
@@ -21,7 +21,7 @@ const coords: HitCoords = {
   priceToY: (p) => 1000 - p,
   dateToX: axis.dateToX,
   firstTime: axis.firstDate,
-  rightX: 400,                    // 차트 영역 오른쪽 끝
+  stepDays: 1,
 };
 
 describe("zoneColorKind (종가 위치 기준 색, 신호 방향과 무관)", () => {
@@ -78,47 +78,28 @@ describe("nearestOnSegment", () => {
   });
 });
 
-describe("trendRayPixels (이른 점에서 오른쪽 끝까지 반직선)", () => {
+describe("trendSegmentPixels (찍은 두 점 사이만)", () => {
   const priceToY = (p: number) => 1000 - p;
-  // (01-10, 500)=(x100,y500), (01-20, 600)=(x200,y400): 기울기 -1 (화면 y/x)
   const spec = { time1: "2026-01-10", price1: 500, time2: "2026-01-20", price2: 600 };
-  const RIGHT = 400;
+  const segment = (t: typeof spec) => trendSegmentPixels(t, 1, axis.dateToX, priceToY);
 
-  it("이른 점에서 시작해 오른쪽 끝(rightX)까지 같은 기울기로 연장한다", () => {
-    expect(trendRayPixels(spec, axis.dateToX, priceToY, RIGHT)).toEqual({ x1: 100, y1: 500, x2: 400, y2: 200 });
+  it("두 점에서 정확히 시작하고 끝난다(오른쪽 연장 없음)", () => {
+    expect(segment(spec)).toEqual({ x1: 100, y1: 500, x2: 200, y2: 400 });
   });
-  it("이른 점 왼쪽으로는 연장하지 않는다(시작점 x가 1번 점)", () => {
-    expect(trendRayPixels(spec, axis.dateToX, priceToY, RIGHT)!.x1).toBe(100);
+  it("끝점이 마지막 캔들 오른쪽(미래)이어도 그 점까지만", () => {
+    expect(segment({ ...spec, time2: "2026-02-03", price2: 400 })).toEqual({ x1: 100, y1: 500, x2: 340, y2: 600 });
   });
-  it("미래 날짜로 끝나는 선도 같은 직선 위로 오른쪽 끝까지", () => {
-    const future = { time1: "2026-01-10", price1: 500, time2: "2026-02-03", price2: 400 }; // x100 -> x340, y500 -> y600
-    expect(trendRayPixels(future, axis.dateToX, priceToY, RIGHT)).toEqual({ x1: 100, y1: 500, x2: 400, y2: 625 });
+  it("시간 순서가 뒤바뀐 옛 행도 같은 선분", () => {
+    expect(segment({ time1: "2026-01-20", price1: 600, time2: "2026-01-10", price2: 500 })).toEqual(segment(spec));
   });
-  it("시간 순서가 뒤바뀐 옛 행도 이른 쪽 점부터 시작하는 같은 반직선", () => {
-    const reversed = { time1: "2026-01-20", price1: 600, time2: "2026-01-10", price2: 500 };
-    expect(trendRayPixels(reversed, axis.dateToX, priceToY, RIGHT)).toEqual({ x1: 100, y1: 500, x2: 400, y2: 200 });
-  });
-  it("두 점이 같은 날이면 그 날부터 price1 높이의 수평 반직선(백엔드는 price1 고정)", () => {
-    const sameDay = { time1: "2026-01-10", price1: 500, time2: "2026-01-10", price2: 700 };
-    expect(trendRayPixels(sameDay, axis.dateToX, priceToY, RIGHT)).toEqual({ x1: 100, y1: 500, x2: 400, y2: 500 });
-  });
-  it("rightX가 시작점보다 왼쪽이어도 거꾸로 그리지 않는다", () => {
-    const seg = trendRayPixels(spec, axis.dateToX, priceToY, 50)!;
-    expect(seg.x2).toBeGreaterThanOrEqual(seg.x1);
+  it("두 점이 같은 날이면 그 캔들 한 칸(10px) 너비의 수평선", () => {
+    expect(segment({ ...spec, time2: "2026-01-10", price2: 700 })).toEqual({ x1: 95, y1: 500, x2: 105, y2: 500 });
+    // 마지막 캔들과 미래의 하루도 같다
+    expect(segment({ ...spec, time1: "2026-02-03", time2: "2026-02-03" })).toEqual({ x1: 335, y1: 500, x2: 345, y2: 500 });
   });
   it("좌표를 못 구하면 null", () => {
-    expect(trendRayPixels(spec, () => null, priceToY, RIGHT)).toBeNull();
-    expect(trendRayPixels(spec, axis.dateToX, () => null, RIGHT)).toBeNull();
-  });
-});
-
-describe("rayFromScreenPoints (그리는 중 미리보기)", () => {
-  it("왼쪽 점에서 시작해 오른쪽 끝까지, 마우스가 첫 점 왼쪽이어도 같은 모양", () => {
-    expect(rayFromScreenPoints({ x: 100, y: 500 }, { x: 200, y: 400 }, 400)).toEqual({ x1: 100, y1: 500, x2: 400, y2: 200 });
-    expect(rayFromScreenPoints({ x: 200, y: 400 }, { x: 100, y: 500 }, 400)).toEqual({ x1: 100, y1: 500, x2: 400, y2: 200 });
-  });
-  it("두 점의 x가 같으면 수평", () => {
-    expect(rayFromScreenPoints({ x: 100, y: 500 }, { x: 100, y: 300 }, 400)).toEqual({ x1: 100, y1: 500, x2: 400, y2: 500 });
+    expect(trendSegmentPixels(spec, 1, () => null, priceToY)).toBeNull();
+    expect(trendSegmentPixels(spec, 1, axis.dateToX, () => null)).toBeNull();
   });
 });
 
@@ -192,7 +173,7 @@ describe("추세선 끝점 핸들 로직", () => {
 describe("hitTestShapes", () => {
   const hline = (id: number, price: number): ShapeLine =>
     ({ id, line_type: "horizontal", time1: null, price1: price, time2: null, price2: null });
-  // 추세선: (01-10,500) -> (01-20,600). 화면 반직선: (x100,y500) -> (x200,y400) -> 오른쪽 끝(x400)
+  // 추세선: (01-10,500) -> (01-20,600). 화면 선분: (x100,y500) -> (x200,y400)
   const trend = (id: number): ShapeLine =>
     ({ id, line_type: "trend", time1: "2026-01-10", price1: 500, time2: "2026-01-20", price2: 600 });
   const zone = (id: number, top: number, bottom: number, t1 = "2026-01-10", t2 = "2026-01-20"): ShapeLine =>
@@ -207,19 +188,20 @@ describe("hitTestShapes", () => {
     expect(hitTestShapes([hline(1, 500)], { x: 77, y: 503 }, coords)?.anchor).toEqual({ x: 77, y: 500 });
   });
 
-  it("추세선은 이른 점에서 오른쪽으로 이어진 반직선 위를 클릭하면 잡힌다", () => {
+  it("추세선은 두 점 사이 선분 위를 클릭하면 잡힌다", () => {
     expect(hitTestShapes([trend(2)], { x: 150, y: 450 }, coords)?.id).toBe(2);   // 선분 한가운데
     expect(hitTestShapes([trend(2)], { x: 103, y: 497 }, coords)?.id).toBe(2);   // 1번 점 근처
     expect(hitTestShapes([trend(2)], { x: 198, y: 402 }, coords)?.id).toBe(2);   // 2번 점 근처
   });
 
-  it("두 번째 점 오른쪽 연장 구간(마지막 캔들 오른쪽 빈 공간 포함)도 잡히고, 이른 점 왼쪽은 안 잡힌다", () => {
+  it("두 점의 바깥쪽 연장 구간은 안 잡힌다", () => {
     // 직선 y = 500 - (x - 100)
-    expect(hitTestShapes([trend(2)], { x: 350, y: 250 }, coords)?.id).toBe(2);   // 2번 점 오른쪽 연장선
+    expect(hitTestShapes([trend(2)], { x: 350, y: 250 }, coords)).toBeNull();    // 2번 점 오른쪽 연장선은 없다
+    expect(hitTestShapes([trend(2)], { x: 210, y: 390 }, coords)).toBeNull();
+    expect(hitTestShapes([trend(2)], { x: 204, y: 396 }, coords)?.id).toBe(2);   // 끝점 바로 오른쪽 6px 이내는 끝점까지의 거리
     expect(hitTestShapes([trend(2)], { x: 30, y: 570 }, coords)).toBeNull();     // 1번 점 왼쪽 연장선은 없다
     expect(hitTestShapes([trend(2)], { x: 96, y: 504 }, coords)?.id).toBe(2);    // 시작점 바로 왼쪽 6px 이내는 시작점까지의 거리
     expect(hitTestShapes([trend(2)], { x: 60, y: 540 }, coords)).toBeNull();
-    expect(hitTestShapes([trend(2)], { x: 450, y: 150 }, coords)).toBeNull();    // 차트 오른쪽 끝(400) 밖
   });
 
   it("미래(마지막 캔들 오른쪽 빈 공간)로 이어진 추세선도 그 위를 클릭하면 잡힌다", () => {
@@ -228,25 +210,26 @@ describe("hitTestShapes", () => {
     expect(hitTestShapes([future], { x: 220, y: 550 }, coords)?.id).toBe(8);
     expect(hitTestShapes([future], { x: 335, y: 600 - 3 }, coords)?.id).toBe(8);   // 두 번째 점 근처
     expect(hitTestShapes([future], { x: 380, y: 100 + 100 + 0 }, coords)).toBeNull(); // 선에서 멀다
-    expect(hitTestShapes([future], { x: 380, y: 500 + 280 * (100 / 240) }, coords)?.id).toBe(8); // 두 번째 점 오른쪽 연장
+    expect(hitTestShapes([future], { x: 380, y: 500 + 280 * (100 / 240) }, coords)).toBeNull(); // 두 번째 점 오른쪽
   });
 
   it("추세선에서 6px 넘게 떨어지면 안 잡힌다", () => {
     expect(hitTestShapes([trend(2)], { x: 150, y: 450 + 20 }, coords)).toBeNull();
   });
 
-  it("추세선 anchor는 클릭에서 가장 가까운 반직선 위의 점", () => {
+  it("추세선 anchor는 클릭에서 가장 가까운 선분 위의 점", () => {
     const anchor = hitTestShapes([trend(2)], { x: 150, y: 453 }, coords)!.anchor;
     expect(Math.abs(anchor.y - (500 - (anchor.x - 100)))).toBeLessThan(1e-9);   // 선분(직선) 위
     expect(anchor.x).toBeGreaterThanOrEqual(100);
-    expect(anchor.x).toBeLessThanOrEqual(400);
+    expect(anchor.x).toBeLessThanOrEqual(200);
   });
 
-  it("두 점이 같은 날인 추세선은 그 날부터 오른쪽으로 가는 수평 반직선처럼 잡힌다", () => {
+  it("두 점이 같은 날인 추세선은 캔들 한 칸 너비의 수평선으로 잡힌다", () => {
     const flat: ShapeLine = { id: 5, line_type: "trend", time1: "2026-01-10", price1: 500, time2: "2026-01-10", price2: 700 };
     expect(hitTestShapes([flat], { x: 100, y: 503 }, coords)?.id).toBe(5);       // 그 날(x=100), price1 높이
     expect(hitTestShapes([flat], { x: 100, y: 520 }, coords)).toBeNull();
-    expect(hitTestShapes([flat], { x: 300, y: 503 }, coords)?.id).toBe(5);       // 오른쪽으로 계속된다
+    expect(hitTestShapes([flat], { x: 110, y: 500 }, coords)?.id).toBe(5);       // 오른쪽 끝(105)에서 5px
+    expect(hitTestShapes([flat], { x: 300, y: 503 }, coords)).toBeNull();        // 오른쪽으로 이어지지 않는다
     expect(hitTestShapes([flat], { x: 40, y: 503 }, coords)).toBeNull();         // 그 날 왼쪽은 아니다
   });
 
@@ -444,18 +427,13 @@ describe("주봉에서 시작과 끝이 같은 캔들에 들어갈 때", () => {
     expect(widenWithinBar([100, 100], "2026-10-09", 1, weekX)).toEqual([100, 100]);
   });
 
-  it("추세선은 원래 기울기를 유지한다(저장 순서가 뒤바뀐 옛 행도)", () => {
-    const expected = { time1: "2026-10-06", price1: 100, time2: "2026-10-13", price2: 170 };   // 하루 10
-    expect(trendAcrossBars({ time1: "2026-10-06", price1: 100, time2: "2026-10-09", price2: 130 }, 7, weekX)).toEqual(expected);
-    expect(trendAcrossBars({ time1: "2026-10-09", price1: 130, time2: "2026-10-06", price2: 100 }, 7, weekX)).toEqual(expected);
-  });
-
-  it("다른 캔들에 있는 추세선, 같은 날 추세선, 일봉은 그대로다", () => {
-    const wide = { time1: "2026-10-06", price1: 100, time2: "2026-10-20", price2: 130 };
-    const sameDay = { time1: "2026-10-06", price1: 100, time2: "2026-10-06", price2: 130 };
-    const short = { time1: "2026-10-06", price1: 100, time2: "2026-10-09", price2: 130 };
-    expect(trendAcrossBars(wide, 7, weekX)).toBe(wide);
-    expect(trendAcrossBars(sameDay, 7, weekX)).toBe(sameDay);
-    expect(trendAcrossBars(short, 1, weekX)).toBe(short);
+  it("추세선은 한 칸 너비 안에서 이른 점 가격부터 늦은 점 가격까지 그린다(저장 순서가 뒤바뀐 옛 행도)", () => {
+    const priceToY = (p: number) => 1000 - p;
+    const expected = { x1: 90, y1: 900, x2: 110, y2: 870 };
+    expect(trendSegmentPixels({ time1: "2026-10-06", price1: 100, time2: "2026-10-09", price2: 130 }, 7, weekX, priceToY)).toEqual(expected);
+    expect(trendSegmentPixels({ time1: "2026-10-09", price1: 130, time2: "2026-10-06", price2: 100 }, 7, weekX, priceToY)).toEqual(expected);
+    // 같은 날은 주봉 한 칸 너비의 수평선, 다른 캔들이면 두 캔들 사이
+    expect(trendSegmentPixels({ time1: "2026-10-06", price1: 100, time2: "2026-10-06", price2: 130 }, 7, weekX, priceToY)).toEqual({ x1: 90, y1: 900, x2: 110, y2: 900 });
+    expect(trendSegmentPixels({ time1: "2026-10-06", price1: 100, time2: "2026-10-20", price2: 130 }, 7, weekX, priceToY)).toEqual({ x1: 100, y1: 900, x2: 140, y2: 870 });
   });
 });

@@ -30,6 +30,13 @@
   cursor: pointer;
 }
 
+.blocked {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--muted-color);
+  white-space: nowrap;
+}
+
 .count:focus-visible {
   outline: 2px solid var(--accent-color);
   outline-offset: 2px;

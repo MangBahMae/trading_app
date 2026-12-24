@@ -51,11 +51,11 @@ cd frontend && npx tsc --noEmit -p . && npx vitest run && npm run build   # 모�
 
 ## 신호 규칙 요약 (자세한 건 각 모듈 상단 docstring)
 
-- **캔들 패턴**(`candle_patterns.py`): 도지/망치형/역망치형. 패널은 `compute_candle_range_signals()`만 쓴다(`docs/signal-redesign-spec.md` 2-3): 오늘 포함 최근 20일 최고가~최저가 안에서
-  종가 위치가 0.25 이하면 롱(저점 부근), 0.75 이상이면 숏(고점 부근), 그 사이는 직전 캔들 반대 방향(음봉 뒤 롱/양봉 뒤 숏). 당일만. 장대봉/급등락 직후 처리는 위험 단계가 맡는다.
-  기준값은 파일 상단 상수(`RANGE_*`, `BIG_CANDLE_*`, `HAMMER_*` 등), 모양 기준값은 `compute_candle_shape(df, params)`로 주입 가능. 직전 10봉 고점/다음 봉/"참고 (고점/저점 아님)"을 내는 옛 함수는 2층 엔진용으로 보존.
+- **캔들 패턴**(`candle_patterns.py`): 도지/망치형/역망치형. 패널은 `compute_candle_streak_signals()`만 쓴다(`docs/signal-redesign-spec.md` 2-3): 전날까지 종가가 하루도 빠짐없이
+  오르고 합계 3% 이상이며 그 안에 몸통 2% 이상 양봉이 있으면 숏, 내린 쪽은 반대로 롱, 둘 다 아니면 표시 없음. 오늘 캔들은 연속에 안 넣는다. 당일만. 장대봉/급등락 직후 처리는 위험 단계가 맡는다.
+  기준값은 파일 상단 상수(`STREAK_*`, `BIG_CANDLE_*`, `HAMMER_*` 등), 모양 기준값은 `compute_candle_shape(df, params)`로 주입 가능. 직전 10봉 고점/다음 봉/"참고 (고점/저점 아님)"을 내는 옛 함수는 2층 엔진용으로 보존.
 - **선·EMA 공통**(`line_side.py`, `docs/signal-redesign-spec.md` 2-1): 전날 종가의 쪽과 오늘 마감한 쪽을 비교해 지지/저항/상향 돌파/하향 이탈. 닿음은 저가~고가(여유 없음), 선 하나에 하루 최대 1개, 첫날(추세선 시작일, EMA 첫 계산일)은 신호 없음.
-- **수동 선**(`manual_lines.py`): 패널은 `compute_line_side_signals()`만 쓴다. 근접/돌파/유지 중을 내는 옛 함수는 꺼 둔 2층 엔진용으로 보존. **추세선은 이른 점부터 오른쪽으로 끝없이 연장**해 평가한다.
+- **수동 선**(`manual_lines.py`): 패널은 `compute_line_side_signals()`만 쓴다. 근접/돌파/유지 중을 내는 옛 함수는 꺼 둔 2층 엔진용으로 보존. **추세선은 찍은 두 점 사이(양 끝 날짜 포함)에서만** 그리고 평가한다(위험 단계의 붕괴/돌파도 같음). 같은 날 두 점이면 캔들 한 칸 너비 수평선. 오른쪽 무한 연장은 옛 함수에만 남아 있다.
 - **존**(`zone_signals.py`): 시간 범위는 time1~time2만(오른쪽 연장 안 함). 패널은 `compute_zone_side_signals()`만 쓴다(`docs/signal-redesign-spec.md` 2-2): 들어오기 전 쪽과 마감한 쪽을 비교해 지지/저항/상향 돌파/하향 이탈, 존 안 마감은 "보합중"(참고, 개수 제외). 반응/이탈/스윕을 내는 옛 함수와 `sweep_direction()`은 2층 엔진용으로 보존. 존 근처 판정은 캔들 신호의 `near_zone` 플래그.
 - **EMA**(`sr_touch.py`): EMA50/200. 패널은 `compute_ema_side_signals()`를 쓴다(`pipeline.panel_signals_by_date`가 옛 EMA 신호와 바꿔 넣음). 옛 `compute_sr_touch`(0.1%/0.5% 구간)는 `scripts/` 회귀 비교용으로 보존.
 - **장악형 상승**(`bullish_engulfing.py`, 패널 전용): `bearish_engulfing.py`를 뒤집은 롱. 3~4봉 급락 직후는 카운트 제외. 꺼 둔 엔진의 `daily_bullish_engulfing.py`와는 별개다.
@@ -64,7 +64,7 @@ cd frontend && npx tsc --noEmit -p . && npx vitest run && npm run build   # 모�
   위험(2개)은 도지류·장악형, 금지(3개)는 투매 소진 외 전부를 참고로 바꿔 개수에서 뺀다. 세는 신호의 문구는 그대로 두고 `signals[].risk`, `risk_by_date`로 내려준다. 주봉 응답 스키마에는 이 필드가 없다.
 - **더블바텀·더블탑**(`double_pattern.py`, 패널/차트 표시 전용, `docs/signal-redesign-spec.md` 2-7b): 신호가 아니라 `double_pattern_by_date`(근거 문구)와 `double_pattern_lines`(차트의 W/M 선: 완성된 것 전부 + 최신 날짜에 만드는 중인 것)로 내려주고 개수에 넣지 않는다. 결과는 기준 코드(`tests/double_pattern_reference.py`, 수정 금지)와 똑같아야 한다. 선은 일봉에만 그리고, 기간 바의 "패턴 켜짐/꺼짐" 버튼(브라우저에 저장)으로 끈다. 꺼 둔 엔진의 `double_top.py`, `chart_structure.py`와는 별개다.
 - **주봉**(`weekly_*.py`, `docs/weekly_signals.md`): 반전 캔들/장악형/매물소진/EMA20·50·200 터치, 주봉 전용 상수. 선/존은 일봉에서 그린 것을 **표시만**(주봉 신호엔 안 씀, 1W에서 그리기/편집/삭제 불가). 날짜는 그 날이 들어 있는 주봉 캔들에 맞춰 그린다(`timeAxis.ts`).
-- **일봉 신호 패널**(`DailySignalPanel.tsx`, `docs/signal-redesign-spec.md` 2-8): `현재 추세`와 `롱 n · 숏 n`만 보이고, 누른 쪽의 근거만 펼친다(날짜를 바꾸면 접힘). 서버에서 꺼 둔 실험 기능은 패널에 아무것도 안 그린다. 주봉은 옛 `SignalPanel.tsx`를 쓴다.
+- **일봉 신호 패널**(`DailySignalPanel.tsx`, `docs/signal-redesign-spec.md` 2-8): `현재 추세`와 `롱 n · 숏 n`만 보이고, 누른 쪽의 근거만 펼친다(날짜를 바꾸면 접힘). 위험·금지로 빠진 신호가 있으면 버튼에 `숏 0 (막힘 2)`처럼 붙인다(보합중·더블 패턴·급등락으로 빠진 장악형은 안 셈). 서버에서 꺼 둔 실험 기능은 패널에 아무것도 안 그린다. 주봉은 옛 `SignalPanel.tsx`를 쓴다.
 - 화면: 상단 바 `1D / 1W`, 왼쪽 도구 막대, 차트 위 범례(OHLC + 지표 토글), 아래 기간 바(기본 6M, 고른 기간이 폰에서도 다 보이게 맞춘다), 오른쪽 신호 패널.
 - **폰 배치**(너비 480px 이하, 일봉/주봉 공통, CSS만): 상단 바는 두 줄(데이터 범위 숨김), 범례는 차트 위 별도 두 줄.
 

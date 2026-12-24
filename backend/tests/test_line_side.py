@@ -99,15 +99,32 @@ def test_manual_line_texts_directions_and_refs():
     assert all(s.ref_id is None for v in out.values() for s in v)
 
 
-def test_trend_line_starts_silent_and_extends_to_the_right():
-    # 선 값: 01-01 없음, 01-02 100, 01-03 110, 01-04 120, 01-05 130(연장), 01-06 140(연장)
+def test_trend_line_is_judged_only_between_its_two_points():
+    # 선 값: 01-01 없음, 01-02 100, 01-03 110, 01-04 120, 그 뒤 없음(연장했다면 01-05 130 돌파, 01-06 140 지지)
     df = _df([(90, 110, 95), (99, 106, 105), (108, 112, 109), (112, 121, 118), (125, 136, 135), (138, 146, 145)])
     out = manual_lines.compute_line_side_signals(df, [TREND])
     label = "추세선 (2024-01-02 100 → 2024-01-04 120)"
     assert [[(s.text, s.direction) for s in out[i]] for i in range(6)] == [
-        [], [], [(f"{label} 하향 이탈", "short")], [(f"{label} 저항", "short")],
-        [(f"{label} 상향 돌파", "long")], [(f"{label} 지지", "long")]]
-    assert out[5][0].ref_id == 2 and out[5][0].ref_created_at == TREND["created_at"]
+        [], [], [(f"{label} 하향 이탈", "short")], [(f"{label} 저항", "short")], [], []]
+    assert out[3][0].ref_id == 2 and out[3][0].ref_created_at == TREND["created_at"]
+    # 저장 순서가 뒤바뀐 옛 행도 기간이 같다
+    flipped = {**TREND, "time1": TREND["time2"], "price1": 120.0, "time2": TREND["time1"], "price2": 100.0}
+    assert [len(v) for v in manual_lines.compute_line_side_signals(df, [flipped]).values()] == [0, 0, 1, 1, 0, 0]
+    # 끝점이 마지막 캔들보다 뒤(미래)면 마지막 캔들까지 판정한다: 01-05 130 돌파, 01-06 140 지지
+    future = {**TREND, "time2": "2024-01-12", "price2": 200.0}
+    texts = [s.text.split(") ")[1] for v in manual_lines.compute_line_side_signals(df, [future]).values() for s in v]
+    assert texts == ["하향 이탈", "저항", "상향 돌파", "지지"]
+
+
+def test_same_day_trend_line_has_no_signal():
+    df = _df([(90, 110, 95), (99, 106, 105), (94, 106, 95), (94, 106, 105)])
+    assert not any(manual_lines.compute_line_side_signals(df, [{**TREND, "time2": TREND["time1"]}]).values())
+
+
+def test_old_engine_functions_still_extend_the_trend_line():
+    df = _df([(90, 110, 95), (99, 106, 105), (108, 112, 109), (112, 121, 118), (125, 136, 135), (138, 146, 145)])
+    events = manual_lines.compute_trend_breakout_events(df, TREND, [])
+    assert ("up", 4) in [(e["direction"], e["trigger_index"]) for e in events]   # 끝 날짜(01-04) 다음 날의 돌파
 
 
 # --- EMA 신호

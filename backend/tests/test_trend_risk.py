@@ -70,6 +70,17 @@ def test_line_break_lasts_two_days_after_the_break_day():
     assert broken(make([101, 99, 99, 99, 99]), "short", [hline(100)]) == []
 
 
+def test_trend_line_break_counts_only_between_its_two_points():
+    trend = lambda end: {"id": 7, "line_type": "trend", "time1": "2025-01-01", "price1": 100.0,  # noqa: E731
+                         "time2": end, "price2": 100.0}
+    df = make([101, 101, 99, 99, 99, 99])                                       # 01-03에 이탈
+    assert broken(df, "long", [trend("2025-01-02")]) == []                      # 끝난 뒤의 이탈은 없는 일이다
+    assert broken(df, "long", [trend("2025-01-03")]) == []                      # 이탈한 날 끝나면 다음 날부터 선이 없다
+    assert broken(df, "long", [trend("2025-01-04")]) == [3]
+    assert broken(df, "long", [trend("2025-01-05")]) == [3, 4]
+    assert broken(df, "long", [trend("2025-02-01")]) == [3, 4]                  # 끝점이 미래
+
+
 def test_recovering_the_line_clears_it_and_it_stays_cleared():
     assert broken(make([101, 99, 101, 101]), "long", [hline(100)]) == []       # 바로 다음 날(오늘 포함) 되찾음
     assert broken(make([101, 99, 99, 101]), "long", [hline(100)]) == [2]       # 이틀째에 되찾음
@@ -134,7 +145,7 @@ def applied(level, text, direction="long", kind=tr.OTHER):
 
 
 @pytest.mark.parametrize(("text", "kind", "first_blocked"), [
-    ("저점 부근 도지", tr.CANDLE, 2), ("장악형 상승 - 롱 신호", tr.ENGULFING, 2),
+    ("7.0% 하락 뒤 도지", tr.CANDLE, 2), ("장악형 상승 - 롱 신호", tr.ENGULFING, 2),
     ("EMA50 지지", tr.OTHER, 3), ("매물소진 - 매수 신호", tr.OTHER, 3), ("투매 소진", tr.CLIMAX, None),
 ])
 def test_long_table(text, kind, first_blocked):
@@ -149,7 +160,7 @@ def test_long_table(text, kind, first_blocked):
 def test_short_table():
     assert applied(1, "장악형 하락 - 숏 신호", "short") == ("장악형 하락 - 숏 신호", "short", "short")
     assert applied(2, "장악형 하락 - 숏 신호", "short") == ("장악형 하락 - 숏 신호 - 숏 위험 (정배열·장대양봉)", "reference", "short")
-    assert applied(2, "고점 부근 도지", "short", tr.CANDLE)[0] == "고점 부근 도지 - 숏 위험 (정배열·장대양봉)"
+    assert applied(2, "3.9% 상승 뒤 도지", "short", tr.CANDLE)[0] == "3.9% 상승 뒤 도지 - 숏 위험 (정배열·장대양봉)"
     assert applied(2, "EMA50 저항", "short") == ("EMA50 저항", "short", "short")
     assert applied(3, "EMA50 저항", "short")[0] == "EMA50 저항 - 숏 금지 (정배열·장대양봉·저항 돌파)"
     assert applied(3, "가정", "short", tr.CLIMAX)[1] == "reference"      # 숏 금지에는 예외가 없다
