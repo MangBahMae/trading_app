@@ -233,7 +233,7 @@ def test_horizontal_signals_ignore_the_trend_window():
     assert days == list(range(7))
 
 
-# --- 대시보드: 수정 후 신호가 새 연장선 기준으로 바뀐다 ---
+# --- 대시보드: 수정 후 신호가 새 선(두 점 사이) 기준으로 바뀐다 ---
 
 def test_dashboard_trend_signals_follow_the_updated_line(client):
     trend_id = client.post("/api/lines/trend", json=TREND_A).json()["id"]
@@ -247,8 +247,7 @@ def test_dashboard_trend_signals_follow_the_updated_line(client):
     first = trend_signals()
     created = _lines(client)[trend_id]["created_at"]
     assert first, "2023년 상승 구간 추세선이면 신호가 있어야 함"
-    assert all(d >= "2023-01-01" for d, _ in first)                                 # time1 이전에는 신호 없음
-    assert any(d > "2023-12-31" for d, _ in first), "time2 이후(오른쪽 연장선)에도 신호가 나야 함"
+    assert all(TREND_A["time1"] < d <= TREND_A["time2"] for d, _ in first)          # 두 점 사이에서만(시작일은 신호 없음)
     assert all(s["ref_id"] == trend_id and s["ref_created_at"] == created for _, s in first)
 
     assert client.put(f"/api/lines/trend/{trend_id}", json=TREND_B).status_code == 200
@@ -256,5 +255,5 @@ def test_dashboard_trend_signals_follow_the_updated_line(client):
     second = trend_signals()
     new_created = _lines(client)[trend_id]["created_at"]
     assert second, "2024년 추세선 모양에도 신호가 있어야 함"
-    assert all(d >= "2024-03-01" for d, _ in second)
+    assert all(TREND_B["time1"] < d <= TREND_B["time2"] for d, _ in second)
     assert all(s["ref_id"] == trend_id and s["ref_created_at"] == new_created != created for _, s in second)

@@ -27,10 +27,12 @@ def test_daily_signals_match_the_golden_values(actual_summary, expected_summary)
 
 
 def test_golden_covers_every_signal_family_of_the_snapshot_lines(expected_summary):
-    """골든값 자체의 건전성: 스냅샷의 수평선/추세선/존이 신호를 종류별로 실제로 만든다(선은 지지·저항·돌파·이탈)."""
+    """골든값 자체의 건전성: 스냅샷의 수평선/존과 EMA가 신호를 종류별로 실제로 만든다(선은 지지·저항·돌파·이탈).
+    추세선은 두 점 사이에서만 판정해 스냅샷 선에서는 지지 한 번뿐이다 - 네 종류는 test_line_side.py가 확인한다."""
     cats = expected_summary["by_category"]
     has = lambda *needles: any(all(n in c for n in needles) for c in cats)  # noqa: E731
-    for name in ("수평선", "추세선", "EMA50", "EMA200"):
+    assert has("추세선", "지지")
+    for name in ("수평선", "EMA50", "EMA200"):
         assert all(has(name, kind) for kind in ("지지", "저항", "상향 돌파", "하향 이탈"))
     assert all(has("존 ", kind) for kind in ("지지", "저항", "상향 돌파", "하향 이탈", "보합중"))
     assert set(expected_summary["zone_signals_by_ref"]) == {"27", "28", "54"}

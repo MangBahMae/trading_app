@@ -70,6 +70,17 @@ def test_line_break_lasts_two_days_after_the_break_day():
     assert broken(make([101, 99, 99, 99, 99]), "short", [hline(100)]) == []
 
 
+def test_trend_line_break_counts_only_between_its_two_points():
+    trend = lambda end: {"id": 7, "line_type": "trend", "time1": "2025-01-01", "price1": 100.0,  # noqa: E731
+                         "time2": end, "price2": 100.0}
+    df = make([101, 101, 99, 99, 99, 99])                                       # 01-03에 이탈
+    assert broken(df, "long", [trend("2025-01-02")]) == []                      # 끝난 뒤의 이탈은 없는 일이다
+    assert broken(df, "long", [trend("2025-01-03")]) == []                      # 이탈한 날 끝나면 다음 날부터 선이 없다
+    assert broken(df, "long", [trend("2025-01-04")]) == [3]
+    assert broken(df, "long", [trend("2025-01-05")]) == [3, 4]
+    assert broken(df, "long", [trend("2025-02-01")]) == [3, 4]                  # 끝점이 미래
+
+
 def test_recovering_the_line_clears_it_and_it_stays_cleared():
     assert broken(make([101, 99, 101, 101]), "long", [hline(100)]) == []       # 바로 다음 날(오늘 포함) 되찾음
     assert broken(make([101, 99, 99, 101]), "long", [hline(100)]) == [2]       # 이틀째에 되찾음
