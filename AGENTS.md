@@ -64,7 +64,7 @@ cd frontend && npx tsc --noEmit -p . && npx vitest run && npm run build   # 모�
   위험(2개)은 도지류·장악형, 금지(3개)는 투매 소진 외 전부를 참고로 바꿔 개수에서 뺀다. 세는 신호의 문구는 그대로 두고 `signals[].risk`, `risk_by_date`로 내려준다. 주봉 응답 스키마에는 이 필드가 없다.
 - **더블바텀·더블탑**(`double_pattern.py`, 패널/차트 표시 전용, `docs/signal-redesign-spec.md` 2-7b): 신호가 아니라 `double_pattern_by_date`(근거 문구)와 `double_pattern_lines`(차트의 W/M 선: 완성된 것 전부 + 최신 날짜에 만드는 중인 것)로 내려주고 개수에 넣지 않는다. 결과는 기준 코드(`tests/double_pattern_reference.py`, 수정 금지)와 똑같아야 한다. 선은 일봉에만 그리고, 기간 바의 "패턴 켜짐/꺼짐" 버튼(브라우저에 저장)으로 끈다. 꺼 둔 엔진의 `double_top.py`, `chart_structure.py`와는 별개다.
 - **주봉**(`weekly_*.py`, `docs/weekly_signals.md`): 반전 캔들/장악형/매물소진/EMA20·50·200 터치, 주봉 전용 상수. 선/존은 일봉에서 그린 것을 **표시만**(주봉 신호엔 안 씀, 1W에서 그리기/편집/삭제 불가). 날짜는 그 날이 들어 있는 주봉 캔들에 맞춰 그린다(`timeAxis.ts`).
-- **일봉 신호 패널**(`DailySignalPanel.tsx`, `docs/signal-redesign-spec.md` 2-8): `현재 추세`와 `롱 n · 숏 n`만 보이고, 누른 쪽의 근거만 펼친다(날짜를 바꾸면 접힘). 서버에서 꺼 둔 실험 기능은 패널에 아무것도 안 그린다. 주봉은 옛 `SignalPanel.tsx`를 쓴다.
+- **일봉 신호 패널**(`DailySignalPanel.tsx`, `docs/signal-redesign-spec.md` 2-8): `현재 추세`와 `롱 n · 숏 n`만 보이고, 누른 쪽의 근거만 펼친다(날짜를 바꾸면 접힘). 위험·금지로 빠진 신호가 있으면 버튼에 `숏 0 (막힘 2)`처럼 붙인다(보합중·더블 패턴·급등락으로 빠진 장악형은 안 셈). 서버에서 꺼 둔 실험 기능은 패널에 아무것도 안 그린다. 주봉은 옛 `SignalPanel.tsx`를 쓴다.
 - 화면: 상단 바 `1D / 1W`, 왼쪽 도구 막대, 차트 위 범례(OHLC + 지표 토글), 아래 기간 바(기본 6M, 고른 기간이 폰에서도 다 보이게 맞춘다), 오른쪽 신호 패널.
 - **폰 배치**(너비 480px 이하, 일봉/주봉 공통, CSS만): 상단 바는 두 줄(데이터 범위 숨김), 범례는 차트 위 별도 두 줄.
 

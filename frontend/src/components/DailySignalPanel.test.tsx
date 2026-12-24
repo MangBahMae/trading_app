@@ -33,7 +33,7 @@ const evidence = () => screen.queryByRole("region", { name: /근거$/ });
 describe("일봉 신호 패널", () => {
   it("처음에는 날짜, 추세, 롱/숏 개수만 보인다", () => {
     render(<DailySignalPanel candle={candle} signals={signals} trend="역배열" risk={risk} />);
-    expect(screen.getByTestId("daily-signal-panel")).toHaveTextContent(/^신호2026-02-01현재 추세: 역배열롱 2·숏 1$/);
+    expect(screen.getByTestId("daily-signal-panel")).toHaveTextContent(/^신호2026-02-01현재 추세: 역배열롱 2 \(막힘 1\)·숏 1$/);
     expect(button(/롱/)).toHaveAttribute("aria-expanded", "false");
     expect(button(/숏/)).toHaveAttribute("aria-expanded", "false");
   });
@@ -45,6 +45,18 @@ describe("일봉 신호 패널", () => {
       "롱 위험 · 역배열·장대음봉", "EMA50 지지", "3.2% 하락 뒤 도지존 근처", "개수에서 뺀 신호",
       "7.0% 하락 뒤 도지 - 롱 위험 (역배열·장대음봉)", "장악형 상승 - 롱 신호 (급락 구간 - 카운트 제외)", "존 1~2 보합중",
     ]);
+  });
+
+  it("위험·금지로 빠진 신호만 방향별로 '막힘'에 센다", () => {
+    const { rerender } = render(<DailySignalPanel candle={candle} signals={[
+      inside, blocked("6.7% 상승 뒤 망치형 - 숏 금지", "short"), blocked("장악형 하락 - 숏 신호 - 숏 금지", "short"),
+      { text: "장악형 하락 - 숏 신호 (시세분출 구간 - 카운트 제외)", direction: "reference", risk: null },
+    ]} doublePattern={{ long: "더블바텀 만드는 중", short: "더블탑 완성" }} />);
+    expect(button(/롱/)).toHaveTextContent(/^롱 0$/);
+    expect(button(/숏/)).toHaveTextContent(/^숏 0 \(막힘 2\)$/);
+    rerender(<DailySignalPanel candle={candle} signals={[blocked("도지 - 롱 위험", "long"), counted("EMA50 지지", "long")]} />);
+    expect(button(/롱/)).toHaveTextContent(/^롱 1 \(막힘 1\)$/);
+    expect(button(/숏/)).toHaveTextContent(/^숏 0$/);
   });
 
   it("한 번에 하나만 펼치고, 다시 누르면 접힌다. 숏 쪽은 숏 근거와 보합중만", async () => {
