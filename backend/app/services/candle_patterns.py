@@ -92,7 +92,7 @@ USE_BODY_NEW_LOW_FOR_LONG = False
 
 # 일봉 패널의 연속 상승/하락 판정(classify_streak)
 STREAK_MIN_MOVE = 0.03   # 연속 구간의 합계 변화율 하한(3%)
-STREAK_MIN_BODY = 0.02   # 구간 안에 하나는 있어야 하는 같은 방향 몸통 (종가-시가)/시가 하한(2%)
+STREAK_MIN_PREV_BODY = 0.015  # 바로 전날 캔들의 같은 방향 몸통 (종가-시가)/시가 하한(1.5%)
 
 # 장대봉/급등락 무효
 BIG_CANDLE_MIN_PCT = 3.5     # 장대봉: 몸통 변화율 |종가-시가|/시가*100 이 이 값 이상
@@ -430,14 +430,15 @@ def classify_streak(df: pd.DataFrame) -> list:
 
     구간 = 전날부터 거꾸로, 종가가 하루도 빠짐없이 오른(내린) 날들. 종가가 같으면 끊긴다. 오늘 캔들은 넣지 않는다.
     합계 = 전날 종가 / 구간이 시작되기 직전 종가 - 1.
-      합계 +STREAK_MIN_MOVE 이상이고 구간 안에 몸통 STREAK_MIN_BODY 이상인 양봉이 있으면 숏
-      합계 -STREAK_MIN_MOVE 이하이고 구간 안에 몸통 STREAK_MIN_BODY 이상인 음봉이 있으면 롱"""
+      합계 +STREAK_MIN_MOVE 이상이고 바로 전날이 몸통 STREAK_MIN_PREV_BODY 이상인 양봉이면 숏
+      합계 -STREAK_MIN_MOVE 이하이고 바로 전날이 몸통 STREAK_MIN_PREV_BODY 이상인 음봉이면 롱"""
     op, cl = df["open"].tolist(), df["close"].tolist()
     out = []
-    run_sign, base, big_body = 0, 0, False   # 전날까지의 구간: 방향(+1/-1/0), 시작 직전 행, 큰 몸통이 있었는지
+    run_sign, base = 0, 0   # 전날까지의 구간: 방향(+1/-1/0), 시작 직전 행
     for i in range(len(df)):
         total = cl[i - 1] / cl[base] - 1 if run_sign else 0.0
-        if big_body and total * run_sign >= STREAK_MIN_MOVE:
+        prev_body = (cl[i - 1] - op[i - 1]) / op[i - 1] if run_sign else 0.0
+        if run_sign and total * run_sign >= STREAK_MIN_MOVE and prev_body * run_sign >= STREAK_MIN_PREV_BODY:
             out.append((total, "short" if run_sign > 0 else "long"))
         else:
             out.append(None)
@@ -446,9 +447,7 @@ def classify_streak(df: pd.DataFrame) -> list:
         # 오늘 종가까지 넣어 내일 쓸 구간을 만든다
         sign = (cl[i] > cl[i - 1]) - (cl[i] < cl[i - 1])
         if sign != run_sign:
-            run_sign, base, big_body = sign, i - 1, False
-        if sign and (cl[i] - op[i]) / op[i] * sign >= STREAK_MIN_BODY:
-            big_body = True
+            run_sign, base = sign, i - 1
     return out
 
 
