@@ -136,7 +136,7 @@ export interface ManualLine {
 export interface DoublePatternLine {
   side: Direction;
   status: "completed" | "forming";   // 만드는 중은 마지막 날 것만 온다
-  small: boolean;                    // 더 큰 패턴에 딸린 작은 것 - 흐리게, 글자 없이
+  small: boolean;                    // 더 큰 패턴에 딸린 작은 것 - 얇고 흐리게
   height: number;
   neckline: number;                  // 완성선
   points: { date: string; price: number }[];   // 시작점, 첫 저점, 가운데 고점, 두 번째 저점, 끝
