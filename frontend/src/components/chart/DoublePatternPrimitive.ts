@@ -7,11 +7,16 @@ import type { TimeAxis } from "./timeAxis";
 
 type DrawTarget = Parameters<ISeriesPrimitivePaneRenderer["draw"]>[0];
 
-const LINE_WIDTH = 2.5;
-const SMALL_LINE_WIDTH = 1.25;
-const SMALL_OPACITY = 0.45;
+// 투명도 - 캔들이 먼저 보이게 연하게 그린다
+export const PATTERN_OPACITY = {
+  line: 0.5,        // 큰 패턴의 선과 점
+  neckline: 0.35,   // 큰 패턴의 완성선
+  small: 0.2,       // 작은 패턴 전체 (선, 점, 완성선)
+} as const;
+
+const LINE_WIDTH = 2;
+const SMALL_LINE_WIDTH = 1;
 const NECKLINE_WIDTH = 1;
-const OUTLINE_PX = 0.75;         // 캔들 위에서도 보이게 선 바깥에 두르는 배경색 테두리
 const DOT_RADIUS = 4;
 const FORMING_DASH = [6, 4];
 const NECKLINE_DASH = [3, 3];
@@ -68,10 +73,10 @@ export class DoublePatternPrimitive implements ISeriesPrimitive<Time> {
         if (end.x < 0 || start.x > mediaSize.width) continue;
 
         const color = THEME.doublePattern[line.side];
-        const width = line.small ? SMALL_LINE_WIDTH : LINE_WIDTH;
-        ctx.globalAlpha = line.small ? SMALL_OPACITY : 1;
-
         ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+
+        ctx.globalAlpha = line.small ? PATTERN_OPACITY.small : PATTERN_OPACITY.neckline;
         ctx.lineWidth = NECKLINE_WIDTH;
         ctx.setLineDash(NECKLINE_DASH);
         ctx.beginPath();
@@ -79,21 +84,14 @@ export class DoublePatternPrimitive implements ISeriesPrimitive<Time> {
         ctx.lineTo(end.x, necklineY);
         ctx.stroke();
 
+        ctx.globalAlpha = line.small ? PATTERN_OPACITY.small : PATTERN_OPACITY.line;
+        ctx.lineWidth = line.small ? SMALL_LINE_WIDTH : LINE_WIDTH;
         ctx.setLineDash(line.status === "forming" ? FORMING_DASH : []);
         ctx.beginPath();
         ctx.moveTo(start.x, start.y);
         for (const { x, y } of [first, middle, second, end]) ctx.lineTo(x, y);
-        if (!line.small) {
-          ctx.strokeStyle = THEME.background;
-          ctx.lineWidth = width + OUTLINE_PX * 2;
-          ctx.stroke();
-        }
-        ctx.strokeStyle = color;
-        ctx.lineWidth = width;
         ctx.stroke();
 
-        ctx.setLineDash([]);
-        ctx.fillStyle = color;
         for (const { x, y } of [first, second]) {
           ctx.beginPath();
           ctx.arc(x, y, line.small ? DOT_RADIUS / 2 : DOT_RADIUS, 0, Math.PI * 2);

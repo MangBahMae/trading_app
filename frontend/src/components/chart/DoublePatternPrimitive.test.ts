@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { DoublePatternLine } from "../../types";
-import { DoublePatternPrimitive } from "./DoublePatternPrimitive";
+import { DoublePatternPrimitive, PATTERN_OPACITY } from "./DoublePatternPrimitive";
 import type { TimeAxis } from "./timeAxis";
 
 const line = (patch: Partial<DoublePatternLine> = {}): DoublePatternLine => ({
@@ -11,10 +11,11 @@ const line = (patch: Partial<DoublePatternLine> = {}): DoublePatternLine => ({
 });
 
 function setup(lines: DoublePatternLine[]) {
+  const opacity: number[] = [];   // 그린 순서대로: 완성선, 선, 점, 점
   const ctx = {
     globalAlpha: 1, lineWidth: 0,
-    save: vi.fn(), restore: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), arc: vi.fn(), fill: vi.fn(),
-    stroke: vi.fn(), setLineDash: vi.fn(), strokeText: vi.fn(), fillText: vi.fn(),
+    save: vi.fn(), restore: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), arc: vi.fn(),
+    fill: vi.fn(() => { opacity.push(ctx.globalAlpha); }), stroke: vi.fn(() => { opacity.push(ctx.globalAlpha); }), setLineDash: vi.fn(), strokeText: vi.fn(), fillText: vi.fn(),
   };
   const primitive = new DoublePatternPrimitive();
   primitive.attached({
@@ -24,7 +25,7 @@ function setup(lines: DoublePatternLine[]) {
   primitive.paneViews()[0].renderer()!.draw({
     useMediaCoordinateSpace: (f: (scope: unknown) => void) => f({ context: ctx, mediaSize: { width: 450, height: 300 } }),
   } as unknown as Parameters<NonNullable<ReturnType<ReturnType<DoublePatternPrimitive["paneViews"]>[number]["renderer"]>>["draw"]>[0]);
-  return ctx;
+  return { ...ctx, opacity };
 }
 
 describe("더블 패턴 선", () => {
@@ -33,7 +34,7 @@ describe("더블 패턴 선", () => {
     expect(ctx.moveTo.mock.calls).toEqual([[100, 80], [100, 80]]);                                   // 완성선, W
     expect(ctx.lineTo.mock.calls).toEqual([[500, 80], [200, 100], [300, 80], [400, 98], [500, 80]]);
     expect(ctx.arc.mock.calls.map(([x, y]) => [x, y])).toEqual([[200, 100], [400, 98]]);
-    expect(ctx.setLineDash.mock.calls).toEqual([[[3, 3]], [[]], [[]]]);                               // 완성선만 점선
+    expect(ctx.setLineDash.mock.calls).toEqual([[[3, 3]], [[]]]);                                     // 완성선만 점선
     expect(ctx.fillText).not.toHaveBeenCalled();
     expect(ctx.strokeText).not.toHaveBeenCalled();
   });
@@ -41,10 +42,15 @@ describe("더블 패턴 선", () => {
   it("만드는 중은 점선이고, 작은 패턴은 얇고 흐리다", () => {
     const forming = setup([line({ side: "short", status: "forming" })]);
     expect(forming.setLineDash).toHaveBeenCalledWith([6, 4]);
-    expect(forming.globalAlpha).toBe(1);
     const small = setup([line({ small: true })]);
-    expect(small.globalAlpha).toBeLessThan(1);
     expect(small.lineWidth).toBeLessThan(forming.lineWidth);
+  });
+
+  it("투명도: 큰 패턴은 선과 점, 완성선이 다르고 작은 패턴은 전부 가장 연하다", () => {
+    const { line: main, neckline, small } = PATTERN_OPACITY;
+    expect([main, neckline, small]).toEqual([0.5, 0.35, 0.2]);
+    expect(setup([line()]).opacity).toEqual([neckline, main, main, main]);
+    expect(setup([line({ small: true })]).opacity).toEqual([small, small, small, small]);
   });
 
   it("줄 것이 없으면 그리지 않는다", () => {
