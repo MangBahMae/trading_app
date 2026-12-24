@@ -36,7 +36,7 @@ def test_golden_covers_every_signal_family_of_the_snapshot_lines(expected_summar
     assert set(expected_summary["zone_signals_by_ref"]) == {"27", "28", "54"}
     assert expected_summary["manual_line_ids"] == [27, 28, 54, 9001, 9002]
     assert expected_summary["near_zone"]["true"] > 0 and expected_summary["next_bar_true"] == 0   # 다음 봉 규칙은 없앴다
-    assert all(has(place, shape) for place in ("저점 부근", "고점 부근", "음봉 뒤", "양봉 뒤") for shape in ("도지", "망치형"))
+    assert all(has(place, shape) for place in ("상승 뒤", "하락 뒤") for shape in ("도지", "망치형"))
     assert not has("무효 (") and not has("고점/저점 아님")
     assert not [c for c in cats if c.startswith(("정배열", "역배열", "⚠"))]   # 추세는 trend_by_date로 나간다
     assert all(has(f"- {side} {stage} (") for side in ("롱", "숏") for stage in ("위험", "금지"))

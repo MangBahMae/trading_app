@@ -51,9 +51,9 @@ cd frontend && npx tsc --noEmit -p . && npx vitest run && npm run build   # 모�
 
 ## 신호 규칙 요약 (자세한 건 각 모듈 상단 docstring)
 
-- **캔들 패턴**(`candle_patterns.py`): 도지/망치형/역망치형. 패널은 `compute_candle_range_signals()`만 쓴다(`docs/signal-redesign-spec.md` 2-3): 오늘 포함 최근 20일 최고가~최저가 안에서
-  종가 위치가 0.25 이하면 롱(저점 부근), 0.75 이상이면 숏(고점 부근), 그 사이는 직전 캔들 반대 방향(음봉 뒤 롱/양봉 뒤 숏). 당일만. 장대봉/급등락 직후 처리는 위험 단계가 맡는다.
-  기준값은 파일 상단 상수(`RANGE_*`, `BIG_CANDLE_*`, `HAMMER_*` 등), 모양 기준값은 `compute_candle_shape(df, params)`로 주입 가능. 직전 10봉 고점/다음 봉/"참고 (고점/저점 아님)"을 내는 옛 함수는 2층 엔진용으로 보존.
+- **캔들 패턴**(`candle_patterns.py`): 도지/망치형/역망치형. 패널은 `compute_candle_streak_signals()`만 쓴다(`docs/signal-redesign-spec.md` 2-3): 전날까지 종가가 하루도 빠짐없이
+  오르고 합계 3% 이상이며 그 안에 몸통 2% 이상 양봉이 있으면 숏, 내린 쪽은 반대로 롱, 둘 다 아니면 표시 없음. 오늘 캔들은 연속에 안 넣는다. 당일만. 장대봉/급등락 직후 처리는 위험 단계가 맡는다.
+  기준값은 파일 상단 상수(`STREAK_*`, `BIG_CANDLE_*`, `HAMMER_*` 등), 모양 기준값은 `compute_candle_shape(df, params)`로 주입 가능. 직전 10봉 고점/다음 봉/"참고 (고점/저점 아님)"을 내는 옛 함수는 2층 엔진용으로 보존.
 - **선·EMA 공통**(`line_side.py`, `docs/signal-redesign-spec.md` 2-1): 전날 종가의 쪽과 오늘 마감한 쪽을 비교해 지지/저항/상향 돌파/하향 이탈. 닿음은 저가~고가(여유 없음), 선 하나에 하루 최대 1개, 첫날(추세선 시작일, EMA 첫 계산일)은 신호 없음.
 - **수동 선**(`manual_lines.py`): 패널은 `compute_line_side_signals()`만 쓴다. 근접/돌파/유지 중을 내는 옛 함수는 꺼 둔 2층 엔진용으로 보존. **추세선은 이른 점부터 오른쪽으로 끝없이 연장**해 평가한다.
 - **존**(`zone_signals.py`): 시간 범위는 time1~time2만(오른쪽 연장 안 함). 패널은 `compute_zone_side_signals()`만 쓴다(`docs/signal-redesign-spec.md` 2-2): 들어오기 전 쪽과 마감한 쪽을 비교해 지지/저항/상향 돌파/하향 이탈, 존 안 마감은 "보합중"(참고, 개수 제외). 반응/이탈/스윕을 내는 옛 함수와 `sweep_direction()`은 2층 엔진용으로 보존. 존 근처 판정은 캔들 신호의 `near_zone` 플래그.

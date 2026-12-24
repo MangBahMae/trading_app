@@ -18,9 +18,9 @@ const inside: SignalItem = { text: "존 1~2 보합중", direction: "reference", 
 
 const signals: SignalItem[] = [
   inside,
-  blocked("저점 부근 도지 - 롱 위험 (역배열·장대음봉)", "long"),
+  blocked("7.0% 하락 뒤 도지 - 롱 위험 (역배열·장대음봉)", "long"),
   counted("EMA50 지지", "long"),
-  counted("음봉 뒤 도지", "long", { near_zone: true }),
+  counted("3.2% 하락 뒤 도지", "long", { near_zone: true }),
   counted("EMA200 저항", "short"),
   { text: "장악형 상승 - 롱 신호 (급락 구간 - 카운트 제외)", direction: "reference", risk: null },
   { text: "장악형 하락 - 숏 신호 (시세분출 구간 - 카운트 제외)", direction: "reference", risk: null },
@@ -42,8 +42,8 @@ describe("일봉 신호 패널", () => {
     render(<DailySignalPanel candle={candle} signals={signals} trend="역배열" risk={risk} />);
     await userEvent.click(button(/롱/));
     expect(Array.from(evidence()!.querySelectorAll("p, li, :scope > div > div")).map((n) => n.textContent)).toEqual([
-      "롱 위험 · 역배열·장대음봉", "EMA50 지지", "음봉 뒤 도지존 근처", "개수에서 뺀 신호",
-      "저점 부근 도지 - 롱 위험 (역배열·장대음봉)", "장악형 상승 - 롱 신호 (급락 구간 - 카운트 제외)", "존 1~2 보합중",
+      "롱 위험 · 역배열·장대음봉", "EMA50 지지", "3.2% 하락 뒤 도지존 근처", "개수에서 뺀 신호",
+      "7.0% 하락 뒤 도지 - 롱 위험 (역배열·장대음봉)", "장악형 상승 - 롱 신호 (급락 구간 - 카운트 제외)", "존 1~2 보합중",
     ]);
   });
 
@@ -95,7 +95,7 @@ describe("일봉 신호 패널", () => {
     const { rerender } = render(<DailySignalPanel candle={candle} signals={signals} risk={risk} doublePattern={pattern} />);
     await userEvent.click(button(/롱 2/));
     const rows = Array.from(evidence()!.querySelectorAll("p, li, :scope > div > div")).map((n) => n.textContent);
-    expect(rows.slice(2, 5)).toEqual(["음봉 뒤 도지존 근처", pattern.long, "개수에서 뺀 신호"]);
+    expect(rows.slice(2, 5)).toEqual(["3.2% 하락 뒤 도지존 근처", pattern.long, "개수에서 뺀 신호"]);
     expect(evidence()).not.toHaveTextContent("더블탑");
     rerender(<DailySignalPanel candle={candle} signals={[]} doublePattern={{ short: pattern.short }} />);
     expect(evidence()).toHaveTextContent(/^신호 없음$/);

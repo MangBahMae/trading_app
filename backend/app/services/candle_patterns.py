@@ -2,7 +2,7 @@
 캔들패턴 4종 (도지/망치형/역망치형) - 롱/숏 각각. 신호2(일반도지)/9(고점도지)/
 10(고점스피닝탑)을 전부 폐기하고 대체하는 통합 모듈.
 
-일봉 패널은 compute_candle_range_signals()(맨 아래, docs/signal-redesign-spec.md 2-3: 최근 20일 범위 안의 위치)만 쓴다.
+일봉 패널은 compute_candle_streak_signals()(맨 아래, docs/signal-redesign-spec.md 2-3: 전날까지 이어진 상승/하락 뒤인지)만 쓴다.
 모양 판정과 near_zone은 아래 설명 그대로 같이 쓰고, 장대봉/급등락 기준은 위험 단계(trend_risk.py)가 쓴다. 그 밖의 아래 규칙(고점 판정/다음 봉/무효/참고 표시,
 compute_candle_pattern_signals)은 꺼 둔 2층 엔진용으로 남겨 둔 옛 규칙이다.
 
@@ -90,10 +90,9 @@ LOW_PREV_BEAR_MIN_PCT = 0.0
 # 미사용: True면 예전 롱 판정(몸통 신저점 저점 캔들 + 다음 봉 규칙)을 쓰고 위 직전 음봉 규칙은 건너뛴다.
 USE_BODY_NEW_LOW_FOR_LONG = False
 
-# 일봉 패널의 위치 판정(compute_candle_range_signals) - 검증 전 시작값
-RANGE_LOOKBACK_DAYS = 20   # 위치를 재는 최고가~최저가 기간(오늘 포함)
-RANGE_LOW_MAX = 0.25       # 위치가 이 값 이하면 저점 부근(롱)
-RANGE_HIGH_MIN = 0.75      # 위치가 이 값 이상이면 고점 부근(숏)
+# 일봉 패널의 연속 상승/하락 판정(classify_streak)
+STREAK_MIN_MOVE = 0.03   # 연속 구간의 합계 변화율 하한(3%)
+STREAK_MIN_BODY = 0.02   # 구간 안에 하나는 있어야 하는 같은 방향 몸통 (종가-시가)/시가 하한(2%)
 
 # 장대봉/급등락 무효
 BIG_CANDLE_MIN_PCT = 3.5     # 장대봉: 몸통 변화율 |종가-시가|/시가*100 이 이 값 이상
@@ -426,53 +425,51 @@ def opposite_move_causes(df: pd.DataFrame, direction: str) -> list:
     return [_suppress_cause(i, direction, op, cl, md, body_pct, surge) for i in range(len(df))]
 
 
-def classify_range_position(df: pd.DataFrame) -> list:
-    """행별 (위치 문구, 방향) 또는 None - 모양과 무관하게 그날의 위치만 판정한다.
+def classify_streak(df: pd.DataFrame) -> list:
+    """행별 (연속 구간 합계, 방향) 또는 None - 모양과 무관하게 "어제까지" 종가가 이어서 오르거나 내린 구간만 본다.
 
-    위치 = (오늘 종가 - 최저가) / (최고가 - 최저가), 최고가/최저가는 오늘을 포함한 최근 RANGE_LOOKBACK_DAYS일.
-      RANGE_LOW_MAX 이하 -> ("저점 부근", 롱), RANGE_HIGH_MIN 이상 -> ("고점 부근", 숏)
-      그 사이 -> 직전 캔들의 반대 방향: ("음봉 뒤", 롱) / ("양봉 뒤", 숏), 직전 시가 == 종가면 None
-    기간이 안 채워진 날과 최고가 == 최저가인 날은 None."""
-    highest = df["high"].rolling(RANGE_LOOKBACK_DAYS).max().tolist()
-    lowest = df["low"].rolling(RANGE_LOOKBACK_DAYS).min().tolist()
+    구간 = 전날부터 거꾸로, 종가가 하루도 빠짐없이 오른(내린) 날들. 종가가 같으면 끊긴다. 오늘 캔들은 넣지 않는다.
+    합계 = 전날 종가 / 구간이 시작되기 직전 종가 - 1.
+      합계 +STREAK_MIN_MOVE 이상이고 구간 안에 몸통 STREAK_MIN_BODY 이상인 양봉이 있으면 숏
+      합계 -STREAK_MIN_MOVE 이하이고 구간 안에 몸통 STREAK_MIN_BODY 이상인 음봉이 있으면 롱"""
     op, cl = df["open"].tolist(), df["close"].tolist()
     out = []
+    run_sign, base, big_body = 0, 0, False   # 전날까지의 구간: 방향(+1/-1/0), 시작 직전 행, 큰 몸통이 있었는지
     for i in range(len(df)):
-        if i < RANGE_LOOKBACK_DAYS - 1 or highest[i] == lowest[i]:
-            out.append(None)
-            continue
-        position = (cl[i] - lowest[i]) / (highest[i] - lowest[i])
-        if position <= RANGE_LOW_MAX:
-            out.append(("저점 부근", "long"))
-        elif position >= RANGE_HIGH_MIN:
-            out.append(("고점 부근", "short"))
-        elif cl[i - 1] < op[i - 1]:
-            out.append(("음봉 뒤", "long"))
-        elif cl[i - 1] > op[i - 1]:
-            out.append(("양봉 뒤", "short"))
+        total = cl[i - 1] / cl[base] - 1 if run_sign else 0.0
+        if big_body and total * run_sign >= STREAK_MIN_MOVE:
+            out.append((total, "short" if run_sign > 0 else "long"))
         else:
             out.append(None)
+        if i == 0:
+            continue
+        # 오늘 종가까지 넣어 내일 쓸 구간을 만든다
+        sign = (cl[i] > cl[i - 1]) - (cl[i] < cl[i - 1])
+        if sign != run_sign:
+            run_sign, base, big_body = sign, i - 1, False
+        if sign and (cl[i] - op[i]) / op[i] * sign >= STREAK_MIN_BODY:
+            big_body = True
     return out
 
 
-def compute_candle_range_signals(df: pd.DataFrame, zones: list | None = None) -> dict:
+def compute_candle_streak_signals(df: pd.DataFrame, zones: list | None = None) -> dict:
     """일봉 패널용 도지/망치형/역망치형 신호 - 모양이 나온 그날에만, 하루 최대 1개.
 
     df: open_time/open/high/low/close/volume 컬럼을 가진 캔들 데이터프레임 (0-based 연속 인덱스)
     zones: lines_store.list_lines()의 결과. 넘기면 near_zone(True/False)을 채운다(표시용, 판정에는 영향 없음).
-    반환: {row_index: [Signal("저점 부근 망치형", "long", next_bar=False), ...]}
+    반환: {row_index: [Signal("7.0% 하락 뒤 망치형", "long", next_bar=False), ...]}
     장대봉/급등락 직후인지는 여기서 보지 않는다 - 위험 단계(trend_risk.py)가 다른 조건과 함께 센다.
     다음 봉 규칙이 없으므로 next_bar는 항상 False. 그날 마감까지의 값만 쓴다(미래 참조 없음)."""
     df = df.reset_index(drop=True)
     signals = {i: [] for i in range(len(df))}
     shapes = compute_candle_shape(df)["shape"].tolist()
-    positions = classify_range_position(df)
     near_flags = _near_zone_flags(df, zones) if zones is not None else None
 
-    for i, (shape, position) in enumerate(zip(shapes, positions, strict=True)):
-        if shape is None or position is None:
+    for i, (shape, streak) in enumerate(zip(shapes, classify_streak(df), strict=True)):
+        if shape is None or streak is None:
             continue
-        place, direction = position
+        total, direction = streak
+        text = f"{abs(total) * 100:.1f}% {'상승' if total > 0 else '하락'} 뒤 {PATTERN_LABEL_KR[shape]}"
         near = None if near_flags is None else near_flags[i]
-        signals[i].append(Signal(f"{place} {PATTERN_LABEL_KR[shape]}", direction, near_zone=near, next_bar=False))
+        signals[i].append(Signal(text, direction, near_zone=near, next_bar=False))
     return signals

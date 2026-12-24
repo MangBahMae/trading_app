@@ -134,7 +134,7 @@ def applied(level, text, direction="long", kind=tr.OTHER):
 
 
 @pytest.mark.parametrize(("text", "kind", "first_blocked"), [
-    ("저점 부근 도지", tr.CANDLE, 2), ("장악형 상승 - 롱 신호", tr.ENGULFING, 2),
+    ("7.0% 하락 뒤 도지", tr.CANDLE, 2), ("장악형 상승 - 롱 신호", tr.ENGULFING, 2),
     ("EMA50 지지", tr.OTHER, 3), ("매물소진 - 매수 신호", tr.OTHER, 3), ("투매 소진", tr.CLIMAX, None),
 ])
 def test_long_table(text, kind, first_blocked):
@@ -149,7 +149,7 @@ def test_long_table(text, kind, first_blocked):
 def test_short_table():
     assert applied(1, "장악형 하락 - 숏 신호", "short") == ("장악형 하락 - 숏 신호", "short", "short")
     assert applied(2, "장악형 하락 - 숏 신호", "short") == ("장악형 하락 - 숏 신호 - 숏 위험 (정배열·장대양봉)", "reference", "short")
-    assert applied(2, "고점 부근 도지", "short", tr.CANDLE)[0] == "고점 부근 도지 - 숏 위험 (정배열·장대양봉)"
+    assert applied(2, "3.9% 상승 뒤 도지", "short", tr.CANDLE)[0] == "3.9% 상승 뒤 도지 - 숏 위험 (정배열·장대양봉)"
     assert applied(2, "EMA50 저항", "short") == ("EMA50 저항", "short", "short")
     assert applied(3, "EMA50 저항", "short")[0] == "EMA50 저항 - 숏 금지 (정배열·장대양봉·저항 돌파)"
     assert applied(3, "가정", "short", tr.CLIMAX)[1] == "reference"      # 숏 금지에는 예외가 없다
