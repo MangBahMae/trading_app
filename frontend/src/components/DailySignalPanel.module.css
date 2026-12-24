@@ -2,6 +2,20 @@
   margin: 10px 0 8px;
 }
 
+/* 골든/데드크로스 발생과 예고 - 색은 차트의 예고 점선(chartTheme.ts emaCross)과 같은 계열 */
+.crosses {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.crosses li + li { margin-top: 4px; }
+.crosses [data-kind="golden"] { color: #70d9b5; }
+.crosses [data-kind="dead"] { color: #ff929b; }
+
 .counts {
   display: flex;
   align-items: center;
