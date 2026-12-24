@@ -133,7 +133,7 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
         "trend_by_date": dict(zip(dates, trend_risk.compute_trend(df), strict=True)),
         "risk_by_date": risk_by_date,
         "double_pattern_by_date": {dates[i]: texts for i, texts in sorted(double_pattern.pattern_texts(double_patterns).items())},
-        "double_pattern_fills": double_pattern.chart_fills(double_patterns, df["close"].tolist(), dates),
+        "double_pattern_lines": double_pattern.chart_lines(double_patterns, df, dates),
         "divergence_markers": divergence_markers,
         "manual_lines": lines,
     }

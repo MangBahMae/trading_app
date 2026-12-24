@@ -14,6 +14,7 @@ import { useDayExperiment } from "../hooks/useDayExperiment";
 import { useExpectedDay } from "../hooks/useExpectedDay";
 import { useRapidDrop } from "../hooks/useRapidDrop";
 import { useServerOff } from "../hooks/useServerOff";
+import { useStoredSwitch } from "../hooks/useStoredSwitch";
 import { featureFlags } from "../featureFlags";
 import NumberInput from "../components/NumberInput";
 import type { EmaSeriesConfig } from "../components/chart/TvChart";
@@ -24,6 +25,7 @@ import type { LegendToggle } from "../components/ChartLegend";
 import { ExperimentControls } from "../components/ChartLegend";
 import IntervalSwitch from "../components/IntervalSwitch";
 import LineManager from "../components/LineManager";
+import PatternSwitch from "../components/PatternSwitch";
 import PeriodBar from "../components/PeriodBar";
 import SignalPanel from "../components/SignalPanel";
 import DailySignalPanel from "../components/DailySignalPanel";
@@ -35,7 +37,7 @@ import DoubleTopPanel from "../components/DoubleTopPanel";
 import TripleStructurePanel from "../components/TripleStructurePanel";
 import UnifiedSignalsPanel from "../components/UnifiedSignalsPanel";
 import ToolRail from "../components/ToolRail";
-import type { DashboardResponse, DoublePatternFill, DrawMode, MarketStateBlock, MarketStateResponse, Timeframe } from "../types";
+import type { DashboardResponse, DoublePatternLine, DrawMode, MarketStateBlock, MarketStateResponse, Timeframe } from "../types";
 import styles from "./SignalScanner.module.css";
 
 const WINDOW_OPTIONS: Record<string, number | null> = {
@@ -58,7 +60,7 @@ const WINDOW_SHORT: Record<string, string> = { "최근 3개월": "3M", "최근 6
 const DEFAULT_MS_N = 10;
 const DEFAULT_MS_K = 4;
 const MS_DEBOUNCE_MS = 200;
-const NO_FILLS: DoublePatternFill[] = [];
+const NO_PATTERNS: DoublePatternLine[] = [];
 const NO_BLOCKS: MarketStateBlock[] = []; // 토글 OFF일 때 넘기는 빈 배열(참조 고정 - 불필요한 재렌더 방지)
 
 // 1W에서 기간 바 오른쪽에 보이는 안내
@@ -92,7 +94,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
   });
   const [showRsi, setShowRsi] = useState(false);
   const [showDivergence, setShowDivergence] = useState(false);
-  const [showDoublePattern, setShowDoublePattern] = useState(true);
+  const [showPatterns, setShowPatterns] = useStoredSwitch("ccx.showPatterns", true);
   const [showRapidDrop, setShowRapidDrop] = useState(false);
   const [showRiseResponse, setShowRiseResponse] = useState(false);
   const [showBreakout, setShowBreakout] = useState(false);
@@ -366,10 +368,6 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
       key, label: EMA_STYLE[key].label, color: EMA_STYLE[key].color, active: showEma[key],
       onToggle: () => setShowEma((prev) => ({ ...prev, [key]: !prev[key] })),
     })),
-    ...(timeframe === "1D"    // 완성된 더블바텀/더블탑의 차트 색칠 (패널 문구는 항상 나온다)
-      ? [{ key: "double-pattern", label: "더블 패턴", color: THEME.up, active: showDoublePattern,
-        onToggle: () => setShowDoublePattern((v) => !v) }]
-      : []),
     { key: "rsi", label: "RSI", color: THEME.rsi, active: showRsi, onToggle: () => setShowRsi((v) => !v) },
     ...(data.divergence_markers.length > 0
       ? [{ key: "div", label: "다이버전스", color: THEME.divergenceUp, active: showDivergence, onToggle: () => setShowDivergence((v) => !v) }]
@@ -453,7 +451,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
               divergenceMarkers: visibleDivergenceMarkers,
               divMarkerColors: DIV_MARKER_COLOR,
               marketStateBlocks,
-              doublePatternFills: (timeframe === "1D" && showDoublePattern && data.double_pattern_fills) || NO_FILLS,
+              doublePatternLines: (timeframe === "1D" && showPatterns && data.double_pattern_lines) || NO_PATTERNS,
               structureOverlay: displayed && selectedDate ? { asOf: selectedDate, item: displayed } : null,
               showStructureNeckline: showNeckline,
               drawMode,
@@ -478,6 +476,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
               setFitRequest((n) => n + 1);
             }}
             hint={timeframe === "1W" ? WEEKLY_HINT : drawHint}
+            extra={timeframe === "1D" && <PatternSwitch on={showPatterns} onChange={setShowPatterns} />}
           />
         </div>
         <aside className={styles.side}>

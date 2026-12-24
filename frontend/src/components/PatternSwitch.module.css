@@ -1,0 +1,45 @@
+.on,
+.off {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid #4fc3f7;
+  border-radius: 999px;
+  background: rgba(79, 195, 247, 0.16);
+  color: #4fc3f7;
+  cursor: pointer;
+}
+
+.off {
+  border-color: var(--border-color);
+  background: transparent;
+  color: var(--muted-color);
+}
+
+.track {
+  position: relative;
+  width: 22px;
+  height: 12px;
+  border-radius: 6px;
+  background: currentColor;
+}
+
+.knob {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bg-color);
+}
+
+.off .knob {
+  right: auto;
+  left: 2px;
+}

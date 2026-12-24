@@ -11,7 +11,7 @@ import {
   type SeriesMarker,
   type Time,
 } from "lightweight-charts";
-import type { DivergenceMarker, DoublePatternFill, DrawMode, ManualLine, MarketStateBlock } from "../../types";
+import type { DivergenceMarker, DoublePatternLine, DrawMode, ManualLine, MarketStateBlock } from "../../types";
 import type { Bar } from "./chartLogic";
 import { THEME } from "./chartTheme";
 import { ZonePrimitive } from "./ZonePrimitive";
@@ -117,7 +117,7 @@ interface TvChartProps {
   divMarkerColors: Record<string, string>;
   // 시장 상태 횡보 구간 배경 음영(신호 아님). 빈 배열이면 아무것도 안 그린다(토글 OFF).
   marketStateBlocks: MarketStateBlock[];
-  doublePatternFills: DoublePatternFill[];
+  doublePatternLines: DoublePatternLine[];
   structureOverlay?: StructureSnapshot | null;
   showStructureNeckline?: boolean;
   drawMode: DrawMode;
@@ -152,7 +152,7 @@ interface TvChartProps {
 export default function TvChart({
   bars, fitRequest = 0, selectedDate, height, emaSeries, rsiSeries, divergenceMarkers,
   structureOverlay, showStructureNeckline = true,
-  divMarkerColors, marketStateBlocks, doublePatternFills, drawMode, readOnly = false, barStepDays = 1, lines, onSelectDate, onAddHorizontalLine, onAddTrendLine, onAddZone,
+  divMarkerColors, marketStateBlocks, doublePatternLines, drawMode, readOnly = false, barStepDays = 1, lines, onSelectDate, onAddHorizontalLine, onAddTrendLine, onAddZone,
   onFinishDrawing, onDeleteLine, onUpdateZone, onUpdateTrend, onCrosshairDate,
 }: TvChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -315,7 +315,7 @@ export default function TvChart({
     candleSeries.attachPrimitive(marketState);
     marketStateRef.current = marketState;
 
-    // 완성된 더블바텀/더블탑 색칠 - 위와 같은 방식.
+    // 더블바텀/더블탑 선 - 위와 같은 방식.
     const doublePattern = new DoublePatternPrimitive();
     candleSeries.attachPrimitive(doublePattern);
     doublePatternRef.current = doublePattern;
@@ -764,7 +764,7 @@ export default function TvChart({
     const axis = axisFor(chart, barIndexRef.current);
     previewRef.current?.setAxis(axis);
     marketStateRef.current?.setData(marketStateBlocks, axis);
-    doublePatternRef.current?.setData(doublePatternFills, bars);
+    doublePatternRef.current?.setData(doublePatternLines, axis);
 
     if (bars.length > 0) {
       firstBarTimeRef.current = bars[0].time;
@@ -932,7 +932,7 @@ export default function TvChart({
       fitPeriod(chart, bars.length);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bars, selectedDate, emaSeries, rsiSeries, divergenceMarkers, divMarkerColors, marketStateBlocks, doublePatternFills, drawMode, readOnly, barStepDays, lines, selectedLineId]);
+  }, [bars, selectedDate, emaSeries, rsiSeries, divergenceMarkers, divMarkerColors, marketStateBlocks, doublePatternLines, drawMode, readOnly, barStepDays, lines, selectedLineId]);
 
   // 선택 사건/넥라인만 바꾸면 캔들·수동 도형은 그대로 두고 이 프리미티브만 교체한다.
   useEffect(() => {
