@@ -247,7 +247,7 @@ def test_dashboard_existing_signals_unchanged_when_zone_exists(client):
     assert zone_signals_out, "존이 실제 캔들과 겹치는데 존 신호가 하나도 없음"
     created = {ln["id"]: ln["created_at"] for ln in with_zone["manual_lines"] if ln["line_type"] == "zone"}
     for s in zone_signals_out:
-        assert (s["risk"] is None and s["direction"] == "reference") if s["text"].endswith("보합중") else s["risk"]["side"] in ("long", "short")
+        assert s["risk"]["side"] in ("long", "short")
         assert s["tier"] is None and s["evidence"] == []
         assert s["ref_id"] in zone_ids and s["ref_created_at"] == created[s["ref_id"]]
         assert s["text"].startswith("존 ")

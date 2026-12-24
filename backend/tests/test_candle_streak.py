@@ -1,7 +1,7 @@
 """
 도지/망치형/역망치형의 연속 상승·하락 규칙 (docs/signal-redesign-spec.md 2-3) - candle_patterns.compute_candle_streak_signals.
 
-숏: 전날까지 종가가 연속으로 오르고 합계 3% 이상, 구간 안에 몸통 2% 이상 양봉. 롱은 반대. 오늘 캔들은 연속에 넣지 않는다.
+숏: 전날까지 종가가 연속으로 오르고 합계 3% 이상, 바로 전날이 몸통 1.5% 이상 양봉. 롱은 반대. 오늘 캔들은 연속에 넣지 않는다.
 """
 import pandas as pd
 import pytest
@@ -41,7 +41,7 @@ def run(rows, **kw):
 
 
 BASE = candle(1010, 1000)                       # 연속이 시작되기 직전 종가 1000
-UP = [candle(1000, 1025), candle(1025, 1039)]   # 합계 +3.9%, 첫날 몸통 +2.5%
+UP = [candle(1000, 1015), candle(1015, 1039)]   # 합계 +3.9%, 전날 몸통 +2.4%
 DOWN = [candle(1000, 975), candle(975, 930)]    # 합계 -7.0%
 AFTER_UP, AFTER_DOWN = [BASE, *UP], [BASE, *DOWN]
 
@@ -51,7 +51,7 @@ def last(before, today):
 
 
 def test_constants():
-    assert (candle_patterns.STREAK_MIN_MOVE, candle_patterns.STREAK_MIN_BODY) == (0.03, 0.02)
+    assert (candle_patterns.STREAK_MIN_MOVE, candle_patterns.STREAK_MIN_PREV_BODY) == (0.03, 0.015)
 
 
 @pytest.mark.parametrize(("before", "today", "expected"), [
@@ -74,14 +74,19 @@ def test_total_boundary_is_inclusive():
     assert last([BASE, candle(1000, 970.1)], doji(970)) is None
 
 
-def test_needs_one_big_body_in_the_same_direction():
-    small = [candle(1000 + 10 * i, 1010 + 10 * i) for i in range(5)]             # 하루 약 1%씩 다섯 번
-    assert last([BASE, *small], doji(1050)) is None
-    assert last([BASE, *small, candle(1050, 1071)], doji(1071)) is not None        # 정확히 2.0%
-    # 갭 상승이라 종가는 이어 올랐지만 몸통은 음봉인 날은 세지 않는다
-    assert last([BASE, candle(1080, 1040), candle(1040, 1050)], doji(1050)) is None
-    # 큰 양봉이 연속 구간 밖(끊기기 전)에 있으면 세지 않는다
-    assert last([BASE, candle(960, 1000), candle(1000, 1015), candle(1015, 1035)], doji(1035)) is None
+def test_only_the_body_of_the_previous_day_counts():
+    big_then_small = [BASE, candle(1000, 1040), candle(1040, 1050)]                 # 구간 안에 4% 양봉이 있어도 전날은 1.0%
+    assert last(big_then_small, doji(1050)) is None
+    small = [candle(1000 + 10 * i, 1010 + 10 * i) for i in range(5)]
+    assert last([BASE, *small, candle(1050, 1065.75)], doji(1065)) == ("6.6% 상승 뒤 도지", "short")   # 정확히 1.5%
+    assert last([BASE, *small, candle(1050, 1065.7)], doji(1065)) is None
+    assert last([BASE, candle(1000, 960), candle(960, 950)], doji(950)) is None     # 롱도 같다(전날 -1.0%)
+
+
+def test_previous_day_color_must_match_the_streak():
+    # 갭으로 종가는 이어 올랐지만(내렸지만) 전날 캔들 색이 반대다
+    assert last([BASE, candle(1000, 1030), candle(1070, 1050)], doji(1050)) is None
+    assert last([BASE, candle(1000, 970), candle(930, 950)], doji(950)) is None
 
 
 def test_equal_close_breaks_the_streak():
@@ -107,10 +112,10 @@ def test_first_days_have_no_base_close():
 
 def test_near_zone_does_not_change_the_decision():
     zone = {"id": 1, "line_type": "zone", "time1": "2025-01-04", "price1": 1045.0, "time2": "2025-01-04", "price2": 1040.0}
-    df = _df([*AFTER_UP, doji(1041), doji(1041)])
+    df = _df([*AFTER_UP, doji(1041), *AFTER_UP, doji(1041)])
     plain = candle_patterns.compute_candle_streak_signals(df)
     flagged = candle_patterns.compute_candle_streak_signals(df, zones=[zone])
-    assert [flagged[i][0].near_zone for i in (3, 4)] == [True, False]
+    assert [flagged[i][0].near_zone for i in (3, 7)] == [True, False]
     assert plain[3][0].near_zone is None
     assert {i: [s._replace(near_zone=None) for s in v] for i, v in flagged.items()} == plain
 
@@ -141,10 +146,9 @@ def test_shapes_are_unchanged_and_no_future_reference(frozen_daily_data):
 
 
 def test_frozen_daily_matches_the_agreed_answer(frozen_daily_data):
-    """사용자와 확인한 정답(위험 단계 적용 전): 롱 70개, 숏 90개, 2026-09-01 이후는 아래 날짜뿐."""
+    """사용자와 확인한 정답(위험 단계 적용 전): 롱 47개, 숏 61개, 2026-09-01 이후는 아래 날짜뿐."""
     days = frozen_daily_data["open_time"].dt.strftime("%Y-%m-%d").tolist()
     out = [(days[i], s.direction) for i, v in candle_patterns.compute_candle_streak_signals(frozen_daily_data).items() for s in v]
-    assert [sum(d == side for _, d in out) for side in ("long", "short")] == [70, 90]
+    assert [sum(d == side for _, d in out) for side in ("long", "short")] == [47, 61]
     assert [x for x in out if x[0] >= "2026-09-01"] == [
-        ("2026-09-20", "short"), ("2026-09-22", "short"),
-        ("2026-10-23", "long"), ("2026-10-24", "long"), ("2026-10-26", "long")]
+        ("2026-09-22", "short"), ("2026-10-23", "long")]
