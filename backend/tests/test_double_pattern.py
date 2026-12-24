@@ -125,13 +125,25 @@ def test_texts():
         10: {"short": "더블탑 만드는 중 · 고점 200 · 완성선 180"}}
 
 
-def test_text_keeps_only_the_tallest_of_the_day():
+def test_text_prefers_completed_then_the_tallest():
     p = dp.DoublePattern(dp.BOTTOM, 1, 2, 3, 9, 100.0, 110.0, 101.0, 10.0)
     tall = dataclasses.replace(p, neckline=130.0, height=30.0)
-    texts = dp.pattern_texts(dp.DoublePatterns([p, tall], {dp.BOTTOM: {9: dataclasses.replace(p, height=20.0)}, dp.TOP: {}}))
-    assert texts == {9: {"long": "더블바텀 완성 · 완성선 130"}}
-    texts = dp.pattern_texts(dp.DoublePatterns([p], {dp.BOTTOM: {9: tall}, dp.TOP: {}}))
-    assert texts == {9: {"long": "더블바텀 만드는 중 · 저점 100 · 완성선 130"}}
+    none = {dp.BOTTOM: {}, dp.TOP: {}}
+    for done in ([p, tall], [tall, p]):
+        assert dp.pattern_texts(dp.DoublePatterns(done, none)) == {9: {"long": "더블바텀 완성 · 완성선 130"}}
+    # 만드는 중인 것이 더 커도 완성이 먼저다. 방향이 다르면 서로 상관없다
+    top = dataclasses.replace(tall, side=dp.TOP)
+    texts = dp.pattern_texts(dp.DoublePatterns([p], {dp.BOTTOM: {9: tall}, dp.TOP: {9: top}}))
+    assert texts == {9: {"long": "더블바텀 완성 · 완성선 110", "short": "더블탑 만드는 중 · 고점 100 · 완성선 130"}}
+
+
+def test_every_completed_day_says_completed(daily):
+    _, days, found = daily
+    texts = dp.pattern_texts(found)
+    for p in found.completed:
+        tallest = max((q for q in found.completed if (q.day, q.side) == (p.day, p.side)), key=lambda q: q.height)
+        name = "더블바텀" if p.side == dp.BOTTOM else "더블탑"
+        assert texts[p.day][p.side] == f"{name} 완성 · 완성선 {tallest.neckline:,.0f}", days[p.day]
 
 
 @pytest.mark.parametrize("flip", [False, True])

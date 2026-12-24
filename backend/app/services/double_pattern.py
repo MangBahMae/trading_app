@@ -130,19 +130,20 @@ def small_patterns(completed: list[DoublePattern]) -> set[DoublePattern]:
 
 
 def pattern_texts(patterns: DoublePatterns) -> dict[int, dict[str, str]]:
-    """{행: {side: 문구}}. 같은 날 같은 방향이 여러 개면(완성과 만드는 중 포함) 높이가 가장 큰 것 하나만."""
-    best: dict[tuple[int, str], tuple[float, str]] = {}
+    """{행: {side: 문구}}. 같은 날 같은 방향에는 하나만: 완성이 있으면 만드는 중보다 먼저, 완성이 여러 개면 높이가 가장 큰 것."""
+    best: dict[tuple[int, str], tuple[tuple[bool, float], str]] = {}
 
-    def offer(p: DoublePattern, text: str) -> None:
-        if (p.day, p.side) not in best or p.height > best[p.day, p.side][0]:
-            best[p.day, p.side] = (p.height, text)
+    def offer(p: DoublePattern, done: bool, text: str) -> None:
+        rank = (done, p.height)
+        if (p.day, p.side) not in best or rank > best[p.day, p.side][0]:
+            best[p.day, p.side] = (rank, text)
 
     for p in patterns.completed:
-        offer(p, f"{_LABELS[p.side][0]} 완성 · 완성선 {p.neckline:,.0f}")
+        offer(p, True, f"{_LABELS[p.side][0]} 완성 · 완성선 {p.neckline:,.0f}")
     for found in patterns.forming.values():
         for p in found.values():
             name, point = _LABELS[p.side]
-            offer(p, f"{name} 만드는 중 · {point} {p.first_price:,.0f} · 완성선 {p.neckline:,.0f}")
+            offer(p, False, f"{name} 만드는 중 · {point} {p.first_price:,.0f} · 완성선 {p.neckline:,.0f}")
 
     texts: dict[int, dict[str, str]] = {}
     for (day, side), (_, text) in best.items():
