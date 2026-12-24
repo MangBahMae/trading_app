@@ -2,6 +2,8 @@
 
 BTCUSDT 신호 대시보드. 사용자와는 **한국어**로 소통한다. 코드 주석/문서/커밋 메시지도 한국어(기존 스타일 유지).
 
+**신호나 화면 작업은 시작 전에 `docs/signal-redesign-spec.md`를 먼저 읽는다. 규칙이 코드와 다르면 멈추고 물어본다.**
+
 ## 구조
 
 | 경로 | 내용 |
@@ -22,8 +24,8 @@ cd backend && .venv/Scripts/python -m uvicorn app.main:app --port 8000
 cd frontend && npx vite --port 5173
 
 # 테스트
-cd backend && .venv/Scripts/python -m pytest tests -q        # 301개, 네트워크/캐시/실제 DB 없이 통과해야 한다
-cd frontend && npx tsc --noEmit -p . && npx vitest run && npm run build   # vitest 135개
+cd backend && .venv/Scripts/python -m pytest tests -q        # 네트워크/캐시/실제 DB 없이 모두 통과해야 한다
+cd frontend && npx tsc --noEmit -p . && npx vitest run && npm run build   # 모두 통과해야 한다
 ```
 - 백엔드 venv는 `backend/.venv`(Windows: `.venv/Scripts/python`). Windows + Git Bash 환경이다(경로는 슬래시, `/dev/null`).
 - 프런트 통합 테스트(`SignalScanner.test.tsx`)는 **:8000에 떠 있는 백엔드**를 실제로 호출한다(`fileParallelism: false`). 테스트 전에 백엔드를 켜 둘 것.
@@ -34,8 +36,8 @@ cd frontend && npx tsc --noEmit -p . && npx vitest run && npm run build   # vite
 
 ## 중요한 규칙 (사용자와 합의된 것들)
 
-1. **`scripts/`는 수정하지 않는다.** `backend/app/services/`는 그 이식본이고, 의도한 차이만 있다(`test_regression_pipeline.py`가 검증).
-2. **`data/merged/manual_lines.db`는 사용자 데이터다.** `git checkout`/삭제/덮어쓰기 금지. 테스트는 임시 DB만 쓴다(`conftest.py`가 격리하고 세션 끝에 해시 확인).
+1. **`scripts/`는 건드리지 않는다.** `backend/app/services/`는 그 이식본이고, 의도한 차이만 있다(`test_regression_pipeline.py`가 검증).
+2. **`data/merged/manual_lines.db`는 사용자 데이터라 건드리지 않는다.** `git checkout`/삭제/덮어쓰기 금지. 테스트는 임시 DB만 쓴다(`conftest.py`가 격리하고 세션 끝에 해시 확인).
    사용자가 차트에서 편집하면 이 파일이 "변경됨"으로 보이는데, 사용자가 말할 때만 별도 커밋(`data: 수동 라인/존 데이터 동기화`)으로 올린다.
 3. **bare import 구조:** `backend/app/services/`의 모듈들은 서로 `import pipeline`처럼 모듈 이름으로 import한다(`dashboard.py`가 경로를 `sys.path`에 넣는 유일한 창구).
    같은 프로세스에서 `scripts/`와 `services/`를 동시에 import하지 말 것(회귀 테스트는 서브프로세스로 분리).
@@ -68,9 +70,15 @@ cd frontend && npx tsc --noEmit -p . && npx vitest run && npm run build   # vite
 
 ## 작업 방식 (사용자 선호)
 
-- **큰 변경은 계획을 먼저 보고하고 승인 후 구현**한다. 지시서와 실제 코드가 다르면 구현 전에 먼저 알린다.
-- 규칙/기준값을 바꾸는 작업은 **수정 전/후 신호 diff**(건수, 바뀐 날짜)와 테스트 결과를 함께 보고한다. 비교 스크립트는 `backend/tests/regression/`에 있다.
-- 단계별로 **커밋을 나누고**, 커밋 후 푸시한다(사용자가 단계마다 푸시해도 된다고 했다). `.vscode/`는 커밋하지 않는다.
-- 테스트는 항상 돌려서 숫자(통과 개수)를 보고한다. 실패를 숨기지 않는다.
+- **계획 승인 없이 바로 구현한다.** 단, 규칙이 애매하거나 지시와 코드가 다르면 멈추고 물어본다.
+- 최신 main에서 새 브랜치를 만들어 작업하고, 단계별로 **커밋을 나눠** 푸시한 뒤 초안 PR로 올린다. 사용자가 합치라고 하기 전에는 main에 합치지 않는다.
+- 사용자가 말하기 전에는 배포하지 않는다.
+- 테스트는 항상 돌리고, **모두 통과한 경우에만 커밋한다.** 통과 개수를 보고하고 실패를 숨기지 않는다.
+- 커밋 메시지에 Co-Authored-By 줄을 넣지 않는다. `.vscode/`는 커밋하지 않는다.
+- push가 막히면 우회하지 말고 알린다.
+- 규칙/기준값을 바꾸는 작업은 **수정 전/후 신호 diff**(건수, 바뀐 날짜)를 함께 보고하고, `docs/signal-redesign-spec.md`도 같은 PR에서 고친다. 비교 스크립트는 `backend/tests/regression/`에 있다.
+- 주봉을 고치라는 요청이 아니면 주봉 결과는 수정 전/후가 같아야 한다.
+- 화면을 바꾸면 PC와 폰(390px) 캡처를 보여준다.
+- 결과는 개발을 잘 모르는 사람도 알 수 있게 쉬운 말로 짧게 보고한다.
 - 줄바꿈: 일부 파일은 CRLF, 일부는 LF다. 파일을 수정할 때 기존 줄바꿈을 유지한다(git이 경고를 내도 무시).
 - 큰 Python 패치를 셸 heredoc에 넣으면 따옴표/백슬래시 문제가 나기 쉽다. 파일로 저장해서 실행하는 편이 안전하다.
