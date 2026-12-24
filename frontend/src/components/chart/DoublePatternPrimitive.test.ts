@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { DoublePatternLine } from "../../types";
-import { DoublePatternPrimitive, keepLargerLabels, labelText, type PatternLabel } from "./DoublePatternPrimitive";
+import { DoublePatternPrimitive, PATTERN_OPACITY } from "./DoublePatternPrimitive";
 import type { TimeAxis } from "./timeAxis";
 
 const line = (patch: Partial<DoublePatternLine> = {}): DoublePatternLine => ({
@@ -11,9 +11,11 @@ const line = (patch: Partial<DoublePatternLine> = {}): DoublePatternLine => ({
 });
 
 function setup(lines: DoublePatternLine[]) {
+  const opacity: number[] = [];   // 그린 순서대로: 완성선, 선, 점, 점
   const ctx = {
-    save: vi.fn(), restore: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), arc: vi.fn(), fill: vi.fn(),
-    stroke: vi.fn(), setLineDash: vi.fn(), measureText: () => ({ width: 40 }), strokeText: vi.fn(), fillText: vi.fn(),
+    globalAlpha: 1, lineWidth: 0,
+    save: vi.fn(), restore: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), arc: vi.fn(),
+    fill: vi.fn(() => { opacity.push(ctx.globalAlpha); }), stroke: vi.fn(() => { opacity.push(ctx.globalAlpha); }), setLineDash: vi.fn(), strokeText: vi.fn(), fillText: vi.fn(),
   };
   const primitive = new DoublePatternPrimitive();
   primitive.attached({
@@ -23,37 +25,35 @@ function setup(lines: DoublePatternLine[]) {
   primitive.paneViews()[0].renderer()!.draw({
     useMediaCoordinateSpace: (f: (scope: unknown) => void) => f({ context: ctx, mediaSize: { width: 450, height: 300 } }),
   } as unknown as Parameters<NonNullable<ReturnType<ReturnType<DoublePatternPrimitive["paneViews"]>[number]["renderer"]>>["draw"]>[0]);
-  return ctx;
+  return { ...ctx, opacity };
 }
 
 describe("더블 패턴 선", () => {
-  it("다섯 점을 잇고, 두 저점에 점을 찍고, 가운데 고점 위에 이름을 쓴다", () => {
+  it("다섯 점을 잇고, 두 저점에 점을 찍는다. 글자는 쓰지 않는다", () => {
     const ctx = setup([line()]);
     expect(ctx.moveTo.mock.calls).toEqual([[100, 80], [100, 80]]);                                   // 완성선, W
     expect(ctx.lineTo.mock.calls).toEqual([[500, 80], [200, 100], [300, 80], [400, 98], [500, 80]]);
     expect(ctx.arc.mock.calls.map(([x, y]) => [x, y])).toEqual([[200, 100], [400, 98]]);
-    expect(ctx.setLineDash.mock.calls).toEqual([[[3, 3]], [[]], [[]]]);                               // 완성선만 점선
-    expect(ctx.fillText).toHaveBeenCalledWith("더블바텀", 280, 66);
+    expect(ctx.setLineDash.mock.calls).toEqual([[[3, 3]], [[]]]);                                     // 완성선만 점선
+    expect(ctx.fillText).not.toHaveBeenCalled();
+    expect(ctx.strokeText).not.toHaveBeenCalled();
   });
 
-  it("만드는 중은 점선이고, 작은 패턴은 글자가 없다", () => {
+  it("만드는 중은 점선이고, 작은 패턴은 얇고 흐리다", () => {
     const forming = setup([line({ side: "short", status: "forming" })]);
     expect(forming.setLineDash).toHaveBeenCalledWith([6, 4]);
-    expect(forming.fillText).toHaveBeenCalledWith("만드는 중", 280, 94);     // 더블탑은 가운데 저점 아래
-    expect(setup([line({ small: true })]).fillText).not.toHaveBeenCalled();
+    const small = setup([line({ small: true })]);
+    expect(small.lineWidth).toBeLessThan(forming.lineWidth);
+  });
+
+  it("투명도: 큰 패턴은 선과 점, 완성선이 다르고 작은 패턴은 전부 가장 연하다", () => {
+    const { line: main, neckline, small } = PATTERN_OPACITY;
+    expect([main, neckline, small]).toEqual([0.5, 0.35, 0.2]);
+    expect(setup([line()]).opacity).toEqual([neckline, main, main, main]);
+    expect(setup([line({ small: true })]).opacity).toEqual([small, small, small, small]);
   });
 
   it("줄 것이 없으면 그리지 않는다", () => {
     expect(setup([]).stroke).not.toHaveBeenCalled();
-  });
-
-  it("이름", () => {
-    expect([line(), line({ side: "short" }), line({ status: "forming" })].map(labelText)).toEqual(["더블바텀", "더블탑", "만드는 중"]);
-  });
-
-  it("글자가 겹치면 큰 패턴의 글자만 남긴다", () => {
-    const label = (text: string, x: number, y: number, size: number): PatternLabel => ({ text, x, y, size, width: 40, color: "" });
-    const kept = keepLargerLabels([label("작은 것", 20, 5, 1), label("큰 것", 0, 0, 9), label("옆", 40, 0, 1), label("아래", 0, 16, 1)]);
-    expect(kept.map((l) => l.text)).toEqual(["큰 것", "옆", "아래"]);
   });
 });
