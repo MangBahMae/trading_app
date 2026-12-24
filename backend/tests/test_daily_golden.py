@@ -34,7 +34,7 @@ def test_golden_covers_every_signal_family_of_the_snapshot_lines(expected_summar
     assert has("추세선", "지지")
     for name in ("수평선", "EMA50", "EMA200"):
         assert all(has(name, kind) for kind in ("지지", "저항", "상향 돌파", "하향 이탈"))
-    assert all(has("존 ", kind) for kind in ("지지", "저항", "상향 돌파", "하향 이탈", "보합중"))
+    assert all(has("존 ", kind) for kind in ("지지", "저항", "상향 돌파", "하향 이탈", "지지 중", "저항 중"))
     assert set(expected_summary["zone_signals_by_ref"]) == {"27", "28", "54"}
     assert expected_summary["manual_line_ids"] == [27, 28, 54, 9001, 9002]
     assert expected_summary["near_zone"]["true"] > 0 and expected_summary["next_bar_true"] == 0   # 다음 봉 규칙은 없앴다

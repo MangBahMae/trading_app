@@ -167,12 +167,12 @@ def test_short_table():
 
 
 def test_reference_signals_are_left_alone():
-    for text in ("장악형 상승 - 롱 신호 (급락 구간 - 카운트 제외)", "존 1~2 보합중"):
+    for text in ("장악형 상승 - 롱 신호 (급락 구간 - 카운트 제외)", "장악형 하락 - 숏 신호 (시세분출 구간 - 카운트 제외)"):
         assert applied(3, text, "reference", tr.ENGULFING) == (text, "reference", None)
 
 
 def test_only_trend_signals_are_dropped():
-    keep = [Signal("EMA50 지지", "long"), Signal("EMA200 하향 이탈", "short"), Signal("존 1~2 보합중", "reference")]
+    keep = [Signal("EMA50 지지", "long"), Signal("EMA200 하향 이탈", "short"), Signal("존 1~2 지지 중", "long")]
     drop = [Signal("정배열 진입 · 이력 0단계", "long"), Signal("정배열 유지 중 · 이력 2단계", "long"),
             Signal("역배열 진입", "short"), Signal("역배열 유지 중", "short"),
             Signal("정배열 종료", "reference"), Signal("⚠ 오늘 EMA 이탈 (위험)", "reference")]
