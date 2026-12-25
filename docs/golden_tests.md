@@ -6,6 +6,7 @@
 | 파일 | 내용 |
 |---|---|
 | `backend/tests/fixtures/BTCUSDT_1d_2022-01-01_2026-10-28.csv` | 마감된 일봉 1,762개 (기간은 파일명). 자동 갱신하지 않는다 |
+| `backend/tests/fixtures/BTCUSDT_1d_2026-10-29_2026-12-24.csv` | 그 뒤에 이어지는 마감 일봉 57개. 이 기간의 정답을 확인하는 테스트(`extended_response` 픽스처)만 쓰고 골든값에는 안 들어간다 |
 | `backend/tests/fixtures/BTCUSDT_1w_2017-08-14_2026-10-19.csv` | 마감된 주봉 480개 (EMA 워밍업 포함) |
 | `backend/tests/fixtures/manual_lines_snapshot.json` | 선/존 스냅샷: 존 3개(27, 28, 54 - 2026-10-28 시점 실제 DB 행 그대로) + 합성 수평선(9001, 65,000)과 추세선(9002, 2023-10-27 33,400 → 2023-11-14 34,800) |
 | `backend/tests/golden/daily_golden.json` | 일봉 대시보드 신호 요약의 기대값(골든값) |

@@ -142,7 +142,8 @@ def compute_risk(df: pd.DataFrame, lines: list) -> dict:
     return out
 
 
-def _is_blocked(side: str, kind: str, level: int) -> bool:
+def is_blocked(side: str, kind: str, level: int) -> bool:
+    """이 위험 단계(level)에서 그 방향·종류의 신호를 개수에서 빼는지."""
     if level >= FORBIDDEN_COUNT:
         return (side, kind) not in FORBIDDEN_EXEMPT
     return level >= DANGER_COUNT and kind in DANGER_KINDS
@@ -159,7 +160,7 @@ def apply_risk(day_signals: list, day_risk: dict, kind: str = OTHER) -> list:
             continue
         side = s.direction
         risk = day_risk[side]
-        if _is_blocked(side, ENGULFING if s.text == BEARISH_ENGULFING_TEXT else kind, risk.level):
+        if is_blocked(side, ENGULFING if s.text == BEARISH_ENGULFING_TEXT else kind, risk.level):
             s = s._replace(
                 text=f"{s.text} - {SIDE_LABEL_KR[side]} {risk.stage} ({'·'.join(risk.conditions)})", direction="reference",
             )

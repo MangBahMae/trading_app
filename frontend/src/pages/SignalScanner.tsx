@@ -455,6 +455,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
               marketStateBlocks,
               doublePatternLines: (timeframe === "1D" && showPatterns && data.double_pattern_lines) || NO_PATTERNS,
               emaCrosses,
+              crashLow: (selectedDate && data.crash_low_by_date?.[selectedDate]) || null,   // 주봉 응답에는 없다
               structureOverlay: displayed && selectedDate ? { asOf: selectedDate, item: displayed } : null,
               showStructureNeckline: showNeckline,
               drawMode,

@@ -10,36 +10,18 @@ manual_lines.db는 쓰지 않는다.
 """
 import json
 import sys
-import tempfile
 from pathlib import Path
 
 TESTS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TESTS_DIR))
 sys.path.insert(0, str(TESTS_DIR.parent / "app" / "services"))
 
-import pytest  # noqa: E402
-
 import golden_support  # noqa: E402
-
-
-def compute_summary() -> dict:
-    import dashboard
-    import lines_store
-
-    mp = pytest.MonkeyPatch()
-    try:
-        with tempfile.TemporaryDirectory() as tmp:
-            mp.setattr(lines_store, "DB_PATH", Path(tmp) / "manual_lines.db")
-            golden_support.patch_offline_daily(mp)
-            golden_support.seed_lines_db()
-            return golden_support.summarize(dashboard.get_dashboard_data(force_refresh=True))
-    finally:
-        mp.undo()
 
 
 def main() -> int:
     check_only = "--check" in sys.argv
-    actual = compute_summary()
+    actual = golden_support.summarize(golden_support.daily_response())
     path = golden_support.GOLDEN
     expected = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 

@@ -29,6 +29,8 @@
     "EMA50 저항": 73,
     "EMA50 지지": 72,
     "EMA50 하향 이탈": 55,
+    "급락 저점 재방문 · 저점 #": 25,
+    "급락 저점 재방문 · 저점 # - 롱 금지 (역배열·장대음봉·지지 붕괴)": 5,
     "매물소진 - 매도 신호": 62,
     "매물소진 - 매도 신호 - 숏 금지 (정배열·장대양봉·저항 돌파)": 25,
     "매물소진 - 매수 신호": 14,
@@ -57,8 +59,8 @@
     "투매 소진 · 거래량 평소의 #배": 39
   },
   "by_direction": {
-    "long": 339,
-    "reference": 105,
+    "long": 364,
+    "reference": 110,
     "short": 361
   },
   "candles": 1762,
@@ -73,13 +75,13 @@
   ],
   "near_zone": {
     "false": 107,
-    "none": 697,
+    "none": 727,
     "true": 1
   },
   "next_bar_true": 0,
-  "signal_days": 626,
-  "signals_sha256": "b7946b3c35e6529e957cd6d95327c6aa2cf72ee1b75dffc8f5bc64c97dcec101",
-  "signals_total": 805,
+  "signal_days": 645,
+  "signals_sha256": "4cc35cbaf556dd792b927f64b6dd7e8825c6482105cd279bf78eb2d6c2533a2c",
+  "signals_total": 835,
   "zone_signals_by_ref": {
     "27": 6,
     "28": 24,

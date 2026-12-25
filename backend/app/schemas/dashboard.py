@@ -112,6 +112,13 @@ class EmaCross(BaseModel):
     text: str
 
 
+class CrashLow(BaseModel):
+    """급락 저점 재방문 신호가 가리키는 급락 저점 캔들의 저점 구간 - 차트의 회색 띠."""
+    date: str                                            # 급락 저점 캔들
+    low: float                                           # 꼬리 끝
+    top: float                                           # 몸통 아래
+
+
 class DailyDashboardResponse(DashboardResponse):
     signals: dict[str, list[DailySignalItem]]
     trend_by_date: dict[str, Literal["정배열", "역배열", "없음"]]
@@ -119,6 +126,7 @@ class DailyDashboardResponse(DashboardResponse):
     double_pattern_by_date: dict[str, dict[Literal["long", "short"], str]]   # 표시 문구 - 신호 개수와 무관
     double_pattern_lines: list[DoublePatternLine]
     ema_cross_by_date: dict[str, list[EmaCross]]         # 표시할 것이 있는 날만
+    crash_low_by_date: dict[str, CrashLow]               # 급락 저점 재방문을 개수에 센 날만
 
 
 class HorizontalLineRequest(BaseModel):

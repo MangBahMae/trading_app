@@ -29,7 +29,7 @@ cd frontend && npx tsc --noEmit -p . && npx vitest run && npm run build   # 모�
 ```
 - 백엔드 venv는 `backend/.venv`(Windows: `.venv/Scripts/python`). Windows + Git Bash 환경이다(경로는 슬래시, `/dev/null`).
 - 프런트 통합 테스트(`SignalScanner.test.tsx`)는 **:8000에 떠 있는 백엔드**를 실제로 호출한다(`fileParallelism: false`). 테스트 전에 백엔드를 켜 둘 것.
-- 백엔드 테스트는 고정 데이터를 쓴다: `backend/tests/fixtures/`(일봉 2022-01-01~2026-10-28, 주봉 2017-08-14~2026-10-19 CSV, 선/존 스냅샷 JSON).
+- 백엔드 테스트는 고정 데이터를 쓴다: `backend/tests/fixtures/`(일봉 2022-01-01~2026-10-28과 정답 확인 테스트만 쓰는 그 뒤 ~2026-12-24, 주봉 2017-08-14~2026-10-19 CSV, 선/존 스냅샷 JSON).
   `conftest.py`가 `ensure_fresh_data`를 고정 CSV로 바꾸고 `requests` 호출을 막는다. 테스트가 네트워크/캐시/`manual_lines.db`에 기대면 안 된다.
 - **골든값 테스트**(`test_daily_golden.py`): 신호 규칙을 일부러 바꿔 실패하면 `cd backend && .venv/Scripts/python tests/regen_golden.py`로 갱신하고
   `git diff backend/tests/golden/daily_golden.json`을 확인해 같은 커밋에 올린다. 상세는 `docs/golden_tests.md`.
@@ -60,6 +60,8 @@ cd frontend && npx tsc --noEmit -p . && npx vitest run && npm run build   # 모�
 - **EMA**(`sr_touch.py`): EMA50/200. 패널은 `compute_ema_side_signals()`를 쓴다(`pipeline.panel_signals_by_date`가 옛 EMA 신호와 바꿔 넣음). 옛 `compute_sr_touch`(0.1%/0.5% 구간)는 `scripts/` 회귀 비교용으로 보존.
 - **장악형 상승**(`bullish_engulfing.py`, 패널 전용): `bearish_engulfing.py`를 뒤집은 롱. 3~4봉 급락 직후는 카운트 제외. 꺼 둔 엔진의 `daily_bullish_engulfing.py`와는 별개다.
 - **투매 소진**(`selling_climax.py`, 패널 전용): 전날 장대음봉(3.5%) + 오늘 몸통 70% 이하 + 거래량 80% 이상이면 롱. 거래량 배수는 문구일 뿐 조건이 아니다. 같은 날 매물소진 롱은 패널에서 뺀다.
+- **급락 저점 재방문**(`crash_retest.py`, 패널 전용, `docs/signal-redesign-spec.md` 2-5c): 앞 20봉 최고가에서 20% 넘게 떨어진 최저가 캔들(급락 저점)의 꼬리 끝~몸통 아래에 4~75봉 뒤 다시 닿고, 종가가 그 저점 이상이며 양봉이거나 도지류면 롱. 닿을 때마다 내고 다른 롱과 겹쳐도 둘 다 둔다. 결과는 `tests/test_crash_retest.py`에 넣어 둔 기준 코드와 똑같아야 한다.
+  개수에 센 날만 `crash_low_by_date`로 저점 구간을 내려주고, 차트는 고른 날짜의 것만 흐린 회색 띠로 그린다(`CrashZonePrimitive.ts`). 주봉 응답 스키마에는 이 필드가 없다.
 - **추세와 위험 단계**(`trend_risk.py`, 패널 전용, `docs/signal-redesign-spec.md` 2-6/2-7): 정배열/역배열은 신호가 아니라 `trend_by_date` 값. 롱은 역배열 / 장대음봉(2봉) / 지지 붕괴(2봉, 되찾으면 해제) 충족 개수로 주의·위험·금지(숏은 반대).
   위험(2개)은 도지류·장악형, 금지(3개)는 투매 소진 외 전부를 참고로 바꿔 개수에서 뺀다. 세는 신호의 문구는 그대로 두고 `signals[].risk`, `risk_by_date`로 내려준다. 주봉 응답 스키마에는 이 필드가 없다.
 - **골든·데드크로스**(`ema_cross.py`, 패널/차트 표시 전용, `docs/signal-redesign-spec.md` 2-6b): EMA20/50, 50/200의 발생(그날 하루)과 예고(다음 날 종가가 얼마면 크로스가 나는지 - 오늘 종가에서 5% 이내이거나 이미 지났을 때).

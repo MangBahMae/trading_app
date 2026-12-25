@@ -150,6 +150,13 @@ export interface EmaCross {
   text: string;
 }
 
+// 급락 저점 재방문 신호가 가리키는 급락 저점 캔들과 저점 구간 (일봉만, 차트의 회색 띠)
+export interface CrashLow {
+  date: string;
+  low: number;   // 꼬리 끝
+  top: number;   // 몸통 아래
+}
+
 export interface DashboardResponse {
   candles: Candle[];
   date_range: DateRange;
@@ -159,6 +166,7 @@ export interface DashboardResponse {
   double_pattern_by_date?: Record<string, Partial<Record<Direction, string>>>;   // 일봉만: 표시 문구(개수 제외)
   double_pattern_lines?: DoublePatternLine[];                   // 일봉만
   ema_cross_by_date?: Record<string, EmaCross[]>;               // 일봉만: 표시할 것이 있는 날만
+  crash_low_by_date?: Record<string, CrashLow>;                 // 일봉만: 급락 저점 재방문을 개수에 센 날만
   divergence_markers: DivergenceMarker[];
   manual_lines: ManualLine[];
 }
