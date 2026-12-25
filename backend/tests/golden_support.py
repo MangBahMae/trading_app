@@ -2,6 +2,7 @@
 고정 일봉 데이터 / 선·존 스냅샷 / 골든값 공용 도우미 - conftest.py(테스트)와 regen_golden.py(골든값 다시 뽑기)가 같이 쓴다.
 
 - DAILY_FIXTURE: 마감된 일봉 CSV(2022-01-01 ~ 2026-10-28). 캐시 parquet(git에 없음)이나 네트워크 없이 테스트가 돌게 한다.
+- DAILY_TAIL_FIXTURE: 그 뒤에 이어지는 마감 일봉. 기본 테스트 데이터와 골든값에는 안 들어가고, 그 기간의 정답을 확인하는 테스트만 쓴다.
 - SNAPSHOT: 선/존 스냅샷(tests/fixtures/manual_lines_snapshot.json). 실제 manual_lines.db는 읽거나 쓰지 않는다.
 - GOLDEN: 일봉 대시보드 신호 요약의 기대값(tests/golden/daily_golden.json). test_daily_golden.py가 지금 결과와 비교하고,
   `python tests/regen_golden.py`로 다시 뽑는다(사용법: docs/golden_tests.md).
@@ -10,14 +11,17 @@ import hashlib
 import json
 import re
 import sqlite3
+import tempfile
 from collections import Counter
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 TESTS_DIR = Path(__file__).resolve().parent
 FIXTURES_DIR = TESTS_DIR / "fixtures"
 DAILY_FIXTURE = FIXTURES_DIR / "BTCUSDT_1d_2022-01-01_2026-10-28.csv"
+DAILY_TAIL_FIXTURE = FIXTURES_DIR / "BTCUSDT_1d_2026-10-29_2026-12-24.csv"
 WEEKLY_FIXTURE = FIXTURES_DIR / "BTCUSDT_1w_2017-08-14_2026-10-19.csv"
 SNAPSHOT = FIXTURES_DIR / "manual_lines_snapshot.json"
 GOLDEN = TESTS_DIR / "golden" / "daily_golden.json"
@@ -34,6 +38,11 @@ def load_candles_csv(path: Path) -> pd.DataFrame:
 
 def load_daily_df() -> pd.DataFrame:
     return load_candles_csv(DAILY_FIXTURE)
+
+
+def load_extended_daily_df() -> pd.DataFrame:
+    """고정 일봉 + 그 뒤의 일봉(DAILY_TAIL_FIXTURE)."""
+    return pd.concat([load_daily_df(), load_candles_csv(DAILY_TAIL_FIXTURE)], ignore_index=True)
 
 
 def load_snapshot_lines() -> list[dict]:
@@ -79,6 +88,24 @@ def seed_lines_db(lines: list[dict] | None = None) -> None:
         conn.commit()
     finally:
         conn.close()
+
+
+def daily_response(daily_df: pd.DataFrame | None = None, lines: list[dict] | None = None) -> dict:
+    """일봉(기본: 고정 일봉)과 선/존(기본: 스냅샷)으로 계산한 dashboard.get_dashboard_data() 응답.
+    임시 DB를 쓰고, DB 경로·데이터·응답 캐시는 끝나면 원래대로 돌려놓는다."""
+    import dashboard
+    import lines_store
+
+    mp = pytest.MonkeyPatch()
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            mp.setattr(lines_store, "DB_PATH", Path(tmp) / "manual_lines.db")
+            mp.setitem(dashboard._cache, "data", None)
+            patch_offline_daily(mp, daily_df)
+            seed_lines_db(lines)
+            return dashboard.get_dashboard_data(force_refresh=True)
+    finally:
+        mp.undo()
 
 
 # --------------------------------------------------------------------------- 골든 요약

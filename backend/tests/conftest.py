@@ -149,9 +149,27 @@ def frozen_daily_data():
 
 
 @pytest.fixture(scope="session")
+def extended_daily_data():
+    """고정 일봉 뒤에 2026-12-24까지 이어 붙인 일봉. 읽기 전용."""
+    return golden_support.load_extended_daily_df()
+
+
+@pytest.fixture(scope="session")
 def snapshot_lines():
     """선/존 스냅샷 행 목록: 존 3개(id 27/28/54, 실제 DB 행) + 합성 수평선(9001)/추세선(9002)."""
     return golden_support.load_snapshot_lines()
+
+
+@pytest.fixture(scope="session")
+def frozen_response():
+    """고정 일봉 + 선/존 스냅샷으로 계산한 일봉 응답. 읽기 전용."""
+    return golden_support.daily_response()
+
+
+@pytest.fixture(scope="session")
+def extended_response(extended_daily_data, snapshot_lines):
+    """2026-12-24까지의 일봉 + 실제 DB에 있는 존 3개로 계산한 일봉 응답(실제 화면과 같은 조건). 읽기 전용."""
+    return golden_support.daily_response(extended_daily_data, [line for line in snapshot_lines if line["line_type"] == "zone"])
 
 
 @pytest.fixture

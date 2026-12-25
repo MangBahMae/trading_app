@@ -30,6 +30,8 @@ import candle_patterns  # noqa: E402
 import zone_signals  # noqa: E402
 import bullish_engulfing  # noqa: E402
 import selling_climax  # noqa: E402
+import crash_retest  # noqa: E402
+import invalidation  # noqa: E402
 import trend_risk  # noqa: E402
 import double_pattern  # noqa: E402
 import ema_cross  # noqa: E402
@@ -72,6 +74,7 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
     climax_signals = selling_climax.compute_selling_climax_signals(df)
     signals = selling_climax.prefer_climax(pipeline.panel_signals_by_date(df, signals), climax_signals)
     signals = trend_risk.drop_trend_signals(signals)   # 추세는 신호가 아니라 날짜별 값(trend_by_date)으로 내려준다
+    crash_retests = crash_retest.find_crash_retests(df)
     bullish_engulfing_signals = bullish_engulfing.compute_bullish_engulfing_signals(df)
 
     lines = lines_store.list_lines(SYMBOL, INTERVAL, read_only=True)
@@ -86,9 +89,13 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
 
     dates = df["open_time"].dt.strftime("%Y-%m-%d").tolist()
     risk = trend_risk.compute_risk(df, lines)
+    counted_retests = {   # 차트의 급락 저점 띠는 개수에 센 날만 그린다
+        i: crash for i, crash in crash_retests.items() if not trend_risk.is_blocked("long", trend_risk.OTHER, risk["long"][i].level)
+    }
     signal_groups = (
         (signals, trend_risk.OTHER),
         (climax_signals, trend_risk.CLIMAX),
+        (crash_retest.retest_signals(df, crash_retests), trend_risk.OTHER),
         (bullish_engulfing_signals, trend_risk.ENGULFING),
         (line_signals, trend_risk.OTHER),
         (candle_pattern_signals, trend_risk.CANDLE),
@@ -96,6 +103,7 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
     )
     signals_by_date = {}
     risk_by_date = {}
+    with_invalidation = []   # 개수에 센 신호 중 무효선이 있는 것
     for i, date in enumerate(dates):
         day_risk = {side: risk[side][i] for side in risk}
         risk_by_date[date] = {side: trend_risk.risk_to_dict(r) for side, r in day_risk.items()}
@@ -103,6 +111,7 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
             item for group, kind in signal_groups
             for item in trend_risk.apply_risk(group.get(i, []), day_risk, kind)
         ]
+        with_invalidation += [(i, s) for s, _side in day_all if s.invalid_below is not None]
         if day_all:
             signals_by_date[date] = [
                 {
@@ -110,11 +119,13 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
                     "source": s.source, "tier": s.tier, "evidence": list(s.evidence),
                     "ref_id": s.ref_id, "ref_created_at": s.ref_created_at, "near_zone": s.near_zone, "next_bar": s.next_bar,
                     "risk": None if side is None else {"side": side, **risk_by_date[date][side]},
+                    "invalidation": invalidation.signal_text(s),
                 }
                 for s, side in day_all
             ]
 
-    # 아래 둘은 표시 전용 - signals와 섞지 않는다(개수와 위험 단계에서 제외)
+    # 아래 셋은 표시 전용 - signals와 섞지 않는다(개수와 위험 단계에서 제외)
+    tracked = invalidation.track(with_invalidation, df["close"].tolist())
     double_patterns = double_pattern.compute_double_patterns(df)
     ema_crosses = ema_cross.compute_ema_crosses(df)
 
@@ -138,6 +149,9 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
         "double_pattern_by_date": {dates[i]: texts for i, texts in sorted(double_pattern.pattern_texts(double_patterns).items())},
         "double_pattern_lines": double_pattern.chart_lines(double_patterns, df, dates),
         "ema_cross_by_date": {date: [ema_cross.cross_to_dict(c) for c in day] for date, day in zip(dates, ema_crosses, strict=True) if day},
+        "crash_low_by_date": {dates[i]: {"date": dates[crash], **crash_retest.crash_zone(df, crash)} for i, crash in counted_retests.items()},
+        "invalidated_by_date": {dates[i]: texts for i, texts in sorted(invalidation.broken_texts(tracked, dates).items())},
+        "invalidation_lines_by_date": invalidation.chart_lines(tracked, dates),
         "divergence_markers": divergence_markers,
         "manual_lines": lines,
     }

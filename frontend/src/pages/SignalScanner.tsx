@@ -37,7 +37,7 @@ import DoubleTopPanel from "../components/DoubleTopPanel";
 import TripleStructurePanel from "../components/TripleStructurePanel";
 import UnifiedSignalsPanel from "../components/UnifiedSignalsPanel";
 import ToolRail from "../components/ToolRail";
-import type { DashboardResponse, DoublePatternLine, DrawMode, EmaCross, MarketStateBlock, MarketStateResponse, Timeframe } from "../types";
+import type { DashboardResponse, DoublePatternLine, DrawMode, EmaCross, InvalidationLine, MarketStateBlock, MarketStateResponse, Timeframe } from "../types";
 import styles from "./SignalScanner.module.css";
 
 const WINDOW_OPTIONS: Record<string, number | null> = {
@@ -62,6 +62,7 @@ const DEFAULT_MS_K = 4;
 const MS_DEBOUNCE_MS = 200;
 const NO_PATTERNS: DoublePatternLine[] = [];
 const NO_CROSSES: EmaCross[] = [];
+const NO_INVALIDATION: InvalidationLine[] = [];
 const NO_BLOCKS: MarketStateBlock[] = []; // 토글 OFF일 때 넘기는 빈 배열(참조 고정 - 불필요한 재렌더 방지)
 
 // 1W에서 기간 바 오른쪽에 보이는 안내
@@ -455,6 +456,9 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
               marketStateBlocks,
               doublePatternLines: (timeframe === "1D" && showPatterns && data.double_pattern_lines) || NO_PATTERNS,
               emaCrosses,
+              // 아래 둘도 주봉 응답에는 없다
+              crashLow: (selectedDate && data.crash_low_by_date?.[selectedDate]) || null,
+              invalidationLines: (selectedDate && data.invalidation_lines_by_date?.[selectedDate]) || NO_INVALIDATION,
               structureOverlay: displayed && selectedDate ? { asOf: selectedDate, item: displayed } : null,
               showStructureNeckline: showNeckline,
               drawMode,
@@ -489,6 +493,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
               signals={selectedSignals}
               trend={selectedDate ? data.trend_by_date?.[selectedDate] : undefined}
               emaCrosses={emaCrosses}
+              invalidated={selectedDate ? data.invalidated_by_date?.[selectedDate] : undefined}
               doublePattern={selectedDate ? data.double_pattern_by_date?.[selectedDate] : undefined}
               risk={selectedDate ? data.risk_by_date?.[selectedDate] : undefined}
               marketState={showMarketState && selectedDate ? marketStateByDate.get(selectedDate) ?? null : null}

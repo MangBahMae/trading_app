@@ -12,7 +12,7 @@ CALM = (1000, 1001, 100)
 def run(rows):
     """rows: [(시가, 종가, 거래량), ...]"""
     df = pd.DataFrame({"open": [float(r[0]) for r in rows], "close": [float(r[1]) for r in rows],
-                       "volume": [float(r[2]) for r in rows]})
+                       "low": [float(min(r[:2])) for r in rows], "volume": [float(r[2]) for r in rows]})
     return {i: [(s.text, s.direction) for s in v] for i, v in selling_climax.compute_selling_climax_signals(df).items()}
 
 

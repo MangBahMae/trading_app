@@ -28,3 +28,6 @@ class Signal(NamedTuple):
     # 캔들 패턴 신호만 채운다: 고점/저점 캔들의 다음 봉(t+1)에서 나온 신호면 True, 그 캔들 자신이 고점/저점
     # 캔들이라 당일에 난 신호면 False. 캔들 패턴이 아닌 신호는 None. 텍스트에는 " (다음 봉)"이 붙는다.
     next_bar: bool | None = None
+    # 투매 소진과 급락 저점 재방문 롱만 채운다: 무효선. 종가가 이 가격보다 낮게 마감하면 무효로 표시한다(invalidation.py).
+    # 표시용이라 개수나 위험 단계에는 쓰이지 않는다. 위험 단계로 막힌 신호는 None이 된다.
+    invalid_below: float | None = None

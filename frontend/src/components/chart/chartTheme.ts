@@ -39,6 +39,8 @@ export const THEME = {
   },
   doublePattern: { long: "#4fc3f7", short: "#ffa726" },   // 더블바텀 하늘색, 더블탑 주황색
   emaCross: { golden: "rgba(112, 217, 181, 0.75)", dead: "rgba(255, 146, 155, 0.75)" },   // 크로스 예고 점선: 연한 초록/빨강
+  crashZone: "rgba(209, 212, 220, 0.16)",   // 급락 저점 띠: 흐린 회색
+  invalidation: "#ffe14d",   // 무효선과 ✕: 노랑
   marketState: { A: "rgba(160, 160, 160, 0.16)", BC: "rgba(66, 133, 244, 0.18)" },
 
   preview: {

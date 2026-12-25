@@ -55,6 +55,32 @@ describe("일봉 신호 패널", () => {
     expect(screen.queryByRole("list", { name: "골든·데드크로스" })).toBeNull();
   });
 
+  it("무효된 신호는 추세와 크로스 아래에 한 줄씩, 롱/숏을 안 눌러도 보인다. 개수와 막힘에는 안 들어간다", () => {
+    const texts = ["06-10, 06-27 급락 저점 재방문 무효 · 59,131 아래로 마감", "06-29 급락 저점 재방문 무효 · 58,900 아래로 마감"];
+    const cross: EmaCross = { kind: "golden", status: "crossed", price: null, text: "골든크로스 발생 (20/50)" };
+    const { rerender } = render(<DailySignalPanel candle={candle} signals={signals} trend="역배열" risk={risk} emaCrosses={[cross]} invalidated={texts} />);
+    const list = screen.getByRole("list", { name: "무효된 신호" });
+    expect(within(list).getAllByRole("listitem").map((n) => n.textContent)).toEqual(texts);
+    expect(list.previousElementSibling).toHaveTextContent(cross.text);
+    expect(evidence()).toBeNull();
+    expect(button(/롱/)).toHaveTextContent(/^롱 2 \(막힘 1\)$/);
+    expect(button(/숏/)).toHaveTextContent(/^숏 1$/);
+    rerender(<DailySignalPanel candle={candle} signals={signals} trend="역배열" risk={risk} />);
+    expect(screen.queryByRole("list", { name: "무효된 신호" })).toBeNull();
+  });
+
+  it("무효선은 펼친 근거에서 그 신호 아래에만 붙는다", async () => {
+    render(<DailySignalPanel candle={candle} signals={[
+      { ...climax("금지", 3), invalidation: "62,006 아래로 마감하면 무효" }, counted("EMA50 지지", "long", { invalidation: null }),
+    ]} trend="역배열" risk={risk} />);
+    expect(screen.queryByText(/무효/)).toBeNull();
+    await userEvent.click(button(/롱/));
+    const [first, second] = within(screen.getByRole("list", { name: "개수에 센 신호" })).getAllByRole("listitem");
+    expect(first).toHaveTextContent(/^투매 소진 · 거래량 평소의 3\.1배 \(롱 금지 중에 뜬 신호\)\s*62,006 아래로 마감하면 무효$/);
+    expect(first.lastElementChild).toHaveTextContent(/^62,006 아래로 마감하면 무효$/);
+    expect(second).toHaveTextContent(/^EMA50 지지$/);
+  });
+
   it("롱 근거는 위험 단계, 센 신호, 뺀 신호 순서이고 다른 참고와 숏은 없다", async () => {
     render(<DailySignalPanel candle={candle} signals={signals} trend="역배열" risk={risk} />);
     await userEvent.click(button(/롱/));
