@@ -1,4 +1,4 @@
-// 더블 패턴 이름: "패턴 꺼짐"이어도 일봉 버튼에 붙고(펼친 근거와 같게), 주봉에는 없는지 합성 응답으로 검사한다.
+// 더블 패턴 문구: "패턴 꺼짐"이어도 일봉 버튼의 괄호 숫자에 들어가고(펼친 근거와 같게), 주봉에는 없는지 합성 응답으로 검사한다.
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -34,16 +34,16 @@ vi.mock("../components/chart/TvChart", () => ({
 
 beforeEach(() => localStorage.clear());
 
-it("패턴을 꺼도 버튼의 이름과 근거는 남는다. 다른 날짜와 주봉에는 붙지 않는다", async () => {
+it("패턴을 꺼도 버튼의 숫자와 근거는 남는다. 다른 날짜와 주봉에는 없다", async () => {
   const user = userEvent.setup();
   render(<SignalScanner nav={<span>테스트</span>} />);
   await screen.findByText(/데이터 범위:/);
   const labels = () => screen.getAllByRole("button", { name: /^(롱|숏)/ }).map((b) => b.textContent);
   const chart = () => screen.getByTestId("chart-patterns").textContent;
 
-  expect([labels(), chart()]).toEqual([["롱 0", "숏 0 (더블탑)"], "1"]);
+  expect([labels(), chart()]).toEqual([["롱 0", "숏 0 (1)"], "1"]);
   await user.click(screen.getByRole("switch", { name: "패턴 켜짐" }));
-  expect([labels(), chart()]).toEqual([["롱 0", "숏 0 (더블탑)"], "0"]);
+  expect([labels(), chart()]).toEqual([["롱 0", "숏 0 (1)"], "0"]);
   await user.click(screen.getByRole("button", { name: /^숏/ }));
   expect(screen.getByRole("region", { name: "숏 근거" })).toHaveTextContent(text);
 
