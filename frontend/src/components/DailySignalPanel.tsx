@@ -15,7 +15,7 @@ interface Props {
   emaCrosses?: EmaCross[];   // 골든/데드크로스 발생과 예고 - 개수와 위험 단계에 안 들어간다
   invalidated?: string[];    // 이날 무효선이 깨진 롱 신호의 문구 - 숏 신호가 아니고, 개수와 위험 단계에 안 들어간다
   risk?: Record<Direction, RiskInfo>;
-  doublePattern?: Partial<Record<Direction, string>>;   // 더블바텀(롱)/더블탑(숏) 문구 - 개수에 안 들어간다
+  doublePattern?: Partial<Record<Direction, string>>;   // 더블바텀(롱)/더블탑(숏) 문구 - 개수에 안 들어가고, 버튼에는 이름만 붙는다
   marketState?: MarketStateRow | null;
   marketStateParams?: { n: number; k: number } | null;
   children?: ReactNode;   // 켜 둔 실험 기능 패널 - 기본 화면 아래에 붙는다
@@ -25,22 +25,24 @@ const SIDES: Direction[] = ["long", "short"];
 const SIDE_LABEL: Record<Direction, string> = { long: "롱", short: "숏" };
 // 급등락 구간이라 빠진 장악형은 위험 단계와 무관해서 risk가 없다 - 문구로 방향을 안다
 const ENGULFING_PREFIX: Record<Direction, string> = { long: "장악형 상승", short: "장악형 하락" };
+// 버튼에 붙는 더블 패턴 이름 - 만드는 중과 완성이 같다
+const PATTERN_NAME: Record<Direction, string> = { long: "더블바텀", short: "더블탑" };
 
+// 펼친 근거의 "개수에서 뺀 신호": 위험·금지로 빠진 신호와 급등락 구간이라 빠진 장악형. 버튼의 "막힘 n"은 이 목록의 개수다.
 const isExcluded = (s: SignalItem, side: Direction) =>
   s.direction === "reference" && (s.risk ? s.risk.side === side : s.text.startsWith(ENGULFING_PREFIX[side]));
-
-// 위험·금지 단계 때문에 개수에서 빠진 신호. 급등락으로 빠진 장악형과 더블 패턴은 세지 않는다.
-const isBlocked = (s: SignalItem, side: Direction) => s.direction === "reference" && s.risk?.side === side;
 
 // 금지 단계인데도 개수에 센 신호(투매 소진). 화면에만 덧붙이고 서버 문구는 그대로다.
 const isForbiddenException = (s: SignalItem) => s.risk?.stage === "금지" && s.direction === s.risk.side;
 
-// 버튼 숫자 뒤에 붙는 말: "(금지 중 · 막힘 1)". 붙일 게 없으면 빈 문자열.
-function countNote(signals: SignalItem[], side: Direction): string {
-  const blocked = signals.filter((s) => isBlocked(s, side)).length;
+// 버튼 숫자 뒤에 붙는 말: "(금지 중 · 막힘 1 · 더블바텀)". 누르지 않아도 개수에 안 센 내용이 있다는 걸 알린다.
+// 붙일 게 없으면 빈 문자열.
+function countNote(signals: SignalItem[], side: Direction, pattern?: string): string {
+  const blocked = signals.filter((s) => isExcluded(s, side)).length;
   const notes = [
     signals.some((s) => s.direction === side && isForbiddenException(s)) && "금지 중",
     blocked > 0 && `막힘 ${blocked}`,
+    pattern && PATTERN_NAME[side],
   ].filter(Boolean);
   return notes.length > 0 ? `(${notes.join(" · ")})` : "";
 }
@@ -90,7 +92,7 @@ function SignalCounts({ signals, risk, doublePattern, open, setOpen }: Pick<Prop
     <>
       <div className={styles.counts}>
         {SIDES.map((side, i) => {
-          const note = countNote(signals, side);
+          const note = countNote(signals, side, doublePattern?.[side]);
           return (
             <span key={side} className={styles.countCell}>
               {i > 0 && <span className={styles.dot} aria-hidden="true">·</span>}
@@ -102,8 +104,8 @@ function SignalCounts({ signals, risk, doublePattern, open, setOpen }: Pick<Prop
                 aria-controls={open === side ? evidenceId : undefined}
                 onClick={() => setOpen(open === side ? null : side)}
               >
-                {SIDE_LABEL[side]} {signals.filter((s) => s.direction === side).length}
-                {note && <span className={styles.note}> {note}</span>}
+                <span className={styles.number}>{SIDE_LABEL[side]} {signals.filter((s) => s.direction === side).length}</span>
+                {note && <> <span className={styles.note}>{note}</span></>}
               </button>
             </span>
           );

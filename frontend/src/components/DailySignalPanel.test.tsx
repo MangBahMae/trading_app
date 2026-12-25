@@ -16,6 +16,11 @@ const counted = (text: string, side: Direction, more: Partial<SignalItem> = {}):
 const blocked = (text: string, side: Direction): SignalItem => ({ text, direction: "reference", risk: { side, ...danger } });
 const climax = (stage: RiskInfo["stage"], level: number): SignalItem =>
   ({ text: "투매 소진 · 거래량 평소의 3.1배", direction: "long", risk: { side: "long", level, stage, conditions: [] } });
+// 급등락 구간이라 빠진 장악형은 위험 단계와 무관해서 risk가 없다
+const surge: Record<Direction, SignalItem> = {
+  long: { text: "장악형 상승 - 롱 신호 (급락 구간 - 카운트 제외)", direction: "reference", risk: null },
+  short: { text: "장악형 하락 - 숏 신호 (시세분출 구간 - 카운트 제외)", direction: "reference", risk: null },
+};
 const forbidden: SignalItem = { text: "도지 - 롱 금지", direction: "reference", risk: { side: "long", level: 3, stage: "금지", conditions: [] } };
 
 const signals: SignalItem[] = [
@@ -23,8 +28,8 @@ const signals: SignalItem[] = [
   counted("EMA50 지지", "long"),
   counted("3.2% 하락 뒤 도지", "long", { near_zone: true }),
   counted("EMA200 저항", "short"),
-  { text: "장악형 상승 - 롱 신호 (급락 구간 - 카운트 제외)", direction: "reference", risk: null },
-  { text: "장악형 하락 - 숏 신호 (시세분출 구간 - 카운트 제외)", direction: "reference", risk: null },
+  surge.long,
+  surge.short,
   { text: "다른 참고 신호", direction: "reference", risk: null },
 ];
 const risk = { long: danger, short: none };
@@ -34,7 +39,7 @@ const evidence = () => screen.queryByRole("region", { name: /근거$/ });
 describe("일봉 신호 패널", () => {
   it("처음에는 날짜, 추세, 롱/숏 개수만 보인다", () => {
     render(<DailySignalPanel candle={candle} signals={signals} trend="역배열" risk={risk} />);
-    expect(screen.getByTestId("daily-signal-panel")).toHaveTextContent(/^신호2026-02-01현재 추세: 역배열롱 2 \(막힘 1\)·숏 1$/);
+    expect(screen.getByTestId("daily-signal-panel")).toHaveTextContent(/^신호2026-02-01현재 추세: 역배열롱 2 \(막힘 2\)·숏 1 \(막힘 1\)$/);
     expect(button(/롱/)).toHaveAttribute("aria-expanded", "false");
     expect(button(/숏/)).toHaveAttribute("aria-expanded", "false");
   });
@@ -49,8 +54,8 @@ describe("일봉 신호 패널", () => {
     expect(within(list).getAllByRole("listitem").map((n) => [n.textContent, n.dataset.kind])).toEqual(crosses.map((c) => [c.text, c.kind]));
     expect(list.previousElementSibling).toHaveTextContent(/^현재 추세: 역배열$/);
     expect(evidence()).toBeNull();
-    expect(button(/롱/)).toHaveTextContent(/^롱 2 \(막힘 1\)$/);
-    expect(button(/숏/)).toHaveTextContent(/^숏 1$/);
+    expect(button(/롱/)).toHaveTextContent(/^롱 2 \(막힘 2\)$/);
+    expect(button(/숏/)).toHaveTextContent(/^숏 1 \(막힘 1\)$/);
     rerender(<DailySignalPanel candle={candle} signals={signals} trend="역배열" risk={risk} emaCrosses={[]} />);
     expect(screen.queryByRole("list", { name: "골든·데드크로스" })).toBeNull();
   });
@@ -63,8 +68,8 @@ describe("일봉 신호 패널", () => {
     expect(within(list).getAllByRole("listitem").map((n) => n.textContent)).toEqual(texts);
     expect(list.previousElementSibling).toHaveTextContent(cross.text);
     expect(evidence()).toBeNull();
-    expect(button(/롱/)).toHaveTextContent(/^롱 2 \(막힘 1\)$/);
-    expect(button(/숏/)).toHaveTextContent(/^숏 1$/);
+    expect(button(/롱/)).toHaveTextContent(/^롱 2 \(막힘 2\)$/);
+    expect(button(/숏/)).toHaveTextContent(/^숏 1 \(막힘 1\)$/);
     rerender(<DailySignalPanel candle={candle} signals={signals} trend="역배열" risk={risk} />);
     expect(screen.queryByRole("list", { name: "무효된 신호" })).toBeNull();
   });
@@ -90,16 +95,45 @@ describe("일봉 신호 패널", () => {
     ]);
   });
 
-  it("위험·금지로 빠진 신호만 방향별로 '막힘'에 센다", () => {
-    const { rerender } = render(<DailySignalPanel candle={candle} signals={[
-      blocked("6.7% 상승 뒤 망치형 - 숏 금지", "short"), blocked("장악형 하락 - 숏 신호 - 숏 금지", "short"),
-      { text: "장악형 하락 - 숏 신호 (시세분출 구간 - 카운트 제외)", direction: "reference", risk: null },
-    ]} doublePattern={{ long: "더블바텀 만드는 중", short: "더블탑 완성" }} />);
-    expect(button(/롱/)).toHaveTextContent(/^롱 0$/);
-    expect(button(/숏/)).toHaveTextContent(/^숏 0 \(막힘 2\)$/);
-    rerender(<DailySignalPanel candle={candle} signals={[blocked("도지 - 롱 위험", "long"), counted("EMA50 지지", "long")]} />);
-    expect(button(/롱/)).toHaveTextContent(/^롱 1 \(막힘 1\)$/);
-    expect(button(/숏/)).toHaveTextContent(/^숏 0$/);
+  it("'막힘 n'은 펼친 '개수에서 뺀 신호' 목록의 개수와 같다. 급등락 구간 장악형도 세고, 다른 참고와 패턴은 안 센다", async () => {
+    const other: SignalItem = { text: "다른 참고 신호", direction: "reference", risk: null };
+    const pattern = { long: "더블바텀 만드는 중", short: "더블탑 완성" };
+    const cases: [SignalItem[], typeof pattern | undefined, string, string][] = [
+      [[blocked("망치형 - 숏 금지", "short"), blocked("장악형 하락 - 숏 신호 - 숏 금지", "short"), surge.short], undefined, "롱 0", "숏 0 (막힘 3)"],
+      [[blocked("도지 - 롱 위험", "long"), counted("EMA50 지지", "long")], undefined, "롱 1 (막힘 1)", "숏 0"],
+      [[surge.long, other], undefined, "롱 0 (막힘 1)", "숏 0"],
+      [[surge.short, other], pattern, "롱 0 (더블바텀)", "숏 0 (막힘 1 · 더블탑)"],
+    ];
+    const { rerender } = render(<DailySignalPanel candle={candle} signals={[]} />);
+    for (const [items, doublePattern, ...labels] of cases) {
+      rerender(<DailySignalPanel candle={candle} signals={items} doublePattern={doublePattern} />);
+      for (const [name, label] of [[/^롱/, labels[0]], [/^숏/, labels[1]]] as const) {
+        expect(button(name).textContent).toBe(label);
+        await userEvent.click(button(name));
+        const list = screen.queryByRole("list", { name: "개수에서 뺀 신호" });
+        expect(list ? within(list).getAllByRole("listitem").length : 0).toBe(Number(/막힘 (\d+)/.exec(label)?.[1] ?? 0));
+      }
+    }
+  });
+
+  it("더블 패턴 문구가 있는 쪽 버튼에 이름을 붙인다. 순서는 금지 중, 막힘, 패턴이고 괄호는 하나다", () => {
+    const exception = climax("금지", 3);
+    const making = "더블바텀 만드는 중 · 저점 40,833 · 완성선 51,100", done = "더블바텀 완성 · 완성선 51,100";
+    const cases: [SignalItem[], Partial<Record<Direction, string>> | undefined, string, string][] = [
+      [[], undefined, "롱 0", "숏 0"],                                                  // 붙일 게 없으면 숫자만
+      [[], {}, "롱 0", "숏 0"],
+      [[], { short: "더블탑 만드는 중 · 고점 87,000 · 완성선 80,000" }, "롱 0", "숏 0 (더블탑)"],
+      [[], { long: making, short: "더블탑 완성 · 완성선 80,000" }, "롱 0 (더블바텀)", "숏 0 (더블탑)"],   // 만드는 중과 완성이 같다
+      [[counted("EMA50 지지", "long")], { long: done }, "롱 1 (더블바텀)", "숏 0"],      // 개수에는 안 들어간다
+      [[blocked("도지 - 롱 위험", "long")], { long: making }, "롱 0 (막힘 1 · 더블바텀)", "숏 0"],
+      [[exception], { long: making }, "롱 1 (금지 중 · 더블바텀)", "숏 0"],
+      [[exception, forbidden, surge.long], { long: done, short: "더블탑 완성" }, "롱 1 (금지 중 · 막힘 2 · 더블바텀)", "숏 0 (더블탑)"],
+    ];
+    const { rerender } = render(<DailySignalPanel candle={candle} signals={[]} />);
+    for (const [items, doublePattern, long, short] of cases) {
+      rerender(<DailySignalPanel candle={candle} signals={items} doublePattern={doublePattern} />);
+      expect([button(/^롱/).textContent, button(/^숏/).textContent]).toEqual([long, short]);
+    }
   });
 
   it("한 번에 하나만 펼치고, 다시 누르면 접힌다. 숏 쪽은 숏 근거만", async () => {
