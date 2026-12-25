@@ -34,6 +34,16 @@ const isBlocked = (s: SignalItem, side: Direction) => s.direction === "reference
 // 금지 단계인데도 개수에 센 신호(투매 소진). 화면에만 덧붙이고 서버 문구는 그대로다.
 const isForbiddenException = (s: SignalItem) => s.risk?.stage === "금지" && s.direction === s.risk.side;
 
+// 버튼 숫자 뒤에 붙는 말: "(금지 중 · 막힘 1)". 붙일 게 없으면 빈 문자열.
+function countNote(signals: SignalItem[], side: Direction): string {
+  const blocked = signals.filter((s) => isBlocked(s, side)).length;
+  const notes = [
+    signals.some((s) => s.direction === side && isForbiddenException(s)) && "금지 중",
+    blocked > 0 && `막힘 ${blocked}`,
+  ].filter(Boolean);
+  return notes.length > 0 ? `(${notes.join(" · ")})` : "";
+}
+
 function Evidence({ id, side, signals, risk, pattern }: {
   id: string; side: Direction; signals: SignalItem[]; risk?: RiskInfo; pattern?: string;
 }) {
@@ -53,7 +63,7 @@ function Evidence({ id, side, signals, risk, pattern }: {
       {counted.length > 0 && (
         <ul aria-label="개수에 센 신호" className={styles.counted}>
           {counted.map((s, i) => (
-            <li key={i}>{s.text}{isForbiddenException(s) && " (금지 예외)"}{s.near_zone === true && <span className={base.nearZoneBadge}>존 근처</span>}</li>
+            <li key={i}>{s.text}{isForbiddenException(s) && ` (${SIDE_LABEL[side]} 금지 중에 뜬 신호)`}{s.near_zone === true && <span className={base.nearZoneBadge}>존 근처</span>}</li>
           ))}
         </ul>
       )}
@@ -76,7 +86,7 @@ function SignalCounts({ signals, risk, doublePattern, open, setOpen }: Pick<Prop
     <>
       <div className={styles.counts}>
         {SIDES.map((side, i) => {
-          const blocked = signals.filter((s) => isBlocked(s, side)).length;
+          const note = countNote(signals, side);
           return (
             <span key={side} className={styles.countCell}>
               {i > 0 && <span className={styles.dot} aria-hidden="true">·</span>}
@@ -89,7 +99,7 @@ function SignalCounts({ signals, risk, doublePattern, open, setOpen }: Pick<Prop
                 onClick={() => setOpen(open === side ? null : side)}
               >
                 {SIDE_LABEL[side]} {signals.filter((s) => s.direction === side).length}
-                {blocked > 0 && <span className={styles.blocked}> (막힘 {blocked})</span>}
+                {note && <span className={styles.note}> {note}</span>}
               </button>
             </span>
           );

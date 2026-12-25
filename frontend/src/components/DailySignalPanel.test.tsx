@@ -14,6 +14,9 @@ const danger: RiskInfo = { level: 2, stage: "위험", conditions: ["역배열", 
 const counted = (text: string, side: Direction, more: Partial<SignalItem> = {}): SignalItem =>
   ({ text, direction: side, risk: { side, ...none }, ...more });
 const blocked = (text: string, side: Direction): SignalItem => ({ text, direction: "reference", risk: { side, ...danger } });
+const climax = (stage: RiskInfo["stage"], level: number): SignalItem =>
+  ({ text: "투매 소진 · 거래량 평소의 3.1배", direction: "long", risk: { side: "long", level, stage, conditions: [] } });
+const forbidden: SignalItem = { text: "도지 - 롱 금지", direction: "reference", risk: { side: "long", level: 3, stage: "금지", conditions: [] } };
 
 const signals: SignalItem[] = [
   blocked("7.0% 하락 뒤 도지 - 롱 위험 (역배열·장대음봉)", "long"),
@@ -116,14 +119,29 @@ describe("일봉 신호 패널", () => {
     expect(evidence()).toHaveTextContent(/^숏 위험 · 역배열·장대음봉$/);
   });
 
-  it("금지 단계에서도 센 신호에만 '(금지 예외)'를 붙인다", async () => {
-    const climax = (stage: RiskInfo["stage"], level: number): SignalItem =>
-      ({ text: "투매 소진 · 거래량 평소의 3.1배", direction: "long", risk: { side: "long", level, stage, conditions: [] } });
+  it("금지 단계에서도 센 신호가 있는 쪽 버튼에만 '금지 중'을 붙이고, 막힘과는 괄호 하나로 합친다", () => {
+    const exception = climax("금지", 3);
+    const { rerender } = render(<DailySignalPanel candle={candle} signals={[]} />);
+    const cases: [SignalItem[], string][] = [
+      [[exception], "롱 1 (금지 중)"],
+      [[exception, forbidden], "롱 1 (금지 중 · 막힘 1)"],
+      [[forbidden, forbidden], "롱 0 (막힘 2)"],                         // 금지 단계여도 센 신호가 없다
+      [[climax("위험", 2)], "롱 1"],
+      [[climax("위험", 2), blocked("도지 - 롱 위험", "long")], "롱 1 (막힘 1)"],
+    ];
+    for (const [items, label] of cases) {
+      rerender(<DailySignalPanel candle={candle} signals={items} />);
+      expect(button(/롱/).textContent).toBe(label);
+      expect(button(/숏/).textContent).toBe("숏 0");
+    }
+  });
+
+  it("금지 단계에서도 센 신호의 근거에만 '(롱 금지 중에 뜬 신호)'를 붙인다", async () => {
     const items = () => within(evidence()!).getAllByRole("listitem").map((n) => n.textContent);
     const { rerender } = render(<DailySignalPanel candle={candle}
-      signals={[climax("금지", 3), { ...blocked("도지 - 롱 금지", "long"), risk: { side: "long", level: 3, stage: "금지", conditions: [] } }]} />);
+      signals={[climax("금지", 3), forbidden]} />);
     await userEvent.click(button(/롱 1/));
-    expect(items()).toEqual(["투매 소진 · 거래량 평소의 3.1배 (금지 예외)", "도지 - 롱 금지"]);
+    expect(items()).toEqual(["투매 소진 · 거래량 평소의 3.1배 (롱 금지 중에 뜬 신호)", "도지 - 롱 금지"]);
     rerender(<DailySignalPanel candle={candle} signals={[climax("위험", 2)]} />);
     expect(items()).toEqual(["투매 소진 · 거래량 평소의 3.1배"]);
   });
