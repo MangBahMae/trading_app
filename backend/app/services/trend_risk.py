@@ -163,6 +163,7 @@ def apply_risk(day_signals: list, day_risk: dict, kind: str = OTHER) -> list:
         if is_blocked(side, ENGULFING if s.text == BEARISH_ENGULFING_TEXT else kind, risk.level):
             s = s._replace(
                 text=f"{s.text} - {SIDE_LABEL_KR[side]} {risk.stage} ({'·'.join(risk.conditions)})", direction="reference",
+                invalid_below=None,
             )
         out.append((s, side))
     return out

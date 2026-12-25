@@ -13,6 +13,7 @@
    - 오늘이 양봉이거나 도지/망치형/역망치형 (candle_patterns.compute_candle_shape의 모양 그대로)
 
 문구: "급락 저점 재방문 · 저점 59,131". 위험 단계는 선·존과 같다(trend_risk.OTHER: 위험이면 세고 금지면 뺀다).
+무효선(Signal.invalid_below, invalidation.py): 급락 저점과 오늘 저가 중 낮은 쪽.
 같은 날 다른 롱이 있어도 둘 다 둔다. 그날 마감까지의 값만 쓴다(미래 참조 없음). 숫자는 모두 검증 전 시작값이다.
 """
 import pandas as pd
@@ -46,7 +47,11 @@ def find_crash_retests(df: pd.DataFrame) -> dict[int, int]:
 
 def retest_signals(df: pd.DataFrame, retests: dict[int, int]) -> dict:
     """retests: find_crash_retests()의 결과. 반환: {row_index: [Signal(...)]}"""
-    return {i: [Signal(f"{SIGNAL_TEXT} · 저점 {df['low'].iloc[crash]:,.0f}", "long")] for i, crash in retests.items()}
+    low = df["low"].tolist()
+    return {
+        i: [Signal(f"{SIGNAL_TEXT} · 저점 {low[crash]:,.0f}", "long", invalid_below=min(low[crash], low[i]))]
+        for i, crash in retests.items()
+    }
 
 
 def crash_zone(df: pd.DataFrame, crash: int) -> dict:

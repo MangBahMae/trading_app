@@ -98,6 +98,8 @@ export interface SignalItem {
   next_bar?: boolean | null;
   // 일봉만: 위험 단계와 원래 방향(side). 위험/금지로 빠져 reference가 된 신호에도 남는다. 원래부터 참고인 신호는 null.
   risk?: (RiskInfo & { side: Direction }) | null;
+  // 일봉만: 개수에 센 투매 소진/급락 저점 재방문의 무효선 문구 ("62,006 아래로 마감하면 무효")
+  invalidation?: string | null;
 }
 
 // 봉 간격: 1D 일봉 / 1W 주봉 (상단 바 전환)
@@ -157,6 +159,13 @@ export interface CrashLow {
   top: number;   // 몸통 아래
 }
 
+// 고른 날짜의 신호에 붙은 무효선 (일봉만, 표시 전용 - 신호 개수와 위험 단계에 안 들어간다)
+export interface InvalidationLine {
+  price: number;
+  end: string;       // 무효된 날. 안 깨졌으면 20봉째, 캔들이 모자라면 마지막 캔들
+  broken: boolean;   // end에서 무효됐는지 - 이후 캔들을 보는 값이라 차트에만 쓴다
+}
+
 export interface DashboardResponse {
   candles: Candle[];
   date_range: DateRange;
@@ -167,6 +176,8 @@ export interface DashboardResponse {
   double_pattern_lines?: DoublePatternLine[];                   // 일봉만
   ema_cross_by_date?: Record<string, EmaCross[]>;               // 일봉만: 표시할 것이 있는 날만
   crash_low_by_date?: Record<string, CrashLow>;                 // 일봉만: 급락 저점 재방문을 개수에 센 날만
+  invalidated_by_date?: Record<string, string[]>;               // 일봉만: 무효된 날의 문구
+  invalidation_lines_by_date?: Record<string, InvalidationLine[]>;   // 일봉만: 신호 날짜별 차트 선
   divergence_markers: DivergenceMarker[];
   manual_lines: ManualLine[];
 }

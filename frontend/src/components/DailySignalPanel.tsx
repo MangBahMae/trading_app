@@ -4,8 +4,8 @@ import { MarketStateBox } from "./SignalPanel";
 import base from "./SignalPanel.module.css";
 import styles from "./DailySignalPanel.module.css";
 
-// 일봉 신호 패널 (docs/signal-redesign-spec.md 2-8). 기본 화면은 추세 한 줄(골든/데드크로스가 있으면 그 아래 한 줄씩)과
-// 롱/숏 개수뿐이고, 누른 쪽의 근거만 펼친다.
+// 일봉 신호 패널 (docs/signal-redesign-spec.md 2-8). 기본 화면은 추세 한 줄(골든/데드크로스나 무효된 신호가 있으면
+// 그 아래 한 줄씩)과 롱/숏 개수뿐이고, 누른 쪽의 근거만 펼친다.
 // 주봉은 SignalPanel을 그대로 쓴다.
 
 interface Props {
@@ -13,6 +13,7 @@ interface Props {
   signals: SignalItem[];
   trend?: TrendName;
   emaCrosses?: EmaCross[];   // 골든/데드크로스 발생과 예고 - 개수와 위험 단계에 안 들어간다
+  invalidated?: string[];    // 이날 무효선이 깨진 롱 신호의 문구 - 숏 신호가 아니고, 개수와 위험 단계에 안 들어간다
   risk?: Record<Direction, RiskInfo>;
   doublePattern?: Partial<Record<Direction, string>>;   // 더블바텀(롱)/더블탑(숏) 문구 - 개수에 안 들어간다
   marketState?: MarketStateRow | null;
@@ -63,7 +64,10 @@ function Evidence({ id, side, signals, risk, pattern }: {
       {counted.length > 0 && (
         <ul aria-label="개수에 센 신호" className={styles.counted}>
           {counted.map((s, i) => (
-            <li key={i}>{s.text}{isForbiddenException(s) && ` (${SIDE_LABEL[side]} 금지 중에 뜬 신호)`}{s.near_zone === true && <span className={base.nearZoneBadge}>존 근처</span>}</li>
+            <li key={i}>
+              {s.text}{isForbiddenException(s) && ` (${SIDE_LABEL[side]} 금지 중에 뜬 신호)`}{s.near_zone === true && <span className={base.nearZoneBadge}>존 근처</span>}
+              {s.invalidation && <div className={styles.invalidation}>{s.invalidation}</div>}
+            </li>
           ))}
         </ul>
       )}
@@ -110,7 +114,7 @@ function SignalCounts({ signals, risk, doublePattern, open, setOpen }: Pick<Prop
   );
 }
 
-export default function DailySignalPanel({ candle, signals, trend, emaCrosses = [], risk, doublePattern, marketState = null, marketStateParams = null, children }: Props) {
+export default function DailySignalPanel({ candle, signals, trend, emaCrosses = [], invalidated = [], risk, doublePattern, marketState = null, marketStateParams = null, children }: Props) {
   // 펼친 쪽. 다른 날짜를 골라도 유지하고, 저장하지 않으므로 새로고침하면 접힌 상태로 시작한다.
   const [open, setOpen] = useState<Direction | null>(null);
   if (!candle) {
@@ -130,6 +134,9 @@ export default function DailySignalPanel({ candle, signals, trend, emaCrosses = 
         <ul aria-label="골든·데드크로스" className={styles.crosses}>
           {emaCrosses.map((cross) => <li key={cross.text} data-kind={cross.kind}>{cross.text}</li>)}
         </ul>
+      )}
+      {invalidated.length > 0 && (
+        <ul aria-label="무효된 신호" className={styles.invalidated}>{invalidated.map((text) => <li key={text}>{text}</li>)}</ul>
       )}
       <SignalCounts signals={signals} risk={risk} doublePattern={doublePattern} open={open} setOpen={setOpen} />
       {marketState && <div className={styles.extra}><MarketStateBox row={marketState} params={marketStateParams} /></div>}

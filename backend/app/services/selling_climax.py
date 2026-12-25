@@ -11,6 +11,8 @@
 문구: "투매 소진 · 거래량 평소의 5.3배". 평소 = 전날까지 이어진 장대음봉 묶음이 시작되기 전 AVG_VOLUME_DAYS일의 평균 거래량,
 배수 = 오늘 거래량 / 평소. 그 기간이 안 채워지면(또는 평균이 0이면) 배수를 빼고 "투매 소진"만 쓴다. 배수는 표시용이고 조건이 아니다.
 
+무효선(Signal.invalid_below, invalidation.py): 전날과 오늘 저가 중 낮은 쪽.
+
 같은 날 매물소진 롱(exhaustion.py)이 있으면 패널에서는 투매 소진만 남긴다(prefer_climax). 매물소진 규칙 자체는 그대로다.
 당일에만 내는 신호이고, 그날 마감까지의 값만 쓴다(미래 참조 없음). 숫자는 모두 검증 전 시작값이다.
 """
@@ -40,8 +42,8 @@ def _volume_multiple(volume: list, big_bear: list, i: int) -> float | None:
 
 
 def compute_selling_climax_signals(df: pd.DataFrame) -> dict:
-    """df: open/close/volume 컬럼(오름차순). 반환: {row_index: [Signal(...)]} - 신호가 있는 날만 담는다."""
-    op, cl, volume = df["open"].tolist(), df["close"].tolist(), df["volume"].tolist()
+    """df: open/low/close/volume 컬럼(오름차순). 반환: {row_index: [Signal(...)]} - 신호가 있는 날만 담는다."""
+    op, low, cl, volume = (df[col].tolist() for col in ("open", "low", "close", "volume"))
     body = [abs(c - o) / o * 100 for o, c in zip(op, cl, strict=True)]
     big_bear = [c < o and b >= BIG_BEAR_MIN_PCT for o, c, b in zip(op, cl, body, strict=True)]
     signals = {}
@@ -54,7 +56,7 @@ def compute_selling_climax_signals(df: pd.DataFrame) -> dict:
             continue
         multiple = _volume_multiple(volume, big_bear, i)
         text = SIGNAL_TEXT if multiple is None else f"{SIGNAL_TEXT} · 거래량 평소의 {multiple:.1f}배"
-        signals[i] = [Signal(text, "long")]
+        signals[i] = [Signal(text, "long", invalid_below=min(low[i - 1], low[i]))]
     return signals
 
 
