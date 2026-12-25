@@ -48,11 +48,15 @@
   cursor: pointer;
 }
 
+/* 자리가 좁으면 "롱 0"은 붙어 있고 괄호만 통째로 다음 줄로 내려간다 */
+.number { white-space: nowrap; }
+
 .note {
+  display: inline-block;
   font-size: 0.75rem;
   font-weight: 400;
   color: var(--muted-color);
-  white-space: nowrap;
+  word-break: keep-all;
 }
 
 .count:focus-visible {

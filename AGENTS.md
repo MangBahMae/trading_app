@@ -25,7 +25,7 @@ cd frontend && npx vite --port 5173
 
 # 테스트
 cd backend && .venv/Scripts/python -m pytest tests -q        # 네트워크/캐시/실제 DB 없이 모두 통과해야 한다
-cd frontend && npx tsc --noEmit -p . && npx vitest run && npm run build   # 모두 통과해야 한다
+cd frontend && npx tsc -b && npx vitest run && npm run build   # 모두 통과해야 한다
 ```
 - 백엔드 venv는 `backend/.venv`(Windows: `.venv/Scripts/python`). Windows + Git Bash 환경이다(경로는 슬래시, `/dev/null`).
 - 프런트 통합 테스트(`SignalScanner.test.tsx`)는 **:8000에 떠 있는 백엔드**를 실제로 호출한다(`fileParallelism: false`). 테스트 전에 백엔드를 켜 둘 것.
@@ -62,15 +62,15 @@ cd frontend && npx tsc --noEmit -p . && npx vitest run && npm run build   # 모�
 - **투매 소진**(`selling_climax.py`, 패널 전용): 전날 장대음봉(3.5%) + 오늘 몸통 70% 이하 + 거래량 80% 이상이면 롱. 거래량 배수는 문구일 뿐 조건이 아니다. 같은 날 매물소진 롱은 패널에서 뺀다.
 - **급락 저점 재방문**(`crash_retest.py`, 패널 전용, `docs/signal-redesign-spec.md` 2-5c): 앞 20봉 최고가에서 20% 넘게 떨어진 최저가 캔들(급락 저점)의 꼬리 끝~몸통 아래에 4~75봉 뒤 다시 닿고, 종가가 그 저점 이상이며 양봉이거나 도지류면 롱. 닿을 때마다 내고 다른 롱과 겹쳐도 둘 다 둔다. 결과는 `tests/test_crash_retest.py`에 넣어 둔 기준 코드와 똑같아야 한다.
   개수에 센 날만 `crash_low_by_date`로 저점 구간을 내려주고, 차트는 고른 날짜의 것만 흐린 회색 띠로 그린다(`CrashZonePrimitive.ts`). 주봉 응답 스키마에는 이 필드가 없다.
-- **무효선**(`invalidation.py`, 패널/차트 표시 전용, `docs/signal-redesign-spec.md` 2-5d): 개수에 센 투매 소진과 급락 저점 재방문에만 붙는다. 가격은 신호를 만드는 모듈이 `Signal.invalid_below`에 넣고, 위험 단계로 막히면 지운다. 신호 다음 날부터 20봉 안에 종가가 처음으로 이 가격보다 낮게 마감한 날이 무효된 날이다. 숏 신호가 아니라서 개수·막힘·위험 단계에 넣지 않는다.
+- **무효선**(`invalidation.py`, 패널/차트 표시 전용, `docs/signal-redesign-spec.md` 2-5d): 개수에 센 투매 소진과 급락 저점 재방문에만 붙는다. 가격은 신호를 만드는 모듈이 `Signal.invalid_below`에 넣고, 위험 단계로 막히면 지운다. 신호 다음 날부터 20봉 안에 종가가 처음으로 이 가격보다 낮게 마감한 날이 무효된 날이다. 숏 신호가 아니라서 개수·버튼 괄호 숫자·위험 단계에 넣지 않는다.
   패널 문구(`signals[].invalidation`, `invalidated_by_date`)는 그날 마감까지의 값만 쓰고, 이후 캔들을 보는 것은 차트용 `invalidation_lines_by_date`뿐이다. 차트는 고른 날짜의 것만 노란 점선과 ✕로 그린다(`InvalidationPrimitive.ts`). 주봉 응답 스키마에는 이 필드들이 없다.
 - **추세와 위험 단계**(`trend_risk.py`, 패널 전용, `docs/signal-redesign-spec.md` 2-6/2-7): 정배열/역배열은 신호가 아니라 `trend_by_date` 값. 롱은 역배열 / 장대음봉(2봉) / 지지 붕괴(2봉, 되찾으면 해제) 충족 개수로 주의·위험·금지(숏은 반대).
   위험(2개)은 도지류·장악형, 금지(3개)는 투매 소진 외 전부를 참고로 바꿔 개수에서 뺀다. 세는 신호의 문구는 그대로 두고 `signals[].risk`, `risk_by_date`로 내려준다. 주봉 응답 스키마에는 이 필드가 없다.
 - **골든·데드크로스**(`ema_cross.py`, 패널/차트 표시 전용, `docs/signal-redesign-spec.md` 2-6b): EMA20/50, 50/200의 발생(그날 하루)과 예고(다음 날 종가가 얼마면 크로스가 나는지 - 오늘 종가에서 5% 이내이거나 이미 지났을 때).
   `ema_cross_by_date`로 내려주고 롱/숏 개수와 위험 단계에 넣지 않는다. 주봉 응답 스키마에는 이 필드가 없다. 차트에는 고른 날짜의 예고만 필요 종가 높이에 오른쪽 5칸짜리 점선으로 긋는다(`CrossNoticePrimitive.ts`).
-- **더블바텀·더블탑**(`double_pattern.py`, 패널/차트 표시 전용, `docs/signal-redesign-spec.md` 2-7b): 신호가 아니라 `double_pattern_by_date`(근거 문구)와 `double_pattern_lines`(차트의 W/M 선: 완성된 것 전부 + 최신 날짜에 만드는 중인 것)로 내려주고 개수에 넣지 않는다. 결과는 기준 코드(`tests/double_pattern_reference.py`, 수정 금지)와 똑같아야 한다. 선은 일봉에만 그리고, 기간 바의 "패턴 켜짐/꺼짐" 버튼(브라우저에 저장)으로 끈다. 꺼 둔 엔진의 `double_top.py`, `chart_structure.py`와는 별개다.
+- **더블바텀·더블탑**(`double_pattern.py`, 패널/차트 표시 전용, `docs/signal-redesign-spec.md` 2-7b): 신호가 아니라 `double_pattern_by_date`(근거 문구)와 `double_pattern_lines`(차트의 W/M 선: 완성된 것 전부 + 최신 날짜에 만드는 중인 것)로 내려주고 롱/숏 개수에 넣지 않는다(버튼 괄호 숫자에는 1로 들어간다). 결과는 기준 코드(`tests/double_pattern_reference.py`, 수정 금지)와 똑같아야 한다. 선은 일봉에만 그리고, 기간 바의 "패턴 켜짐/꺼짐" 버튼(브라우저에 저장)으로 끈다. 꺼 둔 엔진의 `double_top.py`, `chart_structure.py`와는 별개다.
 - **주봉**(`weekly_*.py`, `docs/weekly_signals.md`): 반전 캔들/장악형/매물소진/EMA20·50·200 터치, 주봉 전용 상수. 선/존은 일봉에서 그린 것을 **표시만**(주봉 신호엔 안 씀, 1W에서 그리기/편집/삭제 불가). 날짜는 그 날이 들어 있는 주봉 캔들에 맞춰 그린다(`timeAxis.ts`).
-- **일봉 신호 패널**(`DailySignalPanel.tsx`, `docs/signal-redesign-spec.md` 2-8): `현재 추세`(그 아래 골든/데드크로스나 무효된 신호가 있는 날만 한 줄씩)와 `롱 n · 숏 n`만 보이고, 누른 쪽의 근거만 펼친다(다른 날짜를 골라도 펼친 쪽 유지, 새로고침하면 접힘). 위험·금지로 빠진 신호가 있으면 버튼에 `숏 0 (막힘 2)`처럼 붙인다(더블 패턴·급등락으로 빠진 장악형은 안 셈). 금지 단계에서도 센 신호(투매 소진)가 있으면 `롱 1 (금지 중)`, 막힌 것도 있으면 `롱 1 (금지 중 · 막힘 1)`로 합치고, 근거 끝에 `(롱 금지 중에 뜬 신호)`를 화면에서만 붙인다. 무효선이 있는 신호는 근거 아래에 한 줄 더 보인다. 서버에서 꺼 둔 실험 기능은 패널에 아무것도 안 그린다. 주봉은 옛 `SignalPanel.tsx`를 쓴다.
+- **일봉 신호 패널**(`DailySignalPanel.tsx`, `docs/signal-redesign-spec.md` 2-8): `현재 추세`(그 아래 골든/데드크로스나 무효된 신호가 있는 날만 한 줄씩)와 `롱 n · 숏 n`만 보이고, 누른 쪽의 근거만 펼친다(다른 날짜를 골라도 펼친 쪽 유지, 새로고침하면 접힘). 개수에 안 센 내용은 버튼 괄호에 이름 없이 숫자 하나로 붙인다: `숏 1 (2)`. 숫자는 펼쳤을 때 "개수에서 뺀 신호" 목록의 개수(급등락으로 빠진 장악형도 셈)에, 더블 패턴 문구가 있으면 1을 더한 값이다("패턴 꺼짐"이어도 셈). 0이면 괄호가 없다. `금지 중`은 금지 단계에서도 센 신호(투매 소진)가 있을 때만 붙고(`롱 1 (금지 중)`, 안 센 것도 있으면 `롱 1 (금지 중 · 1)`), 근거 끝에 `(롱 금지 중에 뜬 신호)`를 화면에서만 붙인다. 무효선이 있는 신호는 근거 아래에 한 줄 더 보인다. 서버에서 꺼 둔 실험 기능은 패널에 아무것도 안 그린다. 주봉은 옛 `SignalPanel.tsx`를 쓴다.
 - 화면: 상단 바 `1D / 1W`, 왼쪽 도구 막대, 차트 위 범례(OHLC + 지표 토글), 아래 기간 바(기본 6M, 고른 기간이 폰에서도 다 보이게 맞춘다), 오른쪽 신호 패널.
 - **폰 배치**(너비 480px 이하, 일봉/주봉 공통, CSS만): 상단 바는 두 줄(데이터 범위 숨김), 범례는 차트 위 별도 두 줄.
 
