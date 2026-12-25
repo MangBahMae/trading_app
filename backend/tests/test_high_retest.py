@@ -148,7 +148,7 @@ def test_no_new_answers_after_the_frozen_daily_data(extended_response, frozen_re
     assert shown(extended_response) == shown(frozen_response)
 
 
-def test_forbidden_shorts_are_not_counted_and_have_no_band(frozen_daily_data, snapshot_lines, frozen_response):
+def test_forbidden_shorts_are_not_counted_and_have_no_band_or_invalidation_line(frozen_daily_data, snapshot_lines, frozen_response):
     """09-20은 위험(정배열·장대양봉)이라 센다. 이틀 전(09-18) 위로 뚫린 수평선을 하나 더 그으면 금지가 되어 막힌다."""
     broken_line = {**next(line for line in snapshot_lines if line["line_type"] == "horizontal"), "id": 9100, "price1": 78000.0}
     blocked = golden_support.daily_response(lines=[*snapshot_lines, broken_line])
@@ -156,6 +156,8 @@ def test_forbidden_shorts_are_not_counted_and_have_no_band(frozen_daily_data, sn
     signal = shown(blocked)["2026-09-20"]
     assert (signal["direction"], signal["text"]) == ("reference", "직전 고점 재방문 · 고점 82,300 - 숏 금지 (정배열·장대양봉·저항 돌파)")
     assert "2026-09-20" in frozen_response["prior_high_by_date"] and "2026-09-20" not in blocked["prior_high_by_date"]
+    assert signal["invalidation"] is None and "2026-09-20" not in blocked["invalidation_lines_by_date"]
+    assert "2026-09-21" in frozen_response["invalidated_by_date"] and "2026-09-21" not in blocked["invalidated_by_date"]
 
 
 # --- 차트의 고점 구간 띠

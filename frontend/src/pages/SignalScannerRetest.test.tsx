@@ -8,6 +8,7 @@ import type { DashboardResponse, InvalidationLine, RetestZone, Timeframe } from 
 const crash: RetestZone = { date: "2026-06-05", low: 59130.91, top: 61000 };
 const peak: RetestZone = { date: "2026-06-01", low: 86620, top: 87395.67 };
 const line: InvalidationLine = { price: 59130.91, end: "2026-06-11", broken: true };
+const shortLine: InvalidationLine = { price: 87395.67, end: "2026-06-11", broken: false };
 const broken = "06-10 급락 저점 재방문 무효 · 59,131 아래로 마감";
 
 function response(timeframe: Timeframe): DashboardResponse {
@@ -18,7 +19,7 @@ function response(timeframe: Timeframe): DashboardResponse {
     date_range: { min: dates[0], max: dates[2] }, signals: {}, manual_lines: [], divergence_markers: [],
     ...(timeframe === "1D" && {
       crash_low_by_date: { "2026-06-10": crash }, prior_high_by_date: { "2026-06-09": peak, "2026-06-10": peak },
-      invalidation_lines_by_date: { "2026-06-10": [line] },
+      invalidation_lines_by_date: { "2026-06-09": [shortLine], "2026-06-10": [line, shortLine] },
       invalidated_by_date: { "2026-06-11": [broken] },
     }),
   };
@@ -47,9 +48,9 @@ it("고른 날짜의 재방문 구간과 무효선만 차트에, 무효된 날�
   expect(chart()).toEqual(none);                    // 처음엔 최신 날짜 - 신호는 없고, 앞의 신호가 무효된 날이다
   expect(screen.getByText(broken)).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "2026-06-09 선택" }));
-  expect(chart()).toEqual({ retestZones: [peak], invalidationLines: [] });
+  expect(chart()).toEqual({ retestZones: [peak], invalidationLines: [shortLine] });
   await user.click(screen.getByRole("button", { name: "2026-06-10 선택" }));
-  expect(chart()).toEqual({ retestZones: [crash, peak], invalidationLines: [line] });
+  expect(chart()).toEqual({ retestZones: [crash, peak], invalidationLines: [line, shortLine] });
   expect(screen.queryByText(broken)).toBeNull();
 
   await user.click(screen.getByRole("radio", { name: "1W" }));

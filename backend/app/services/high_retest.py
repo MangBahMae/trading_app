@@ -16,6 +16,7 @@
 급락 저점 재방문(crash_retest.py)을 그대로 뒤집은 것이 아니다: 상승 폭 조건이 없고, 되밀림 조건이 있고, 음봉만 본다.
 
 문구: "직전 고점 재방문 · 고점 87,396". 위험 단계는 선·존과 같다(trend_risk.OTHER: 위험이면 세고 금지면 뺀다).
+무효선(Signal.invalid_above, invalidation.py): 직전 고점과 오늘 고가 중 높은 쪽.
 같은 날 다른 숏이 있어도 둘 다 둔다. 그날 마감까지의 값만 쓴다(미래 참조 없음). 숫자는 모두 검증 전 시작값이다.
 """
 import pandas as pd
@@ -48,7 +49,10 @@ def find_high_retests(df: pd.DataFrame) -> dict[int, int]:
 def retest_signals(df: pd.DataFrame, retests: dict[int, int]) -> dict:
     """retests: find_high_retests()의 결과. 반환: {row_index: [Signal(...)]}"""
     high = df["high"].tolist()
-    return {i: [Signal(f"{SIGNAL_TEXT} · 고점 {high[peak]:,.0f}", "short")] for i, peak in retests.items()}
+    return {
+        i: [Signal(f"{SIGNAL_TEXT} · 고점 {high[peak]:,.0f}", "short", invalid_above=max(high[peak], high[i]))]
+        for i, peak in retests.items()
+    }
 
 
 def high_zone(df: pd.DataFrame, peak: int) -> dict:

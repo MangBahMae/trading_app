@@ -98,7 +98,7 @@ export interface SignalItem {
   next_bar?: boolean | null;
   // 일봉만: 위험 단계와 원래 방향(side). 위험/금지로 빠져 reference가 된 신호에도 남는다. 원래부터 참고인 신호는 null.
   risk?: (RiskInfo & { side: Direction }) | null;
-  // 일봉만: 개수에 센 투매 소진/급락 저점 재방문의 무효선 문구 ("62,006 아래로 마감하면 무효")
+  // 일봉만: 개수에 센 투매 소진/급락 저점·직전 고점 재방문의 무효선 문구 ("62,006 아래로 마감하면 무효", 숏은 "87,396 위로 마감하면 무효")
   invalidation?: string | null;
 }
 

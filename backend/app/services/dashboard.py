@@ -119,7 +119,7 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
             item for group, kind in signal_groups
             for item in trend_risk.apply_risk(group.get(i, []), day_risk, kind)
         ]
-        with_invalidation += [(i, s) for s, _side in day_all if s.invalid_below is not None]
+        with_invalidation += [(i, s) for s, _side in day_all if invalidation.boundary(s) is not None]
         if day_all:
             signals_by_date[date] = [
                 {

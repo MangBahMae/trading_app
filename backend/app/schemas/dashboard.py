@@ -82,7 +82,7 @@ class SignalRisk(RiskInfo):
 
 class DailySignalItem(SignalItem):
     risk: SignalRisk | None = None                       # 원래부터 참고인 신호는 None
-    invalidation: str | None = None                      # 무효선 문구 - 개수에 센 투매 소진/급락 저점 재방문만
+    invalidation: str | None = None                      # 무효선 문구 - 개수에 센 투매 소진/급락 저점·직전 고점 재방문만
 
 
 class DailyRisk(BaseModel):

@@ -13,7 +13,7 @@ interface Props {
   signals: SignalItem[];
   trend?: TrendName;
   emaCrosses?: EmaCross[];   // 골든/데드크로스 발생과 예고 - 개수와 위험 단계에 안 들어간다
-  invalidated?: string[];    // 이날 무효선이 깨진 롱 신호의 문구 - 숏 신호가 아니고, 개수와 위험 단계에 안 들어간다
+  invalidated?: string[];    // 이날 무효선이 깨진 신호의 문구 - 반대 방향 신호가 아니고, 개수와 위험 단계에 안 들어간다
   risk?: Record<Direction, RiskInfo>;
   doublePattern?: Partial<Record<Direction, string>>;   // 더블바텀(롱)/더블탑(숏) 문구 - 롱/숏 개수에 안 들어가고, 버튼 괄호의 숫자에 1로 들어간다
   marketState?: MarketStateRow | null;
