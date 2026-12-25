@@ -152,11 +152,12 @@ export interface EmaCross {
   text: string;
 }
 
-// 급락 저점 재방문 신호가 가리키는 급락 저점 캔들과 저점 구간 (일봉만, 차트의 회색 띠)
-export interface CrashLow {
+// 재방문 신호가 가리키는 캔들과 가격 구간 (일봉만, 차트의 회색 띠)
+// 급락 저점은 꼬리 끝(low)~몸통 아래(top), 직전 고점은 몸통 위(low)~꼬리 끝(top)
+export interface RetestZone {
   date: string;
-  low: number;   // 꼬리 끝
-  top: number;   // 몸통 아래
+  low: number;
+  top: number;
 }
 
 // 고른 날짜의 신호에 붙은 무효선 (일봉만, 표시 전용 - 신호 개수와 위험 단계에 안 들어간다)
@@ -175,7 +176,8 @@ export interface DashboardResponse {
   double_pattern_by_date?: Record<string, Partial<Record<Direction, string>>>;   // 일봉만: 표시 문구(개수 제외)
   double_pattern_lines?: DoublePatternLine[];                   // 일봉만
   ema_cross_by_date?: Record<string, EmaCross[]>;               // 일봉만: 표시할 것이 있는 날만
-  crash_low_by_date?: Record<string, CrashLow>;                 // 일봉만: 급락 저점 재방문을 개수에 센 날만
+  crash_low_by_date?: Record<string, RetestZone>;               // 일봉만: 급락 저점 재방문을 개수에 센 날만
+  prior_high_by_date?: Record<string, RetestZone>;              // 일봉만: 직전 고점 재방문을 개수에 센 날만
   invalidated_by_date?: Record<string, string[]>;               // 일봉만: 무효된 날의 문구
   invalidation_lines_by_date?: Record<string, InvalidationLine[]>;   // 일봉만: 신호 날짜별 차트 선
   divergence_markers: DivergenceMarker[];
