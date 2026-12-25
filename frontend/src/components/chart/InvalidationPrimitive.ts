@@ -2,9 +2,8 @@ import type {
   ISeriesPrimitive, ISeriesPrimitivePaneRenderer, ISeriesPrimitivePaneView, SeriesAttachedParameter, Time,
 } from "lightweight-charts";
 import type { InvalidationLine } from "../../types";
-import { halfBarWidth } from "./chartLogic";
 import { THEME } from "./chartTheme";
-import type { TimeAxis } from "./timeAxis";
+import { addDays, type TimeAxis } from "./timeAxis";
 
 type DrawTarget = Parameters<ISeriesPrimitivePaneRenderer["draw"]>[0];
 
@@ -12,8 +11,10 @@ const LINE_WIDTH = 1.5;
 const LINE_DASH = [4, 3];
 const CROSS_WIDTH = 2;
 const CROSS_HALF_PX = 5;   // ✕ 크기의 절반
+const MIN_BARS = 5;        // 안 깨진 선의 최소 길이(칸) - 크로스 예고선과 같다
 
 // 고른 날짜의 무효선 - 신호 캔들부터 무효된 날(없으면 마지막으로 본 날)까지 노란 점선, 무효된 날에는 ✕.
+// 최근 신호라 뒤에 캔들이 모자라면 안 깨진 선만 오른쪽 빈 공간까지 늘려 최소 MIN_BARS칸으로 보인다.
 // 보기용이라 글자가 없고 누를 수도 없다. 좌표는 그릴 때마다 차트에서 구하므로 줌/스크롤을 따라간다.
 export class InvalidationPrimitive implements ISeriesPrimitive<Time> {
   private attachment: SeriesAttachedParameter<Time> | null = null;
@@ -50,21 +51,22 @@ export class InvalidationPrimitive implements ISeriesPrimitive<Time> {
     if (!attachment || !axis || date === null || this.lines.length === 0) return;
     const start = axis.dateToX(date);
     if (start === null) return;
+    const minEndDate = addDays(date, MIN_BARS * axis.stepDays);
+    const minEnd = minEndDate === null ? null : axis.dateToX(minEndDate);
 
     target.useMediaCoordinateSpace(({ context: ctx }) => {
       ctx.save();
       ctx.strokeStyle = THEME.invalidation;
       for (const line of this.lines) {
-        const end = axis.dateToX(line.end);
+        const lineEnd = axis.dateToX(line.end);
         const y = attachment.series.priceToCoordinate(line.price);
-        if (end === null || y === null) continue;
-        // 마지막 캔들에 난 신호는 아직 이어질 캔들이 없다 - 그 캔들 한 칸 너비로 보이게 한다
-        const half = line.end === date ? halfBarWidth(date, axis.stepDays, axis.dateToX) : 0;
+        if (lineEnd === null || y === null) continue;
+        const end = line.broken || minEnd === null ? lineEnd : Math.max(lineEnd, minEnd);
         ctx.lineWidth = LINE_WIDTH;
         ctx.setLineDash(LINE_DASH);
         ctx.beginPath();
-        ctx.moveTo(start - half, y);
-        ctx.lineTo(end + half, y);
+        ctx.moveTo(start, y);
+        ctx.lineTo(end, y);
         ctx.stroke();
         if (!line.broken) continue;
         ctx.lineWidth = CROSS_WIDTH;
