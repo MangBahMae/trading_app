@@ -11,15 +11,15 @@ import {
   type SeriesMarker,
   type Time,
 } from "lightweight-charts";
-import type { CrashLow, DivergenceMarker, DoublePatternLine, DrawMode, EmaCross, InvalidationLine, ManualLine, MarketStateBlock } from "../../types";
+import type { DivergenceMarker, DoublePatternLine, DrawMode, EmaCross, InvalidationLine, ManualLine, MarketStateBlock, RetestZone } from "../../types";
 import type { Bar } from "./chartLogic";
 import { THEME } from "./chartTheme";
 import { ZonePrimitive } from "./ZonePrimitive";
 import { MarketStatePrimitive } from "./MarketStatePrimitive";
 import { DoublePatternPrimitive } from "./DoublePatternPrimitive";
 import { CrossNoticePrimitive } from "./CrossNoticePrimitive";
-import { CrashZonePrimitive } from "./CrashZonePrimitive";
 import { InvalidationPrimitive } from "./InvalidationPrimitive";
+import { RetestZonePrimitive } from "./RetestZonePrimitive";
 import { StructurePrimitive } from "./StructurePrimitive";
 import { currentStructure, focusStructure, STRUCTURE_NAMES, STRUCTURE_STAGES, type StructureSnapshot } from "./structureOverlay";
 import structureStyles from "./StructureOverlay.module.css";
@@ -122,7 +122,7 @@ interface TvChartProps {
   marketStateBlocks: MarketStateBlock[];
   doublePatternLines: DoublePatternLine[];
   emaCrosses: EmaCross[];   // 고른 날짜(selectedDate)의 골든/데드크로스 - 예고만 필요 종가에 짧은 점선으로 그린다
-  crashLow: CrashLow | null;   // 고른 날짜의 급락 저점 재방문이 가리키는 저점 구간 - 회색 띠
+  retestZones: RetestZone[];   // 고른 날짜의 재방문 신호가 가리키는 급락 저점/직전 고점 구간 - 회색 띠
   invalidationLines: InvalidationLine[];   // 고른 날짜의 신호에 붙은 무효선 - 노란 점선, 무효된 날에 ✕
   structureOverlay?: StructureSnapshot | null;
   showStructureNeckline?: boolean;
@@ -158,7 +158,7 @@ interface TvChartProps {
 export default function TvChart({
   bars, fitRequest = 0, selectedDate, height, emaSeries, rsiSeries, divergenceMarkers,
   structureOverlay, showStructureNeckline = true,
-  divMarkerColors, marketStateBlocks, doublePatternLines, emaCrosses, crashLow, invalidationLines, drawMode, readOnly = false, barStepDays = 1, lines, onSelectDate, onAddHorizontalLine, onAddTrendLine, onAddZone,
+  divMarkerColors, marketStateBlocks, doublePatternLines, emaCrosses, retestZones, invalidationLines, drawMode, readOnly = false, barStepDays = 1, lines, onSelectDate, onAddHorizontalLine, onAddTrendLine, onAddZone,
   onFinishDrawing, onDeleteLine, onUpdateZone, onUpdateTrend, onCrosshairDate,
 }: TvChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -192,7 +192,7 @@ export default function TvChart({
   const marketStateRef = useRef<MarketStatePrimitive | null>(null);
   const doublePatternRef = useRef<DoublePatternPrimitive | null>(null);
   const crossNoticeRef = useRef<CrossNoticePrimitive | null>(null);
-  const crashZoneRef = useRef<CrashZonePrimitive | null>(null);
+  const retestZoneRef = useRef<RetestZonePrimitive | null>(null);
   const invalidationRef = useRef<InvalidationPrimitive | null>(null);
   const barIndexRef = useRef<BarIndex>(makeBarIndex([]));
   const readOnlyRef = useRef(readOnly);
@@ -334,10 +334,10 @@ export default function TvChart({
     candleSeries.attachPrimitive(crossNotice);
     crossNoticeRef.current = crossNotice;
 
-    // 급락 저점 띠와 무효선 - 위와 같은 방식.
-    const crashZone = new CrashZonePrimitive();
-    candleSeries.attachPrimitive(crashZone);
-    crashZoneRef.current = crashZone;
+    // 재방문 구간 띠와 무효선 - 위와 같은 방식.
+    const retestZone = new RetestZonePrimitive();
+    candleSeries.attachPrimitive(retestZone);
+    retestZoneRef.current = retestZone;
     const invalidation = new InvalidationPrimitive();
     candleSeries.attachPrimitive(invalidation);
     invalidationRef.current = invalidation;
@@ -748,7 +748,7 @@ export default function TvChart({
       marketStateRef.current = null;
       doublePatternRef.current = null;
       crossNoticeRef.current = null;
-      crashZoneRef.current = null;
+      retestZoneRef.current = null;
       invalidationRef.current = null;
       chart.remove();
       chartRef.current = null;
@@ -791,7 +791,7 @@ export default function TvChart({
     marketStateRef.current?.setData(marketStateBlocks, axis);
     doublePatternRef.current?.setData(doublePatternLines, axis);
     crossNoticeRef.current?.setData(selectedDate, emaCrosses, axis);
-    crashZoneRef.current?.setData(selectedDate, crashLow, axis);
+    retestZoneRef.current?.setData(selectedDate, retestZones, axis);
     invalidationRef.current?.setData(selectedDate, invalidationLines, axis);
 
     if (bars.length > 0) {
@@ -960,7 +960,7 @@ export default function TvChart({
       fitPeriod(chart, bars.length);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bars, selectedDate, emaSeries, rsiSeries, divergenceMarkers, divMarkerColors, marketStateBlocks, doublePatternLines, emaCrosses, crashLow, invalidationLines, drawMode, readOnly, barStepDays, lines, selectedLineId]);
+  }, [bars, selectedDate, emaSeries, rsiSeries, divergenceMarkers, divMarkerColors, marketStateBlocks, doublePatternLines, emaCrosses, retestZones, invalidationLines, drawMode, readOnly, barStepDays, lines, selectedLineId]);
 
   // 선택 사건/넥라인만 바꾸면 캔들·수동 도형은 그대로 두고 이 프리미티브만 교체한다.
   useEffect(() => {

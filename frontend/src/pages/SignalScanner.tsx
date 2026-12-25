@@ -292,6 +292,11 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
     () => (selectedDate && data ? data.signals[selectedDate] ?? [] : []),
     [data, selectedDate],
   );
+  // 고른 날짜의 재방문 신호가 가리키는 구간(차트의 회색 띠). 주봉 응답에는 없다
+  const retestZones = useMemo(() => {
+    if (!selectedDate || !data) return [];
+    return [data.crash_low_by_date?.[selectedDate], data.prior_high_by_date?.[selectedDate]].filter((zone) => zone !== undefined);
+  }, [data, selectedDate]);
 
   const handleAddHorizontal = (price: number) => {
     addHorizontalLine(price).then(() => loadDashboard(false, "1D"));
@@ -456,9 +461,8 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
               marketStateBlocks,
               doublePatternLines: (timeframe === "1D" && showPatterns && data.double_pattern_lines) || NO_PATTERNS,
               emaCrosses,
-              // 아래 둘도 주봉 응답에는 없다
-              crashLow: (selectedDate && data.crash_low_by_date?.[selectedDate]) || null,
-              invalidationLines: (selectedDate && data.invalidation_lines_by_date?.[selectedDate]) || NO_INVALIDATION,
+              retestZones,
+              invalidationLines: (selectedDate && data.invalidation_lines_by_date?.[selectedDate]) || NO_INVALIDATION,   // 주봉 응답에는 없다
               structureOverlay: displayed && selectedDate ? { asOf: selectedDate, item: displayed } : null,
               showStructureNeckline: showNeckline,
               drawMode,

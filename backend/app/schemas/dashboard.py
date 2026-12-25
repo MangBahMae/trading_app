@@ -82,7 +82,7 @@ class SignalRisk(RiskInfo):
 
 class DailySignalItem(SignalItem):
     risk: SignalRisk | None = None                       # 원래부터 참고인 신호는 None
-    invalidation: str | None = None                      # 무효선 문구 - 개수에 센 투매 소진/급락 저점 재방문만
+    invalidation: str | None = None                      # 무효선 문구 - 개수에 센 투매 소진/급락 저점·직전 고점 재방문만
 
 
 class DailyRisk(BaseModel):
@@ -113,11 +113,12 @@ class EmaCross(BaseModel):
     text: str
 
 
-class CrashLow(BaseModel):
-    """급락 저점 재방문 신호가 가리키는 급락 저점 캔들의 저점 구간 - 차트의 회색 띠."""
-    date: str                                            # 급락 저점 캔들
-    low: float                                           # 꼬리 끝
-    top: float                                           # 몸통 아래
+class RetestZone(BaseModel):
+    """재방문 신호가 가리키는 캔들의 가격 구간 - 차트의 회색 띠.
+    급락 저점은 꼬리 끝(low)~몸통 아래(top), 직전 고점은 몸통 위(low)~꼬리 끝(top)."""
+    date: str                                            # 급락 저점 / 직전 고점 캔들
+    low: float
+    top: float
 
 
 class InvalidationLine(BaseModel):
@@ -134,7 +135,8 @@ class DailyDashboardResponse(DashboardResponse):
     double_pattern_by_date: dict[str, dict[Literal["long", "short"], str]]   # 표시 문구 - 신호 개수와 무관
     double_pattern_lines: list[DoublePatternLine]
     ema_cross_by_date: dict[str, list[EmaCross]]         # 표시할 것이 있는 날만
-    crash_low_by_date: dict[str, CrashLow]               # 급락 저점 재방문을 개수에 센 날만
+    crash_low_by_date: dict[str, RetestZone]             # 급락 저점 재방문을 개수에 센 날만
+    prior_high_by_date: dict[str, RetestZone]            # 직전 고점 재방문을 개수에 센 날만
     invalidated_by_date: dict[str, list[str]]            # 무효된 날의 문구 - 그날 마감까지의 값만 쓴다
     invalidation_lines_by_date: dict[str, list[InvalidationLine]]   # 신호 날짜별 차트 선
 

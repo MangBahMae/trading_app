@@ -55,13 +55,14 @@
     "존 #~# 지지": 7,
     "존 #~# 지지 중": 12,
     "존 #~# 하향 이탈": 2,
+    "직전 고점 재방문 · 고점 #": 39,
     "추세선 (#-#-# # → #-#-# #) 지지": 1,
     "투매 소진 · 거래량 평소의 #배": 39
   },
   "by_direction": {
     "long": 364,
     "reference": 110,
-    "short": 361
+    "short": 400
   },
   "candles": 1762,
   "first_date": "2022-01-01",
@@ -75,13 +76,13 @@
   ],
   "near_zone": {
     "false": 107,
-    "none": 727,
+    "none": 766,
     "true": 1
   },
   "next_bar_true": 0,
-  "signal_days": 645,
-  "signals_sha256": "4cc35cbaf556dd792b927f64b6dd7e8825c6482105cd279bf78eb2d6c2533a2c",
-  "signals_total": 835,
+  "signal_days": 675,
+  "signals_sha256": "44a634f8a3281ebdfcb69d25d7433f7603e0cea9c23b02e8bf19e70120f480ca",
+  "signals_total": 874,
   "zone_signals_by_ref": {
     "27": 6,
     "28": 24,

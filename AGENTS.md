@@ -61,8 +61,10 @@ cd frontend && npx tsc -b && npx vitest run && npm run build   # 모두 통과�
 - **장악형 상승**(`bullish_engulfing.py`, 패널 전용): `bearish_engulfing.py`를 뒤집은 롱. 3~4봉 급락 직후는 카운트 제외. 꺼 둔 엔진의 `daily_bullish_engulfing.py`와는 별개다.
 - **투매 소진**(`selling_climax.py`, 패널 전용): 전날 장대음봉(3.5%) + 오늘 몸통 70% 이하 + 거래량 80% 이상이면 롱. 거래량 배수는 문구일 뿐 조건이 아니다. 같은 날 매물소진 롱은 패널에서 뺀다.
 - **급락 저점 재방문**(`crash_retest.py`, 패널 전용, `docs/signal-redesign-spec.md` 2-5c): 앞 20봉 최고가에서 20% 넘게 떨어진 최저가 캔들(급락 저점)의 꼬리 끝~몸통 아래에 4~75봉 뒤 다시 닿고, 종가가 그 저점 이상이며 양봉이거나 도지류면 롱. 닿을 때마다 내고 다른 롱과 겹쳐도 둘 다 둔다. 결과는 `tests/test_crash_retest.py`에 넣어 둔 기준 코드와 똑같아야 한다.
-  개수에 센 날만 `crash_low_by_date`로 저점 구간을 내려주고, 차트는 고른 날짜의 것만 흐린 회색 띠로 그린다(`CrashZonePrimitive.ts`). 주봉 응답 스키마에는 이 필드가 없다.
-- **무효선**(`invalidation.py`, 패널/차트 표시 전용, `docs/signal-redesign-spec.md` 2-5d): 개수에 센 투매 소진과 급락 저점 재방문에만 붙는다. 가격은 신호를 만드는 모듈이 `Signal.invalid_below`에 넣고, 위험 단계로 막히면 지운다. 신호 다음 날부터 20봉 안에 종가가 처음으로 이 가격보다 낮게 마감한 날이 무효된 날이다. 숏 신호가 아니라서 개수·버튼 괄호 숫자·위험 단계에 넣지 않는다.
+  개수에 센 날만 `crash_low_by_date`로 저점 구간을 내려주고, 차트는 고른 날짜의 것만 흐린 회색 띠로 그린다(`RetestZonePrimitive.ts`). 주봉 응답 스키마에는 이 필드가 없다.
+- **직전 고점 재방문**(`high_retest.py`, 패널 전용, `docs/signal-redesign-spec.md` 2-5e): 앞 20봉과 오늘 중 고가가 가장 높은 캔들(직전 고점)에서 5% 이상 되밀린 뒤, 4~75봉 뒤에 그 몸통 위~꼬리 끝에 다시 닿고 종가가 그 고점 이하인 음봉이면 숏. 급락 저점 재방문을 그대로 뒤집은 것이 아니다(상승 폭 조건이 없고, 도지·망치 모양은 안 본다). 닿을 때마다 내고 다른 숏과 겹쳐도 둘 다 둔다. 결과는 `tests/test_high_retest.py`에 넣어 둔 기준 코드와 똑같아야 한다.
+  개수에 센 날만 `prior_high_by_date`로 고점 구간을 내려주고, 차트 띠는 급락 저점과 같은 코드로 그린다. 주봉 응답 스키마에는 이 필드가 없다.
+- **무효선**(`invalidation.py`, 패널/차트 표시 전용, `docs/signal-redesign-spec.md` 2-5d): 개수에 센 투매 소진·급락 저점 재방문 롱과 직전 고점 재방문 숏에만 붙는다. 가격은 신호를 만드는 모듈이 `Signal.invalid_below`(숏은 `invalid_above`)에 넣고, 위험 단계로 막히면 지운다. 신호 다음 날부터 20봉 안에 종가가 처음으로 이 가격보다 낮게(숏은 높게) 마감한 날이 무효된 날이다. 반대 방향 신호가 아니라서 개수·버튼 괄호 숫자·위험 단계에 넣지 않는다.
   패널 문구(`signals[].invalidation`, `invalidated_by_date`)는 그날 마감까지의 값만 쓰고, 이후 캔들을 보는 것은 차트용 `invalidation_lines_by_date`뿐이다. 차트는 고른 날짜의 것만 노란 점선과 ✕로 그린다(`InvalidationPrimitive.ts`). 주봉 응답 스키마에는 이 필드들이 없다.
 - **추세와 위험 단계**(`trend_risk.py`, 패널 전용, `docs/signal-redesign-spec.md` 2-6/2-7): 정배열/역배열은 신호가 아니라 `trend_by_date` 값. 롱은 역배열 / 장대음봉(2봉) / 지지 붕괴(2봉, 되찾으면 해제) 충족 개수로 주의·위험·금지(숏은 반대).
   위험(2개)은 도지류·장악형, 금지(3개)는 투매 소진 외 전부를 참고로 바꿔 개수에서 뺀다. 세는 신호의 문구는 그대로 두고 `signals[].risk`, `risk_by_date`로 내려준다. 주봉 응답 스키마에는 이 필드가 없다.
