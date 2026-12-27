@@ -126,12 +126,12 @@ def chart_line(price, end, broken):
 def test_frozen_daily_answers(frozen_response):
     shown = outcomes(frozen_response)
     assert Counter((name, shown[name, date]["broken"]) for name, date in shown) == {
-        (CLIMAX, True): 24, (CLIMAX, False): 15, (RETEST, True): 6, (RETEST, False): 19, (HIGH, True): 15, (HIGH, False): 24}
+        (CLIMAX, True): 24, (CLIMAX, False): 15, (RETEST, True): 6, (RETEST, False): 19, (HIGH, True): 31, (HIGH, False): 31}
     texts = frozen_response["invalidated_by_date"]
     assert texts["2026-06-30"] == [
         "06-10, 06-27 급락 저점 재방문 무효 · 59,131 아래로 마감", "06-29 급락 저점 재방문 무효 · 58,900 아래로 마감"]
     assert shown[CLIMAX, "2025-11-21"] == chart_line(80600.0, "2025-12-11", False)     # 20봉 안에 안 깨짐
-    # 무효된 날의 문구에는 무효된 신호 45개의 날짜가 한 번씩 나온다
+    # 무효된 날의 문구에는 무효된 신호 61개의 날짜가 한 번씩 나온다
     listed = []
     for date, day_texts in texts.items():
         for text in day_texts:
@@ -149,13 +149,15 @@ def test_frozen_daily_answers_for_shorts(frozen_response):
     assert candle["high"] > 69399.99 > candle["close"]                           # 꼬리만 올라간 날은 무효가 아니다
     assert shown["2024-07-27"] == chart_line(69399.99, "2024-08-16", False)
     texts = {date: [text for text in day if HIGH in text] for date, day in frozen_response["invalidated_by_date"].items()}
-    texts = {date: text for date, (text,) in ((date, day) for date, day in texts.items() if day)}      # 하루에 한 줄
-    assert list(texts) == ["2022-07-19", "2023-02-15", "2023-04-10", "2023-07-13", "2023-11-01",
-                           "2024-11-20", "2024-12-15", "2025-08-13", "2026-05-04", "2026-09-21"]
-    assert texts["2023-07-13"] == "07-04, 07-05 직전 고점 재방문 무효 · 31,432 위로 마감"
-    assert texts["2024-12-15"] == "12-05, 12-09, 12-12, 12-14 직전 고점 재방문 무효 · 104,088 위로 마감"
-    assert texts["2026-05-04"] == "05-03 직전 고점 재방문 무효 · 79,486 위로 마감"
-    assert texts["2026-09-21"] == "09-20 직전 고점 재방문 무효 · 82,300 위로 마감"
+    texts = {date: day for date, day in texts.items() if day}
+    assert list(texts) == ["2022-02-04", "2022-07-18", "2022-07-19", "2022-10-26", "2023-02-15", "2023-04-10", "2023-07-13",
+                           "2023-11-01", "2024-07-14", "2024-08-23", "2024-11-20", "2024-12-15", "2025-04-22", "2025-08-13",
+                           "2025-12-03", "2026-03-04", "2026-05-04", "2026-06-13", "2026-09-21"]
+    assert texts["2023-07-13"] == ["07-04, 07-05 직전 고점 재방문 무효 · 31,432 위로 마감"]
+    assert texts["2024-12-15"] == ["12-05, 12-09, 12-12, 12-14 직전 고점 재방문 무효 · 104,088 위로 마감"]
+    assert texts["2026-05-04"] == ["05-03 직전 고점 재방문 무효 · 79,486 위로 마감"]
+    assert texts["2026-06-13"] == ["06-11 직전 고점 재방문 무효 · 64,235 위로 마감", "06-12 직전 고점 재방문 무효 · 64,394 위로 마감"]
+    assert texts["2026-09-21"] == ["09-20 직전 고점 재방문 무효 · 82,300 위로 마감"]
 
 
 def test_only_counted_signals_have_a_price(frozen_response):
@@ -192,6 +194,7 @@ def test_not_a_signal_and_not_a_risk(extended_response):
     "2026-06-29", "2026-06-30",      # 무효되기 전날과 무효된 날
     "2024-12-14", "2024-12-15",      # 숏: 신호 날이자 무효되기 전날, 무효된 날
     "2026-05-03", "2026-05-04", "2026-10-05",
+    "2026-06-07", "2026-06-12",      # 급락 뒤 새 고점이 된 날, 그 고점의 재방문
 ])
 def test_no_future_reference(frozen_daily_data, frozen_response, last):
     cut = golden_support.daily_response(frozen_daily_data[frozen_daily_data["open_time"] <= pd.Timestamp(last, tz="UTC")])
