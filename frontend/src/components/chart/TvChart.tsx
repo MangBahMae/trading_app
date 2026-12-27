@@ -24,6 +24,8 @@ import { StructurePrimitive } from "./StructurePrimitive";
 import { currentStructure, focusStructure, STRUCTURE_NAMES, STRUCTURE_STAGES, type StructureSnapshot } from "./structureOverlay";
 import structureStyles from "./StructureOverlay.module.css";
 import { PreviewPrimitive } from "./PreviewPrimitive";
+import { MeasurePrimitive } from "./MeasurePrimitive";
+import { createMeasureTool, type MeasureTool } from "./measure";
 import { TrendLinePrimitive } from "./TrendLinePrimitive";
 import {
   buildCandleData, buildVolumeData, CORNER_CURSOR, cornerPoint, formatDateWithWeekday, HIT_TOLERANCE_PX,
@@ -165,6 +167,8 @@ export default function TvChart({
   const [selection, setSelection] = useState<Selection | null>(null);
   const selectedLineId = selection?.id ?? null;
   const previewRef = useRef<PreviewPrimitive | null>(null);
+  const measurePrimitiveRef = useRef<MeasurePrimitive | null>(null);
+  const measureRef = useRef<MeasureTool | null>(null);
   const linesRef = useRef<ManualLine[]>(lines);
   const selectionRef = useRef<Selection | null>(null);
   const [dragging, setDragging] = useState(false);          // 존 꼭지점 드래그 중(툴바 숨김)
@@ -347,6 +351,11 @@ export default function TvChart({
     candleSeries.attachPrimitive(preview);
     previewRef.current = preview;
 
+    // Shift + 클릭으로 재는 등락률 - 네모와 숫자.
+    const measurePrimitive = new MeasurePrimitive();
+    candleSeries.attachPrimitive(measurePrimitive);
+    measurePrimitiveRef.current = measurePrimitive;
+
     // 클릭 판정에 쓰는 좌표 변환(수평선/추세선/존 히트 테스트용).
     const hitCoords = () => {
       const axis = axisFor(chart, barIndexRef.current);
@@ -366,6 +375,20 @@ export default function TvChart({
     // capture 단계로 받아서 lightweight-charts 내부 처리와 무관하게 동작한다.
     let pointerStart: { x: number; y: number } | null = null;
     let dragged = false;
+    let swallowClick = false;   // 재는 중이거나 고정된 뒤에 누른 클릭 - 날짜/선/존 선택으로 넘기지 않는다
+
+    const measure = createMeasureTool({
+      // 끌다가 차트 밖으로 나가면 가장자리로 본다.
+      pointAt: ({ x, y }) => {
+        const right = chart.timeScale().width(), bottom = container.clientHeight - chart.timeScale().height();
+        const time = axisFor(chart, barIndexRef.current).xToDate(Math.max(0, Math.min(x, right)));
+        const price = candleSeries.coordinateToPrice(Math.max(0, Math.min(y, bottom)));
+        return time !== null && price !== null && price > 0 ? { time, price } : null;
+      },
+      onChange: (range) => measurePrimitive.setRange(range),
+      setChartLocked: (locked) => chart.applyOptions({ handleScroll: !locked, handleScale: !locked }),
+    }, DRAG_THRESHOLD_PX);
+    measureRef.current = measure;
 
     // --- 도형 핸들 드래그 (선택된 존의 꼭지점 / 추세선의 끝점을 끌어 모양 수정) ---
     let shapeDrag: ShapeDragState | null = null;
@@ -559,7 +582,23 @@ export default function TvChart({
 
     const onPointerDown = (e: PointerEvent) => {
       setDragError(null);
-      if (e.button === 0 && !shapeDrag && !saving) {
+      swallowClick = measure.isActive();
+      const p = containerPoint(e);
+      if (e.button === 0 && !shapeDrag && currentDrawModeRef.current === "select" && inPane(p.x, p.y)
+        && measure.down(p, e.shiftKey && e.pointerType !== "touch")) {
+        e.preventDefault();   // 차트의 스크롤 시작과 클릭, 도형 핸들보다 먼저다
+        e.stopPropagation();
+        try {
+          container.setPointerCapture(e.pointerId); // 차트 밖에서 놓아도 pointerup을 받는다
+        } catch {
+          // 캡처에 실패해도 창 포커스를 잃거나 다시 누를 때 잠금이 풀린다
+        }
+        pointerStart = null;
+        dragged = true;
+        setSelection(null);
+        return;
+      }
+      if (e.button === 0 && !shapeDrag && !saving && !swallowClick) {
         const hit = handleAt(e);
         if (hit) {
           startShapeDrag(e, hit.kind, hit.id, hit.geom, hit.handle);
@@ -579,6 +618,7 @@ export default function TvChart({
 
     const onPointerMove = (e: PointerEvent) => {
       updatePreviewMouse(e);
+      measure.move(containerPoint(e));
       if (!pointerStart && !shapeDrag) {
         // 핸들 위에서는 커서를 바꾼다(존 꼭지점: 크기 조절, 추세선 끝점: 이동).
         const hit = saving ? null : handleAt(e);
@@ -591,7 +631,12 @@ export default function TvChart({
         setSelection(null); // 차트를 끌어 옮기면 툴바 위치가 어긋나므로 선택 해제
       }
     };
-    const onPointerEnd = () => {
+    const onPointerUp = (e: PointerEvent) => {
+      if (e.button === 0) measure.up(containerPoint(e));
+      pointerStart = null;
+    };
+    const onPointerCancel = () => {
+      measure.cancelPress();
       pointerStart = null;
     };
     const onWheel = () => {
@@ -600,17 +645,19 @@ export default function TvChart({
     container.addEventListener("pointerdown", onPointerDown, true);
     container.addEventListener("pointermove", onPointerMove, true);
     container.addEventListener("pointerleave", onPointerLeave, true);
-    container.addEventListener("pointerup", onPointerEnd, true);
-    container.addEventListener("pointercancel", onPointerEnd, true);
+    container.addEventListener("pointerup", onPointerUp, true);
+    container.addEventListener("pointercancel", onPointerCancel, true);
+    window.addEventListener("blur", measure.cancelPress);
     container.addEventListener("wheel", onWheel, true);
 
-    // Esc: 진행 중이던 그리기를 취소하고 기본 모드로 돌아가며, 선택도 해제한다.
+    // Esc: 진행 중이던 그리기를 취소하고 기본 모드로 돌아가며, 선택도 해제하고 잰 것도 지운다.
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (shapeDrag) {
         cancelShapeDrag(); // 존 꼭지점/추세선 끝점 드래그 취소 -> 원래 모양으로 복귀(선택은 유지)
         return;
       }
+      measure.clear();
       setSelection(null);
       if (currentDrawModeRef.current !== "select" || pendingTrendPointRef.current || pendingZonePointRef.current) {
         finishDrawing();
@@ -622,7 +669,7 @@ export default function TvChart({
     // 기본 동작). 그리기 모드일 때는 같은 클릭을 신호패널용 "선택"이 아니라
     // 선 추가용 좌표로 쓴다. 기본(select) 모드에서는 새 선이 절대 생기지 않는다.
     chart.subscribeClick((param: MouseEventParams) => {
-      if (!param || dragged) return;
+      if (!param || dragged || swallowClick) return;
       const mode = currentDrawModeRef.current;
       const {
         onSelectDate: select, onAddHorizontalLine: addH, onAddTrendLine: addT, onAddZone: addZ,
@@ -709,7 +756,7 @@ export default function TvChart({
       container.style.cursor = shapeDrag
         ? handleCursor(shapeDrag.kind, shapeDrag.handle)
         : hoverCursor ? hoverCursor
-          : mode !== "select" ? "crosshair" : param && param.time ? "pointer" : "default";
+          : mode !== "select" || measure.isMeasuring() ? "crosshair" : param && param.time ? "pointer" : "default";
     });
 
     // 창 크기뿐 아니라 컨테이너 크기(레이아웃에 따라 달라지는 폭/높이)를 따라간다.
@@ -736,9 +783,13 @@ export default function TvChart({
       container.removeEventListener("pointerdown", onPointerDown, true);
       container.removeEventListener("pointermove", onPointerMove, true);
       container.removeEventListener("pointerleave", onPointerLeave, true);
-      container.removeEventListener("pointerup", onPointerEnd, true);
-      container.removeEventListener("pointercancel", onPointerEnd, true);
+      container.removeEventListener("pointerup", onPointerUp, true);
+      container.removeEventListener("pointercancel", onPointerCancel, true);
+      window.removeEventListener("blur", measure.cancelPress);
       container.removeEventListener("wheel", onWheel, true);
+      measure.clear();
+      measureRef.current = null;
+      measurePrimitiveRef.current = null;
       cancelShapeDrag(); // 드래그 중 언마운트되면 스크롤/줌 복구 + 리스너 제거
       shapeOverrideRef.current = null;
       zonePrimitiveByIdRef.current = new Map();
@@ -778,6 +829,7 @@ export default function TvChart({
     const effectiveMode: DrawMode = readOnly ? "select" : drawMode;   // 읽기 전용이면 그리기 모드는 항상 선택
     if (effectiveMode !== currentDrawModeRef.current) {
       clearPendingDrawing();
+      measureRef.current?.clear();
       currentDrawModeRef.current = effectiveMode;
       syncPreview();
     }
@@ -788,6 +840,7 @@ export default function TvChart({
     barIndexRef.current = makeBarIndex(bars.map((b) => b.time), barStepDays);
     const axis = axisFor(chart, barIndexRef.current);
     previewRef.current?.setAxis(axis);
+    measurePrimitiveRef.current?.setData(bars, barIndexRef.current, axis);
     marketStateRef.current?.setData(marketStateBlocks, axis);
     doublePatternRef.current?.setData(doublePatternLines, axis);
     crossNoticeRef.current?.setData(selectedDate, emaCrosses, axis);
@@ -802,6 +855,7 @@ export default function TvChart({
     const barTimes = bars.map((b) => b.time).join(",");
     const dataChanged = barTimes !== lastBarTimesRef.current;
     lastBarTimesRef.current = barTimes;
+    if (dataChanged) measureRef.current?.clear();   // 1D/1W나 기간을 바꾸면 잰 것을 지운다
 
     candleSeries.setData(buildCandleData(bars, selectedDate) as never);
     volumeSeries.setData(buildVolumeData(bars, selectedDate) as never);
