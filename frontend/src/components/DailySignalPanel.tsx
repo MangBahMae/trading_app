@@ -23,12 +23,13 @@ interface Props {
 
 const SIDES: Direction[] = ["long", "short"];
 const SIDE_LABEL: Record<Direction, string> = { long: "롱", short: "숏" };
-// 급등락 구간이라 빠진 장악형은 위험 단계와 무관해서 risk가 없다 - 문구로 방향을 안다
-const ENGULFING_PREFIX: Record<Direction, string> = { long: "장악형 상승", short: "장악형 하락" };
+// 위험 단계와 무관하게 빠진 신호는 risk가 없다 - 문구 앞머리로 방향을 안다
+// 급등락 구간이라 빠진 장악형, EMA50을 위로 넘은 첫날(ema50_breakout.py의 FIRST_DAY_PREFIX)
+const UNCOUNTED_PREFIXES: Record<Direction, string[]> = { long: ["장악형 상승", "EMA50 위로 마감"], short: ["장악형 하락"] };
 
-// 펼친 근거의 "개수에서 뺀 신호": 위험·금지로 빠진 신호와 급등락 구간이라 빠진 장악형
+// 펼친 근거의 "개수에서 뺀 신호": 위험·금지로 빠진 신호와 위 앞머리로 시작하는 참고
 const isExcluded = (s: SignalItem, side: Direction) =>
-  s.direction === "reference" && (s.risk ? s.risk.side === side : s.text.startsWith(ENGULFING_PREFIX[side]));
+  s.direction === "reference" && (s.risk ? s.risk.side === side : UNCOUNTED_PREFIXES[side].some((prefix) => s.text.startsWith(prefix)));
 
 // 금지 단계인데도 개수에 센 신호(투매 소진). 화면에만 덧붙이고 서버 문구는 그대로다.
 const isForbiddenException = (s: SignalItem) => s.risk?.stage === "금지" && s.direction === s.risk.side;

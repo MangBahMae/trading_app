@@ -25,6 +25,10 @@ ENABLE_DIVERGENCE_MARKERS = False
 # 일봉 패널은 이 표시가 없는 compute_candle_streak_signals를 쓰므로, 이 플래그는 보존된 옛 함수에만 영향을 준다.
 ENABLE_CANDLE_REFERENCE = True
 
+# 일봉 패널: EMA50을 위로 넘은 첫날은 개수에서 빼고 3일 버틴 날에 롱으로 센다 (ema50_breakout.py).
+# False면 EMA50 신호는 넘은 날 바로 "EMA50 상향 돌파"를 롱으로 세는 예전 규칙(sr_touch.compute_ema_side_signals)이 된다.
+ENABLE_EMA50_BREAKOUT_HOLD = True
+
 # 기본 OFF인 독립 실험 API. 기존 신호에는 합산하지 않는다.
 import os
 ENABLE_RAPID_DROP_SIGNALS = os.environ.get('CCX_ENABLE_RAPID_DROP_SIGNALS', '0') == '1'
