@@ -45,6 +45,8 @@ import pandas as pd
 
 import ma_regime
 import sr_touch
+import ema50_breakout
+import ema20_first_touch
 import bearish_engulfing
 import volatility_expansion
 import exhaustion
@@ -202,12 +204,16 @@ LEGACY_EMA_TEXTS = frozenset(
 
 def panel_signals_by_date(df: pd.DataFrame, signals: dict) -> dict:
     """일봉 패널용: build_signals_by_date 결과에서 옛 EMA 터치 신호를 빼고 새 규칙(sr_touch.compute_ema_side_signals)을
-    넣은 새 dict. 입력 signals(1시간 캐시)는 바꾸지 않는다. build_signals_by_date 자체는 scripts/ 원본과의
+    넣은 새 dict. EMA50 돌파 규칙(ema50_breakout)과 EMA20 첫 접촉(ema20_first_touch)은
+    feature_flags로 따로 끄고 켠다. 입력 signals(1시간 캐시)는 바꾸지 않는다. build_signals_by_date 자체는 scripts/ 원본과의
     회귀 비교 기준이라 그대로 둔다.
     df: load_dashboard_data가 돌려주는 캔들 + EMA 데이터프레임."""
     ema_signals = sr_touch.compute_ema_side_signals(df)
+    if feature_flags.ENABLE_EMA50_BREAKOUT_HOLD:
+        ema_signals = ema50_breakout.apply_breakouts(df, ema_signals)
+    first_touches = ema20_first_touch.compute_first_touch_signals(df) if feature_flags.ENABLE_EMA20_FIRST_TOUCH else {}
     return {
-        i: [s for s in signals.get(i, []) if s.text not in LEGACY_EMA_TEXTS] + ema_signals[i]
+        i: [s for s in signals.get(i, []) if s.text not in LEGACY_EMA_TEXTS] + ema_signals[i] + first_touches.get(i, [])
         for i in range(len(df))
     }
 

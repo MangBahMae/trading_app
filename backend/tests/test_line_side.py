@@ -12,6 +12,9 @@ import pandas as pd
 import pytest
 
 import dashboard  # noqa: E402  (conftest가 services 경로를 sys.path에 넣어 둔다)
+import ema20_first_touch  # noqa: E402
+import ema50_breakout  # noqa: E402
+import feature_flags  # noqa: E402
 import line_side  # noqa: E402
 import ma_regime  # noqa: E402
 import manual_lines  # noqa: E402
@@ -159,15 +162,22 @@ OLD_LINE_OR_EMA_TEXT = re.compile(r"근접|유지 중$|진입$|\(거부\)|회색
 LINE_OR_EMA = ("수평선", "추세선", "EMA50 ", "EMA200 ")
 
 
-def test_panel_swaps_only_ema_signals_and_leaves_the_cache_alone(daily):
+@pytest.mark.parametrize("breakout_hold", [True, False])
+def test_panel_swaps_only_ema_signals_and_leaves_the_cache_alone(daily, monkeypatch, breakout_hold):
+    monkeypatch.setattr(feature_flags, "ENABLE_EMA50_BREAKOUT_HOLD", breakout_hold)
     base = pipeline.build_signals_by_date(daily, regime_df=daily)
     before = {i: list(v) for i, v in base.items()}
     panel = pipeline.panel_signals_by_date(daily, base)
     assert base == before
+    touches = ema20_first_touch.compute_first_touch_signals(daily)      # EMA20 첫 접촉은 맨 뒤에 붙는다
+    assert touches and all(panel[i][-1:] == day for i, day in touches.items())
+    panel = {i: [s for s in day if s not in touches.get(i, [])] for i, day in panel.items()}
     is_ema = lambda s: s.text.startswith(("EMA50 ", "EMA200 "))  # noqa: E731
     # 옛 EMA 신호는 전부 LEGACY_EMA_TEXTS로 잡힌다(문구가 바뀌어 새어 나가면 실패)
     assert {s.text for v in base.values() for s in v if is_ema(s)} <= pipeline.LEGACY_EMA_TEXTS
     ema = sr_touch.compute_ema_side_signals(daily)
+    if breakout_hold:
+        ema = ema50_breakout.apply_breakouts(daily, ema)      # 끄면 옛 규칙 그대로
     for i in range(len(daily)):
         assert [s for s in panel[i] if not is_ema(s)] == [s for s in base[i] if not is_ema(s)]
         assert [s for s in panel[i] if is_ema(s)] == ema[i]
@@ -177,8 +187,9 @@ def test_dashboard_response_has_no_old_line_or_ema_texts(seed_snapshot_db):
     data = dashboard.get_dashboard_data(force_refresh=True)
     mine = [s for v in data["signals"].values() for s in v if s["text"].startswith(LINE_OR_EMA)]
     assert mine and not [s["text"] for s in mine if OLD_LINE_OR_EMA_TEXT.search(s["text"])]
-    # 금지 단계로 빠진 신호만 참고이고 뒤에 이유가 붙는다(test_trend_risk.py)
+    # EMA50을 넘은 첫날(test_ema50_breakout.py) 말고는 금지 단계로 빠진 신호만 참고이고 뒤에 이유가 붙는다(test_trend_risk.py)
+    mine = [s for s in mine if not s["text"].startswith(ema50_breakout.FIRST_DAY_PREFIX)]
     counted = [s for s in mine if s["direction"] != "reference"]
-    assert all(s["text"].endswith(tuple(line_side.EVENT_LABEL_KR.values())) for s in counted)
+    assert all(s["text"].endswith((*line_side.EVENT_LABEL_KR.values(), "EMA50 돌파 실패", "EMA50 돌파 · 3일 연속 위에서 마감")) for s in counted)
     assert {s["direction"] for s in counted} == {"long", "short"}
     assert all(s["risk"]["stage"] == "금지" for s in mine if s not in counted)
