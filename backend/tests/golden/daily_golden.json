@@ -39,6 +39,7 @@
     "매물소진 - 매도 신호 - 숏 금지 (정배열·장대양봉·저항 돌파)": 25,
     "매물소진 - 매수 신호": 14,
     "매물소진 - 매수 신호 - 롱 금지 (역배열·장대음봉·지지 붕괴)": 12,
+    "바닥 도지": 4,
     "수평선 # 상향 돌파": 18,
     "수평선 # 상향 돌파 - 롱 금지 (역배열·장대음봉·지지 붕괴)": 1,
     "수평선 # 저항": 20,
@@ -65,7 +66,7 @@
   },
   "by_direction": {
     "long": 329,
-    "reference": 166,
+    "reference": 170,
     "short": 427
   },
   "candles": 1762,
@@ -80,13 +81,13 @@
   ],
   "near_zone": {
     "false": 107,
-    "none": 814,
+    "none": 818,
     "true": 1
   },
   "next_bar_true": 0,
-  "signal_days": 705,
-  "signals_sha256": "5c87f68c4a6d63eafb6528f2bf53eda20d59bf05d133dba1c74c651942caf696",
-  "signals_total": 922,
+  "signal_days": 706,
+  "signals_sha256": "52b5094120ab99bc2b143ce61f97afa41bb36610ee3d30edb9f8fc6b125c0772",
+  "signals_total": 926,
   "zone_signals_by_ref": {
     "27": 6,
     "28": 24,

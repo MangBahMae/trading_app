@@ -31,6 +31,7 @@ import zone_signals  # noqa: E402
 import bullish_engulfing  # noqa: E402
 import selling_climax  # noqa: E402
 import crash_retest  # noqa: E402
+import floor_candle  # noqa: E402
 import high_retest  # noqa: E402
 import invalidation  # noqa: E402
 import trend_risk  # noqa: E402
@@ -85,6 +86,9 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
 
     line_signals = manual_lines.compute_line_side_signals(df, lines) if lines else {}
     candle_pattern_signals = candle_patterns.compute_candle_streak_signals(df, zones=lines)
+    floor_candle_signals = (
+        floor_candle.compute_floor_candle_signals(df, candle_pattern_signals) if feature_flags.ENABLE_FLOOR_CANDLE else {}
+    )
     # 존 신호는 수동선 신호처럼 요청마다 다시 계산(1시간 캐시 밖). 캔들패턴 등 다른 신호의
     # 자리 판정에는 연결하지 않고, 기존 신호의 순서가 안 바뀌게 맨 뒤에 붙인다.
     zone_signal_map = zone_signals.compute_zone_side_signals(df, lines) if lines else {}
@@ -107,6 +111,7 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
         (bullish_engulfing_signals, trend_risk.ENGULFING),
         (line_signals, trend_risk.OTHER),
         (candle_pattern_signals, trend_risk.CANDLE),
+        (floor_candle_signals, trend_risk.CANDLE),   # 방향이 reference라 위험 단계는 붙지 않는다
         (zone_signal_map, trend_risk.OTHER),
     )
     signals_by_date = {}

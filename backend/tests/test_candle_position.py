@@ -356,7 +356,7 @@ def client(tmp_path, monkeypatch):
 def test_dashboard_candle_signals_have_no_next_bar_and_no_reference_texts(client):
     data = client.get("/api/dashboard").json()
     items = [s for v in data["signals"].values() for s in v]
-    candle = [s for s in items if s["text"].split(" - ")[0].endswith(("도지", "망치형"))]
+    candle = [s for s in items if " 뒤 " in s["text"] and s["text"].split(" - ")[0].endswith(("도지", "망치형"))]   # "바닥 도지"는 다른 신호다
     other = [s for s in items if s not in candle]
     assert candle and other
     assert all(s["next_bar"] is False for s in candle)

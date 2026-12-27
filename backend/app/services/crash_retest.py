@@ -29,6 +29,12 @@ RETEST_MAX_BARS = 75    # 상한
 SIGNAL_TEXT = "급락 저점 재방문"
 
 
+def is_crash_low(hi: list, lo: list, i: int) -> bool:
+    """i행(CRASH_LOOKBACK 이상)이 급락 저점인지. hi/lo: 고가/저가 목록."""
+    start = i - CRASH_LOOKBACK
+    return lo[i] <= min(lo[start:i + 1]) and lo[i] / max(hi[start:i + 1]) - 1 <= -CRASH_MIN_DROP
+
+
 def find_crash_retests(df: pd.DataFrame) -> dict[int, int]:
     """df: open/high/low/close/volume 컬럼(오름차순). 반환: {신호 행: 급락 저점 행} - 신호가 있는 날만 담는다."""
     op, hi, lo, cl = (df[col].tolist() for col in ("open", "high", "low", "close"))
@@ -39,8 +45,7 @@ def find_crash_retests(df: pd.DataFrame) -> dict[int, int]:
             zone_top = min(op[crash], cl[crash])
             if lo[i] <= zone_top and cl[i] >= lo[crash] and (cl[i] > op[i] or shapes[i]):
                 retests[i] = crash
-        start = i - CRASH_LOOKBACK
-        if lo[i] <= min(lo[start:i + 1]) and lo[i] / max(hi[start:i + 1]) - 1 <= -CRASH_MIN_DROP:
+        if is_crash_low(hi, lo, i):
             crash = i
     return retests
 
