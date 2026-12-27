@@ -20,6 +20,7 @@
     "#% 하락 뒤 망치형 - 롱 위험 (역배열·장대음봉)": 1,
     "#% 하락 뒤 망치형 - 롱 위험 (장대음봉·지지 붕괴)": 1,
     "#% 하락 뒤 역망치형 - 롱 금지 (역배열·장대음봉·지지 붕괴)": 1,
+    "EMA20 첫 접촉 · 이평선 #% 벌어짐": 4,
     "EMA200 상향 돌파": 28,
     "EMA200 저항": 27,
     "EMA200 지지": 21,
@@ -65,7 +66,7 @@
   "by_direction": {
     "long": 329,
     "reference": 166,
-    "short": 423
+    "short": 427
   },
   "candles": 1762,
   "first_date": "2022-01-01",
@@ -79,13 +80,13 @@
   ],
   "near_zone": {
     "false": 107,
-    "none": 810,
+    "none": 814,
     "true": 1
   },
   "next_bar_true": 0,
-  "signal_days": 704,
-  "signals_sha256": "a88ee05da82f7db2ab8b32c09b22b2b840128baae63c3e579e666eba98dfe2fe",
-  "signals_total": 918,
+  "signal_days": 705,
+  "signals_sha256": "5c87f68c4a6d63eafb6528f2bf53eda20d59bf05d133dba1c74c651942caf696",
+  "signals_total": 922,
   "zone_signals_by_ref": {
     "27": 6,
     "28": 24,

@@ -45,7 +45,7 @@ cd frontend && npx tsc -b && npx vitest run && npm run build   # 모두 통과�
 5. **일봉 로직과 주봉 로직은 분리**돼 있다. 주봉 작업이 일봉 응답(`/api/dashboard`, `/api/market-state`)을 바꾸면 안 된다 -
    일봉 응답 JSON을 수정 전/후로 비교해 동일함을 증명하는 방식을 썼다. 기준값은 상수로 빼고(일봉/주봉 상수 분리), 매직 넘버를 코드에 박지 않는다.
 6. **기능 플래그**(`feature_flags.py`): RSI 과매도 신호/다이버전스 마커는 `False`로 꺼 둔 것(코드는 보존), 캔들 패턴 "참고"는 `True`(패널이 안 쓰는 옛 함수에만 영향).
-   `ENABLE_EMA50_BREAKOUT_HOLD`는 `True`로 켜 둔 일봉 패널 규칙이다.
+   `ENABLE_EMA50_BREAKOUT_HOLD`와 `ENABLE_EMA20_FIRST_TOUCH`는 `True`로 켜 둔 일봉 패널 규칙이다(따로 끌 수 있다).
    `feature_flags.ENABLE_X`처럼 **모듈 속성으로 읽는다**(테스트가 바꿔 볼 수 있게 `from ... import` 금지).
    화면 쪽 플래그는 `frontend/src/featureFlags.ts`: 차트 위 횡보 음영/2층 실험 버튼은 `showExperimentButtons: false`로 숨겨 두었다(코드는 보존).
 7. 삭제한 것(복원하지 않기로 함): 다우이론 라벨, RSI 과매수 신호. 지우지 않고 끈 것은 위 플래그로 되살린다.
@@ -60,6 +60,7 @@ cd frontend && npx tsc -b && npx vitest run && npm run build   # 모두 통과�
 - **존**(`zone_signals.py`): 시간 범위는 time1~time2만(오른쪽 연장 안 함). 패널은 `compute_zone_side_signals()`만 쓴다(`docs/signal-redesign-spec.md` 2-2): 들어오기 전 쪽과 마감한 쪽을 비교해 지지/저항/상향 돌파/하향 이탈, 존 안 마감은 위에서 들어왔으면 롱 "지지 중", 아래에서 들어왔으면 숏 "저항 중"(들어온 쪽은 존을 그린 기간보다 앞의 캔들까지 거슬러 마지막 존 밖 마감으로 정하고, 없으면 신호 없음). 반응/이탈/스윕을 내는 옛 함수와 `sweep_direction()`은 2층 엔진용으로 보존. 존 근처 판정은 캔들 신호의 `near_zone` 플래그.
 - **EMA**(`sr_touch.py`): EMA50/200. 패널은 `compute_ema_side_signals()`를 쓴다(`pipeline.panel_signals_by_date`가 옛 EMA 신호와 바꿔 넣음). 옛 `compute_sr_touch`(0.1%/0.5% 구간)는 `scripts/` 회귀 비교용으로 보존.
 - **EMA50 돌파 버티기**(`ema50_breakout.py`, 패널 전용, `docs/signal-redesign-spec.md` 2-1b): 위로 넘은 첫날은 개수에서 빼고(참고, `EMA50 위로 마감 · …`), 넘기 전날 EMA20이 EMA50보다 3%까지만 아래였고 3일 연속 위에서 마감하면 3일째에 롱(같은 날 지지는 뺌). 이틀 안에 다시 아래로 마감하면 숏 문구만 `EMA50 돌파 실패`. 위험 단계의 저항 돌파 판정은 그대로다. `feature_flags.ENABLE_EMA50_BREAKOUT_HOLD`로 끄면 옛 규칙이다. 화면은 문구 앞머리(`DailySignalPanel.tsx`의 `UNCOUNTED_PREFIXES`)로 롱에서 뺀 것임을 안다.
+- **EMA20 첫 접촉**(`ema20_first_touch.py`, 패널 전용, `docs/signal-redesign-spec.md` 2-1c): EMA20이 EMA50보다 3% 이상 아래로 벌어진 하락에서 5일 이상 안 닿다가 처음 고가가 EMA20에 닿은 날 숏. EMA20이 EMA50 위로 올라온 적이 있어야 다시 첫 접촉이 된다. `feature_flags.ENABLE_EMA20_FIRST_TOUCH`로 끈다. EMA50 돌파 버티기와 이 신호의 결과는 각 테스트 파일에 넣어 둔 기준 코드와 똑같아야 한다.
 - **장악형 상승**(`bullish_engulfing.py`, 패널 전용): `bearish_engulfing.py`를 뒤집은 롱. 3~4봉 급락 직후는 카운트 제외. 꺼 둔 엔진의 `daily_bullish_engulfing.py`와는 별개다.
 - **투매 소진**(`selling_climax.py`, 패널 전용): 전날 장대음봉(3.5%) + 오늘 몸통 70% 이하 + 거래량 80% 이상이면 롱. 거래량 배수는 문구일 뿐 조건이 아니다. 같은 날 매물소진 롱은 패널에서 뺀다.
 - **급락 저점 재방문**(`crash_retest.py`, 패널 전용, `docs/signal-redesign-spec.md` 2-5c): 앞 20봉 최고가에서 20% 넘게 떨어진 최저가 캔들(급락 저점)의 꼬리 끝~몸통 아래에 4~75봉 뒤 다시 닿고, 종가가 그 저점 이상이며 양봉이거나 도지류면 롱. 닿을 때마다 내고 다른 롱과 겹쳐도 둘 다 둔다. 결과는 `tests/test_crash_retest.py`에 넣어 둔 기준 코드와 똑같아야 한다.

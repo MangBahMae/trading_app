@@ -104,6 +104,10 @@ def test_falling_back_below(closes, last):
     assert shown[-1] == (last, "short") and [i for i, s in enumerate(shown) if s and s[0] == BREAKOUT] == ([3] if len(closes) == 5 else [])
 
 
+def test_nothing_more_after_a_failure_while_below():
+    assert texts([95, 105, 95, 95, 95])[2:] == [(FAILED, "short"), None, None]      # 넘은 날부터 3일째여도 돌파가 아니다
+
+
 def test_a_new_cross_starts_over_after_a_failure():
     assert texts([95, 105, 95, 105, 105, 105]) == [
         None, (FIRST, "reference"), (FAILED, "short"), (FIRST, "reference"), None, (BREAKOUT, "long")]

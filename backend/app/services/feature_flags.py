@@ -29,6 +29,9 @@ ENABLE_CANDLE_REFERENCE = True
 # False면 EMA50 신호는 넘은 날 바로 "EMA50 상향 돌파"를 롱으로 세는 예전 규칙(sr_touch.compute_ema_side_signals)이 된다.
 ENABLE_EMA50_BREAKOUT_HOLD = True
 
+# 일봉 패널: 벌어진 하락에서 EMA20에 처음 닿은 날의 숏 신호 (ema20_first_touch.py). False면 EMA20 신호가 없다.
+ENABLE_EMA20_FIRST_TOUCH = True
+
 # 기본 OFF인 독립 실험 API. 기존 신호에는 합산하지 않는다.
 import os
 ENABLE_RAPID_DROP_SIGNALS = os.environ.get('CCX_ENABLE_RAPID_DROP_SIGNALS', '0') == '1'
