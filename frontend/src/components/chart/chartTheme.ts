@@ -52,6 +52,13 @@ export const THEME = {
     firstPointText: "#131722",
   },
 
+  // Shift + 클릭 등락률 재기: 오르거나 같으면 파랑, 내리면 빨강
+  measure: {
+    up: { fill: "rgba(41, 98, 255, 0.2)", strong: "#2962ff" },
+    down: { fill: "rgba(242, 54, 69, 0.2)", strong: "#d92f3f" },
+    text: "#ffffff",
+  },
+
   divergenceUp: "#26a69a",
   divergenceDown: "#ef5350",
   divergenceFallback: "#8a8f9c",
