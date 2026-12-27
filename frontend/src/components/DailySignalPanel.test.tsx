@@ -24,6 +24,8 @@ const surge: Record<Direction, SignalItem> = {
 // EMA50을 위로 넘은 첫날도 위험 단계와 무관하게 빠진다(롱에서 뺀 것)
 const crossed: SignalItem = { text: "EMA50 위로 마감 · 3일 버티면 돌파", direction: "reference", risk: null };
 const crossedWide: SignalItem = { text: "EMA50 위로 마감 · 이평선 5.0% 벌어짐", direction: "reference", risk: null };
+// 급락 뒤 바닥의 캔들도 롱 쪽 괄호로만 보인다
+const floor = (shape: string): SignalItem => ({ text: `바닥 ${shape}`, direction: "reference", risk: null });
 const forbidden: SignalItem = { text: "도지 - 롱 금지", direction: "reference", risk: { side: "long", level: 3, stage: "금지", conditions: [] } };
 
 const signals: SignalItem[] = [
@@ -112,6 +114,8 @@ describe("일봉 신호 패널", () => {
       [[surge.long, other], undefined, "롱 0 (1)", "숏 0"],
       [[surge.short, other], pattern, "롱 0 (1)", "숏 0 (2)"],
       [[crossed], undefined, "롱 0 (1)", "숏 0"],
+      [[floor("도지")], undefined, "롱 0 (1)", "숏 0"],
+      [[counted("급락 저점 재방문 · 저점 59,131", "long"), floor("역망치형"), crossed], pattern, "롱 1 (3)", "숏 0 (1)"],
       [[crossedWide, counted("EMA200 지지", "long"), counted("EMA20 첫 접촉 · 이평선 6.2% 벌어짐", "short")], pattern, "롱 1 (2)", "숏 1 (1)"],
       [[counted("EMA50 돌파 · 3일 연속 위에서 마감", "long"), counted("EMA50 돌파 실패", "short")], undefined, "롱 1", "숏 1"],
     ];
@@ -135,6 +139,16 @@ describe("일봉 신호 패널", () => {
     expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual([crossedWide.text]);
     await userEvent.click(button(/^숏/));
     expect(screen.queryByText(crossedWide.text)).toBeNull();
+  });
+
+  it.each(["도지", "망치형", "역망치형"])("바닥 %s는 롱을 펼쳤을 때만 '개수에서 뺀 신호'에 보인다", async (shape) => {
+    render(<DailySignalPanel candle={candle} signals={[floor(shape)]} />);
+    expect(button(/^롱/)).toHaveTextContent(/^롱 0 \(1\)$/);
+    await userEvent.click(button(/^롱/));
+    const list = screen.getByRole("list", { name: "개수에서 뺀 신호" });
+    expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual([`바닥 ${shape}`]);
+    await userEvent.click(button(/^숏/));
+    expect(screen.queryByText(`바닥 ${shape}`)).toBeNull();
   });
 
   it("버튼에는 이름 없이 숫자만 붙이고, 0이면 괄호가 없다. '금지 중'이 있으면 그 뒤에 붙인다", () => {

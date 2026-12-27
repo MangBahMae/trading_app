@@ -158,6 +158,7 @@ def counts(response):
 def test_two_switches_are_independent(monkeypatch, frozen_response, breakout_hold, first_touch, expected):
     monkeypatch.setattr(feature_flags, "ENABLE_EMA50_BREAKOUT_HOLD", breakout_hold)
     monkeypatch.setattr(feature_flags, "ENABLE_EMA20_FIRST_TOUCH", first_touch)
+    monkeypatch.setattr(feature_flags, "ENABLE_FLOOR_CANDLE", False)      # 바닥 도지(참고 4개)는 따로 센다(test_floor_candle.py)
     response = golden_support.daily_response()
     assert counts(response) == expected and bool(shown(response)) is first_touch
     assert all(response[key] == frozen_response[key] for key in response if key != "signals")

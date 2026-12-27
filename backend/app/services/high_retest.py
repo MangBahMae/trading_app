@@ -24,7 +24,7 @@
 """
 import pandas as pd
 
-from crash_retest import CRASH_LOOKBACK, CRASH_MIN_DROP
+from crash_retest import CRASH_LOOKBACK, is_crash_low
 from signal_types import Signal
 
 HIGH_LOOKBACK = 20      # 직전 고점인지 볼 때 오늘과 함께 보는 앞쪽 봉 수
@@ -33,12 +33,6 @@ RETEST_MIN_BARS = 4     # 직전 고점에서 신호까지의 간격 하한
 RETEST_MAX_BARS = 75    # 상한
 
 SIGNAL_TEXT = "직전 고점 재방문"
-
-
-def _is_crash_low(hi: list, lo: list, i: int) -> bool:
-    """i행이 급락 저점인지 - crash_retest.find_crash_retests()와 같은 판정."""
-    start = i - CRASH_LOOKBACK
-    return lo[i] <= min(lo[start:i + 1]) and lo[i] / max(hi[start:i + 1]) - 1 <= -CRASH_MIN_DROP
 
 
 def find_high_retests(df: pd.DataFrame) -> dict[int, int]:
@@ -53,7 +47,7 @@ def find_high_retests(df: pd.DataFrame) -> dict[int, int]:
                 retests[i] = peak
         if hi[i] >= max(hi[i - HIGH_LOOKBACK:i + 1]):
             peak, after_crash = i, False
-        elif _is_crash_low(hi, lo, i):
+        elif is_crash_low(hi, lo, i):
             peak, after_crash = None, True
         elif after_crash and (peak is None or hi[i] >= hi[peak]):
             peak = i

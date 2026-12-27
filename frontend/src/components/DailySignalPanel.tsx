@@ -24,8 +24,12 @@ interface Props {
 const SIDES: Direction[] = ["long", "short"];
 const SIDE_LABEL: Record<Direction, string> = { long: "롱", short: "숏" };
 // 위험 단계와 무관하게 빠진 신호는 risk가 없다 - 문구 앞머리로 방향을 안다
-// 급등락 구간이라 빠진 장악형, EMA50을 위로 넘은 첫날(ema50_breakout.py의 FIRST_DAY_PREFIX)
-const UNCOUNTED_PREFIXES: Record<Direction, string[]> = { long: ["장악형 상승", "EMA50 위로 마감"], short: ["장악형 하락"] };
+// 급등락 구간이라 빠진 장악형, EMA50을 위로 넘은 첫날(ema50_breakout.py의 FIRST_DAY_PREFIX),
+// 급락 뒤 바닥의 도지·망치형·역망치형(floor_candle.py의 TEXT_PREFIX)
+const UNCOUNTED_PREFIXES: Record<Direction, string[]> = {
+  long: ["장악형 상승", "EMA50 위로 마감", "바닥 "],
+  short: ["장악형 하락"],
+};
 
 // 펼친 근거의 "개수에서 뺀 신호": 위험·금지로 빠진 신호와 위 앞머리로 시작하는 참고
 const isExcluded = (s: SignalItem, side: Direction) =>
