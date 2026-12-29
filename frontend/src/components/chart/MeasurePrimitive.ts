@@ -2,7 +2,7 @@ import type {
   ISeriesApi, ISeriesPrimitive, ISeriesPrimitivePaneRenderer, ISeriesPrimitivePaneView,
   SeriesAttachedParameter, SeriesType, Time,
 } from "lightweight-charts";
-import { THEME } from "./chartTheme";
+import { CHART_FONT, THEME } from "./chartTheme";
 import { measureLabelPosition, measureStats, measureTexts, type MeasureRange } from "./measure";
 import type { BarIndex, TimeAxis } from "./timeAxis";
 
@@ -10,7 +10,7 @@ type DrawTarget = Parameters<ISeriesPrimitivePaneRenderer["draw"]>[0];
 type Context = Parameters<Parameters<DrawTarget["useMediaCoordinateSpace"]>[0]>[0]["context"];
 
 const ARROW_HEAD_PX = 5;
-const FONT = "12px sans-serif";
+const FONT = `12px ${CHART_FONT}`;
 const LINE_HEIGHT_PX = 17;
 const LABEL_PADDING_PX = 8;
 

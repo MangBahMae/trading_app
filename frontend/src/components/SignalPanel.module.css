@@ -13,7 +13,7 @@
 
 .divider {
   border: none;
-  border-top: 1px solid var(--border-color);
+  border-top: 1px solid var(--hairline-color);
   margin: 12px 0;
 }
 
@@ -39,7 +39,7 @@
   composes: tabButton;
   background: var(--accent-color);
   border-color: var(--accent-color);
-  color: white;
+  color: var(--on-accent);
 }
 
 .metrics {
@@ -75,8 +75,8 @@
   padding: 4px 0;
   font-size: 0.9rem;
 }
-.signalList [data-direction="long"] { color: #70d9b5; }
-.signalList [data-direction="short"] { color: #ff929b; }
+.signalList [data-direction="long"] { color: var(--long-color); }
+.signalList [data-direction="short"] { color: var(--short-color); }
 
 .referenceSection {
   margin-top: 12px;
@@ -127,6 +127,6 @@
   border-radius: 8px;
   font-size: 0.72rem;
   font-weight: 600;
-  color: #82b1ff;
-  background: rgba(41, 98, 255, 0.2);
+  color: var(--info-color);
+  background: var(--info-bg);
 }

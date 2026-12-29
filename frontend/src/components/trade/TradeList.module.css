@@ -23,7 +23,7 @@
 .filterActive {
   background: var(--accent-color);
   border-color: var(--accent-color);
-  color: white;
+  color: var(--on-accent);
 }
 
 .newButton {
@@ -32,7 +32,7 @@
   border: 1px solid var(--accent-color);
   border-radius: 6px;
   background: var(--accent-color);
-  color: white;
+  color: var(--on-accent);
   cursor: pointer;
 }
 
@@ -55,7 +55,7 @@
 .table td {
   padding: 10px 12px;
   text-align: left;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--hairline-color);
 }
 
 .row {
@@ -80,17 +80,17 @@
 }
 
 .badge_open {
-  background: rgba(41, 98, 255, 0.2);
-  color: #82b1ff;
+  background: var(--info-bg);
+  color: var(--info-color);
 }
 
 .badge_closed {
-  background: rgba(38, 166, 154, 0.2);
-  color: #4dd0c0;
+  background: var(--long-bg);
+  color: var(--long-color);
 }
 
 .positiveR {
-  color: #4dd0c0;
+  color: var(--long-color);
   font-weight: 600;
 }
 

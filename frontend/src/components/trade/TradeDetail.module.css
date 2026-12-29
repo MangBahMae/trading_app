@@ -26,7 +26,7 @@
 .primaryButton {
   background: var(--accent-color) !important;
   border-color: var(--accent-color) !important;
-  color: white !important;
+  color: var(--on-accent) !important;
 }
 
 .dangerButton:hover {
@@ -68,7 +68,7 @@
 }
 
 .positiveR {
-  color: #4dd0c0;
+  color: var(--long-color);
   font-weight: 700;
 }
 

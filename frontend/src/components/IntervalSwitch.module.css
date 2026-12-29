@@ -22,7 +22,7 @@
 }
 
 .buttonActive {
-  color: #fff;
-  background: var(--accent-color);
+  color: var(--text-color);
+  background: var(--selected-bg);
   font-weight: 600;
 }

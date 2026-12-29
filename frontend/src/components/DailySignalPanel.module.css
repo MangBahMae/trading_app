@@ -16,10 +16,10 @@
 
 .crosses li + li,
 .invalidated li + li { margin-top: 4px; }
-.crosses [data-kind="golden"] { color: #70d9b5; }
-.crosses [data-kind="dead"] { color: #ff929b; }
+.crosses [data-kind="golden"] { color: var(--long-color); }
+.crosses [data-kind="dead"] { color: var(--short-color); }
 .invalidated,
-.invalidation { color: #f2dc6d; }
+.invalidation { color: var(--warning-text); }
 .rsi2End { color: var(--muted-color); }
 
 .counts {
@@ -67,24 +67,24 @@
 }
 
 .count[data-side="long"],
-.evidence[data-side="long"] .counted { color: #70d9b5; }
+.evidence[data-side="long"] .counted { color: var(--long-color); }
 .count[data-side="short"],
-.evidence[data-side="short"] .counted { color: #ff929b; }
+.evidence[data-side="short"] .counted { color: var(--short-color); }
 
 .count[data-side="long"][aria-expanded="true"] {
-  border-color: #26a69a;
-  background: rgba(38, 166, 154, 0.18);
+  border-color: var(--long-color);
+  background: var(--long-bg);
 }
 
 .count[data-side="short"][aria-expanded="true"] {
-  border-color: #ef5350;
-  background: rgba(239, 83, 80, 0.18);
+  border-color: var(--short-color);
+  background: var(--danger-bg);
 }
 
 .evidence {
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px solid var(--border-color);
+  border-top: 1px solid var(--hairline-color);
   font-size: 0.9rem;
   overflow-wrap: anywhere;
 }

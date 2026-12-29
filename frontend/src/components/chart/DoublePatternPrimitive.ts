@@ -7,15 +7,12 @@ import type { TimeAxis } from "./timeAxis";
 
 type DrawTarget = Parameters<ISeriesPrimitivePaneRenderer["draw"]>[0];
 
-// 투명도 - 캔들이 먼저 보이게 연하게 그린다
-export const PATTERN_OPACITY = {
-  line: 0.5,        // 큰 패턴의 선과 점
-  neckline: 0.35,   // 큰 패턴의 완성선
-  small: 0.2,       // 작은 패턴 전체 (선, 점, 완성선)
+// 완성된 것은 캔들이 먼저 보이게 얇고 흐리게, 지금 만드는 중인 것은 진하게 그린다. 선, 점, 완성선이 같은 투명도다.
+export const PATTERN_STYLE = {
+  completed: { width: 1, opacity: 0.25 },
+  forming: { width: 1.8, opacity: 0.9 },
 } as const;
 
-const LINE_WIDTH = 2;
-const SMALL_LINE_WIDTH = 1;
 const NECKLINE_WIDTH = 1;
 const DOT_RADIUS = 4;
 const FORMING_DASH = [6, 4];
@@ -75,8 +72,9 @@ export class DoublePatternPrimitive implements ISeriesPrimitive<Time> {
         const color = THEME.doublePattern[line.side];
         ctx.strokeStyle = color;
         ctx.fillStyle = color;
+        const style = PATTERN_STYLE[line.status];
 
-        ctx.globalAlpha = line.small ? PATTERN_OPACITY.small : PATTERN_OPACITY.neckline;
+        ctx.globalAlpha = style.opacity;
         ctx.lineWidth = NECKLINE_WIDTH;
         ctx.setLineDash(NECKLINE_DASH);
         ctx.beginPath();
@@ -84,8 +82,7 @@ export class DoublePatternPrimitive implements ISeriesPrimitive<Time> {
         ctx.lineTo(end.x, necklineY);
         ctx.stroke();
 
-        ctx.globalAlpha = line.small ? PATTERN_OPACITY.small : PATTERN_OPACITY.line;
-        ctx.lineWidth = line.small ? SMALL_LINE_WIDTH : LINE_WIDTH;
+        ctx.lineWidth = style.width;
         ctx.setLineDash(line.status === "forming" ? FORMING_DASH : []);
         ctx.beginPath();
         ctx.moveTo(start.x, start.y);

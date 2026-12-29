@@ -13,9 +13,10 @@ import {
 } from "lightweight-charts";
 import type { DivergenceMarker, DoublePatternLine, DrawMode, EmaCross, InvalidationLine, ManualLine, MarketStateBlock, RetestZone, ZoneSuggestion } from "../../types";
 import type { Bar } from "./chartLogic";
-import { THEME } from "./chartTheme";
+import { CHART_FONT, THEME } from "./chartTheme";
 import { ZonePrimitive } from "./ZonePrimitive";
 import { MarketStatePrimitive } from "./MarketStatePrimitive";
+import { SelectedDayPrimitive } from "./SelectedDayPrimitive";
 import { DoublePatternPrimitive } from "./DoublePatternPrimitive";
 import { CrossNoticePrimitive } from "./CrossNoticePrimitive";
 import { InvalidationPrimitive } from "./InvalidationPrimitive";
@@ -66,6 +67,7 @@ const TOOLBAR_WIDTH_PX = 40;
 const TOOLBAR_HEIGHT_PX = 34;
 const SUGGESTION_BAR_WIDTH_PX = 132;
 const SUGGESTION_BUTTON_HEIGHT_PX = 40;
+const CANVAS_FONT_SAMPLE = "0123456789 BTC·년월일요 롱진행중남은거래량만봉";   // 차트 안에 쓰는 글자들
 const NO_SUGGESTIONS: ChartSuggestion[] = [];
 const NO_RUNS: ChartLongRun[] = [];
 
@@ -175,7 +177,7 @@ interface TvChartProps {
 // components/tv_chart/frontend/index.html(기존 Streamlit 커스텀 컴포넌트)의
 // 로직을 그대로 옮긴 React 버전. 서드파티 React 래퍼 대신 lightweight-charts를
 // 직접 useRef+useEffect로 감싼다(공식 권장 패턴) - RSI 서브패널, 다이버전스
-// 연결선/마커, 3모드 클릭(선택/수평선/추세선), opacity 하이라이트, "데이터
+// 연결선/마커, 3모드 클릭(선택/수평선/추세선), "데이터
 // 구성 자체가 바뀔 때만 fitContent()"로 줌 유지하는 로직까지 원본과 동일하게.
 //
 // 원본이 var 전역변수로 들고 있던 "iframe 생애주기 동안 유지되는 상태"는
@@ -223,6 +225,7 @@ export default function TvChart({
   const pendingZonePointRef = useRef<{ time: string; price: number } | null>(null);
   const trendPrimitivesRef = useRef<TrendLinePrimitive[]>([]);
   const marketStateRef = useRef<MarketStatePrimitive | null>(null);
+  const selectedDayRef = useRef<SelectedDayPrimitive | null>(null);
   const doublePatternRef = useRef<DoublePatternPrimitive | null>(null);
   const crossNoticeRef = useRef<CrossNoticePrimitive | null>(null);
   const retestZoneRef = useRef<RetestZonePrimitive | null>(null);
@@ -323,6 +326,11 @@ export default function TvChart({
     });
     chartRef.current = chart;
 
+    // 캔버스 글자는 글꼴을 받은 뒤에 바꾼다 - 받기 전에 그리면 다른 글꼴로 잰 너비가 남는다.
+    void document.fonts?.load(`12px ${CHART_FONT}`, CANVAS_FONT_SAMPLE).then(() => {
+      if (chartRef.current === chart) chart.applyOptions({ layout: { fontFamily: CHART_FONT } });
+    }, () => {});
+
     const candleSeries = chart.addCandlestickSeries({
       upColor: THEME.up, downColor: THEME.down,
       wickUpColor: THEME.up, wickDownColor: THEME.down,
@@ -345,13 +353,18 @@ export default function TvChart({
     chart.priceScale("rsi").applyOptions({ scaleMargins: RSI_MARGINS });
 
     rsi70SeriesRef.current = chart.addLineSeries({
-      color: THEME.rsi70, lineWidth: 1, lineStyle: LineStyle.Dotted, priceScaleId: "rsi",
+      color: THEME.rsiGuide, lineWidth: 1, lineStyle: LineStyle.Dotted, priceScaleId: "rsi",
       visible: false, crosshairMarkerVisible: false, lastValueVisible: false, priceLineVisible: false,
     });
     rsi30SeriesRef.current = chart.addLineSeries({
-      color: THEME.rsi30, lineWidth: 1, lineStyle: LineStyle.Dotted, priceScaleId: "rsi",
+      color: THEME.rsiGuide, lineWidth: 1, lineStyle: LineStyle.Dotted, priceScaleId: "rsi",
       visible: false, crosshairMarkerVisible: false, lastValueVisible: false, priceLineVisible: false,
     });
+
+    // 고른 날짜의 세로 띠 - 마운트 때 한 번 붙이고, 날짜는 렌더 effect에서 바꾼다.
+    const selectedDay = new SelectedDayPrimitive();
+    candleSeries.attachPrimitive(selectedDay);
+    selectedDayRef.current = selectedDay;
 
     // 시장 상태(횡보) 배경 음영 - 마운트 때 한 번 붙이고, 데이터는 렌더 effect에서 setData로 갱신한다.
     const marketState = new MarketStatePrimitive();
@@ -851,6 +864,7 @@ export default function TvChart({
       previewRef.current?.clear(); // 미리보기 잔상 제거(StrictMode 재마운트 포함)
       previewRef.current = null;
       marketStateRef.current = null;
+      selectedDayRef.current = null;
       doublePatternRef.current = null;
       crossNoticeRef.current = null;
       retestZoneRef.current = null;
@@ -903,6 +917,7 @@ export default function TvChart({
     previewRef.current?.setAxis(axis);
     measurePrimitiveRef.current?.setData(bars, barIndexRef.current, axis);
     marketStateRef.current?.setData(marketStateBlocks, axis);
+    selectedDayRef.current?.setData(selectedDate, axis);
     doublePatternRef.current?.setData(doublePatternLines, axis);
     crossNoticeRef.current?.setData(selectedDate, emaCrosses, axis);
     retestZoneRef.current?.setData(selectedDate, retestZones, axis);
@@ -922,7 +937,7 @@ export default function TvChart({
       setSelection(null);
     }
 
-    candleSeries.setData(buildCandleData(bars, selectedDate) as never);
+    candleSeries.setData(buildCandleData(bars) as never);
     volumeSeries.setData(buildVolumeData(bars, selectedDate) as never);
 
     // --- 수동 선(수평선/추세선) ---
@@ -1194,7 +1209,7 @@ export default function TvChart({
             position: "absolute", ...toolbarPosition(selection, SUGGESTION_BAR_WIDTH_PX, SUGGESTION_BUTTON_HEIGHT_PX),
             width: SUGGESTION_BAR_WIDTH_PX, display: "flex", overflow: "hidden", boxSizing: "border-box",
             background: THEME.overlayBg, border: `1px solid ${THEME.overlayBorder}`, borderRadius: 6,
-            boxShadow: "0 2px 6px rgba(0,0,0,0.5)", zIndex: 10,
+            boxShadow: THEME.overlayShadow, zIndex: 10,
           }}
         >
           {([["save", "저장", THEME.overlayText], ["dismiss", "지우기", THEME.errorText]] as const).map(([answer, text, color]) => (
@@ -1220,7 +1235,7 @@ export default function TvChart({
             position: "absolute", ...toolbarPosition(selection, TOOLBAR_WIDTH_PX, TOOLBAR_HEIGHT_PX), width: TOOLBAR_WIDTH_PX, height: TOOLBAR_HEIGHT_PX,
             display: "flex", alignItems: "center", justifyContent: "center",
             background: THEME.overlayBg, border: `1px solid ${THEME.overlayBorder}`, borderRadius: 6,
-            boxShadow: "0 2px 6px rgba(0,0,0,0.5)", zIndex: 10,
+            boxShadow: THEME.overlayShadow, zIndex: 10,
           }}
         >
           <button

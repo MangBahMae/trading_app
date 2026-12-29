@@ -50,7 +50,7 @@ const EMA_STYLE: Record<string, { label: string; color: string; dashed: boolean 
   ema9: { label: "EMA9", color: THEME.ema9, dashed: false },
   ema20: { label: "EMA20", color: THEME.ema20, dashed: false },
   ema50: { label: "EMA50", color: THEME.ema50, dashed: false },
-  ema200: { label: "EMA200", color: THEME.ema200, dashed: true },
+  ema200: { label: "EMA200", color: THEME.ema200, dashed: false },
 };
 
 // 기간 바의 짧은 글자 (접근성 이름은 WINDOW_OPTIONS의 키 그대로)
@@ -426,18 +426,18 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
       : []),
     ...(experimentButtons    // 횡보 음영은 일봉 전용 실험 기능
       ? [{
-        key: "ms", label: "횡보 음영", color: "#5b8def", active: showMarketState, experimental: true,
+        key: "ms", label: "횡보 음영", color: THEME.horizontalLine, active: showMarketState, experimental: true,
         onToggle: () => setShowMarketState((v) => !v),
       }]
       : []),
     ...(experimentButtons
       ? [{ key: "unified-signals", label: unifiedSignalsTitle, color: THEME.text, active: showUnified,
         onToggle: () => setShowUnified((value) => !value) },
-        { key: "rapid-drop", label: "급락 대응 · 실험", color: "#efad76", active: showRapidDrop, experimental: true,
+        { key: "rapid-drop", label: "급락 대응 · 실험", color: THEME.ema20, active: showRapidDrop, experimental: true,
           onToggle: () => setShowRapidDrop((value) => !value) },
         { key: "rise-response", label: "상승·급등 대응 · 실험", color: THEME.up, active: showRiseResponse, experimental: true,
           onToggle: () => setShowRiseResponse((value) => !value) },
-        { key: "breakout-retest", label: breakoutTitle, color: "#70d9b5", active: showBreakout, experimental: true,
+        { key: "breakout-retest", label: breakoutTitle, color: THEME.up, active: showBreakout, experimental: true,
           onToggle: () => setShowBreakout((value) => !value) },
         { key: "chart-structure", label: chartStructureTitle, color: THEME.up, active: showChartStructure, experimental: true,
           onToggle: () => setShowChartStructure((value) => !value) },

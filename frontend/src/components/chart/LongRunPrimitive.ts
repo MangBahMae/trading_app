@@ -2,7 +2,7 @@ import type {
   ISeriesPrimitive, ISeriesPrimitivePaneRenderer, ISeriesPrimitivePaneView, SeriesAttachedParameter, Time,
 } from "lightweight-charts";
 import type { Bar } from "./chartLogic";
-import { THEME } from "./chartTheme";
+import { CHART_FONT, THEME } from "./chartTheme";
 import { MIN_NUMBER_SPACING_PX, openLabelBox, raiseAbove, runWidth, type ChartLongRun, type TextBox } from "./longRun";
 import type { TimeAxis } from "./timeAxis";
 
@@ -11,10 +11,10 @@ type DrawTarget = Parameters<ISeriesPrimitivePaneRenderer["draw"]>[0];
 const DOT_RADIUS = 4;
 const CROSS_HALF_PX = 5;   // ✕ 크기의 절반
 const CROSS_WIDTH = 2;
-const NUMBER_FONT = "bold 11px sans-serif";
+const NUMBER_FONT = `600 11px ${CHART_FONT}`;
 const NUMBER_HEIGHT_PX = 12;
 const NUMBER_GAP_PX = 3;   // 캔들 고가와 숫자 사이
-const LABEL_FONT = "12px sans-serif";
+const LABEL_FONT = `12px ${CHART_FONT}`;
 const LABEL_PADDING_PX = 6;
 const LABEL_HEIGHT_PX = 20;
 
@@ -95,7 +95,7 @@ export class LongRunPrimitive implements ISeriesPrimitive<Time> {
           ctx.stroke();
         }
 
-        ctx.fillStyle = THEME.longRun.strong;
+        ctx.fillStyle = THEME.longRun.line;
         if (path[0].time === run.start) {
           ctx.beginPath();
           ctx.arc(path[0].x, path[0].mid, DOT_RADIUS, 0, Math.PI * 2);
@@ -137,7 +137,7 @@ export class LongRunPrimitive implements ISeriesPrimitive<Time> {
           const box = openLabelBox({ x: last.x, y: last.mid }, size, obstacles, mediaSize);
           ctx.fillStyle = THEME.longRun.labelFill;
           ctx.fillRect(box.x, box.y, box.width, box.height);
-          ctx.fillStyle = THEME.longRun.strong;
+          ctx.fillStyle = THEME.longRun.labelText;
           ctx.textAlign = "left";
           ctx.textBaseline = "middle";
           ctx.fillText(run.label, box.x + LABEL_PADDING_PX, box.y + box.height / 2);

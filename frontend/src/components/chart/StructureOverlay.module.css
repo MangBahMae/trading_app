@@ -12,7 +12,7 @@
   border: 1px solid var(--border-color);
   border-radius: 4px;
   color: var(--text-color);
-  background: rgba(19, 23, 34, 0.93);
+  background: var(--surface-color);
   font-size: 0.74rem;
   line-height: 1.4;
   pointer-events: none;
@@ -32,4 +32,4 @@
   cursor: pointer;
   pointer-events: auto;
 }
-.focus:hover { color: white; }
+.focus:hover { color: var(--muted-color); }

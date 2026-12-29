@@ -62,7 +62,7 @@ describe("롱 진행선", () => {
     expect([dense.dots.length, dense.strokes.length]).toEqual([1, 3]);   // 선 둘과 ✕
   });
 
-  it("손절로 끝난 날에만 흰 ✕를 찍는다", () => {
+  it("손절로 끝난 날에만 ✕를 찍는다", () => {
     expect(draw([run({ status: "stopped" })]).strokes.at(-1)).toEqual(
       { width: 2, color: THEME.longRun.stop, points: [[35, 91], [45, 101], [35, 101], [45, 91]] });
     expect(draw([run({})]).strokes).toHaveLength(1);

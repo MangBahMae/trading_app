@@ -139,7 +139,7 @@
 .tpTable td {
   text-align: right;
   padding: 6px 8px;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--hairline-color);
 }
 
 .tpTable th:first-child,
