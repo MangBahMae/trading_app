@@ -45,7 +45,7 @@ cd frontend && npx tsc -b && npx vitest run && npm run build   # 모두 통과�
 5. **일봉 로직과 주봉 로직은 분리**돼 있다. 주봉 작업이 일봉 응답(`/api/dashboard`, `/api/market-state`)을 바꾸면 안 된다 -
    일봉 응답 JSON을 수정 전/후로 비교해 동일함을 증명하는 방식을 썼다. 기준값은 상수로 빼고(일봉/주봉 상수 분리), 매직 넘버를 코드에 박지 않는다.
 6. **기능 플래그**(`feature_flags.py`): RSI 과매도 신호/다이버전스 마커는 `False`로 꺼 둔 것(코드는 보존), 캔들 패턴 "참고"는 `True`(패널이 안 쓰는 옛 함수에만 영향).
-   `ENABLE_EMA50_BREAKOUT_HOLD`, `ENABLE_EMA20_FIRST_TOUCH`, `ENABLE_FLOOR_CANDLE`은 `True`로 켜 둔 일봉 패널 규칙이다(따로 끌 수 있다).
+   `ENABLE_EMA50_BREAKOUT_HOLD`, `ENABLE_EMA20_FIRST_TOUCH`, `ENABLE_RSI2_DIP`, `ENABLE_FLOOR_CANDLE`은 `True`로 켜 둔 일봉 패널 규칙이다(따로 끌 수 있다).
    `ENABLE_ZONE_SUGGESTIONS`도 `True`다. 끄면 일봉 응답의 `zone_suggestions`가 null이고 차트의 제안 존과 버튼이 없어진다.
    `ENABLE_LONG_RUNS`도 `True`다. 끄면 일봉 응답의 `long_runs`가 null이고 차트의 롱 진행선과 버튼이 없어진다.
    `feature_flags.ENABLE_X`처럼 **모듈 속성으로 읽는다**(테스트가 바꿔 볼 수 있게 `from ... import` 금지).
@@ -65,6 +65,7 @@ cd frontend && npx tsc -b && npx vitest run && npm run build   # 모두 통과�
 - **EMA**(`sr_touch.py`): EMA50/200. 패널은 `compute_ema_side_signals()`를 쓴다(`pipeline.panel_signals_by_date`가 옛 EMA 신호와 바꿔 넣음). 옛 `compute_sr_touch`(0.1%/0.5% 구간)는 `scripts/` 회귀 비교용으로 보존.
 - **EMA50 돌파 버티기**(`ema50_breakout.py`, 패널 전용, `docs/signal-redesign-spec.md` 2-1b): 위로 넘은 첫날은 개수에서 빼고(참고, `EMA50 위로 마감 · …`), 넘기 전날 EMA20이 EMA50보다 3%까지만 아래였고 3일 연속 위에서 마감하면 3일째에 롱(같은 날 지지는 뺌). 이틀 안에 다시 아래로 마감하면 숏 문구만 `EMA50 돌파 실패`. 위험 단계의 저항 돌파 판정은 그대로다. `feature_flags.ENABLE_EMA50_BREAKOUT_HOLD`로 끄면 옛 규칙이다. 화면은 문구 앞머리(`DailySignalPanel.tsx`의 `UNCOUNTED_PREFIXES`)로 롱에서 뺀 것임을 안다.
 - **EMA20 첫 접촉**(`ema20_first_touch.py`, 패널 전용, `docs/signal-redesign-spec.md` 2-1c): EMA20이 EMA50보다 3% 이상 아래로 벌어진 하락에서 5일 이상 안 닿다가 처음 고가가 EMA20에 닿은 날 숏. EMA20이 EMA50 위로 올라온 적이 있어야 다시 첫 접촉이 된다. `feature_flags.ENABLE_EMA20_FIRST_TOUCH`로 끈다. EMA50 돌파 버티기와 이 신호의 결과는 각 테스트 파일에 넣어 둔 기준 코드와 똑같아야 한다.
+- **RSI2 눌림**(`rsi2_dip.py`, 패널 전용, `docs/signal-redesign-spec.md` 2-1d): 종가가 EMA200 위이고 RSI(2)가 10보다 낮으면 롱. 끝날 때까지 다시 안 띄우고, 신호 다음 날부터 종가가 5일 평균보다 높은 첫날 끝난다. 끝난 날은 `rsi2_end_by_date` 문구로 패널에 한 줄 보일 뿐 개수·괄호 숫자·위험 단계에 안 넣고, 금지로 막힌 신호의 끝은 안 보인다. `feature_flags.ENABLE_RSI2_DIP`로 끈다. 결과는 `tests/test_rsi2_dip.py`에 넣어 둔 기준 코드와 똑같아야 한다. 주봉 응답 스키마에는 이 필드가 없다.
 - **장악형 상승**(`bullish_engulfing.py`, 패널 전용): `bearish_engulfing.py`를 뒤집은 롱. 3~4봉 급락 직후는 카운트 제외. 꺼 둔 엔진의 `daily_bullish_engulfing.py`와는 별개다.
 - **투매 소진**(`selling_climax.py`, 패널 전용): 전날 장대음봉(3.5%) + 오늘 몸통 70% 이하 + 거래량 80% 이상이면 롱. 거래량 배수는 문구일 뿐 조건이 아니다. 같은 날 매물소진 롱은 패널에서 뺀다.
 - **급락 저점 재방문**(`crash_retest.py`, 패널 전용, `docs/signal-redesign-spec.md` 2-5c): 앞 20봉 최고가에서 20% 넘게 떨어진 최저가 캔들(급락 저점)의 꼬리 끝~몸통 아래에 4~75봉 뒤 다시 닿고, 종가가 그 저점 이상이며 양봉이거나 도지류면 롱. 닿을 때마다 내고 다른 롱과 겹쳐도 둘 다 둔다. 결과는 `tests/test_crash_retest.py`에 넣어 둔 기준 코드와 똑같아야 한다.
@@ -81,7 +82,7 @@ cd frontend && npx tsc -b && npx vitest run && npm run build   # 모두 통과�
 - **롱 진행선**(`long_runs.py`, 일봉 차트 표시 전용, `docs/signal-redesign-spec.md` 2-7c): 롱 개수가 더 많은 날 시작해 숏 개수가 더 많은 날마다 1/3씩 팔고, 세 번 팔거나 8% 손절이면 끝나는 분홍 선. 신호가 아니라서 개수·괄호 숫자·위험 단계를 바꾸지 않는다. 선/존은 그은 날(`created_at`)부터만 써서 개수를 다시 세므로, 나중에 그은 선/존이 지난 진행선을 바꾸지 않는다. 결과는 `tests/test_long_runs.py`에 넣어 둔 기준 코드와 똑같아야 한다. 그리기는 `LongRunPrimitive.ts`, 굵기·글자·자리는 `longRun.ts`. 주봉 응답 스키마에는 이 필드가 없다.
 - **패널 신호 모으기**(`panel_signals.py`): 선/존 목록을 주면 날마다의 신호(위험 단계 적용 뒤)와 롱/숏 개수를 돌려준다. 응답의 `signals`와 롱 진행선의 개수가 같은 코드를 쓴다. 새 패널 신호는 여기 묶음에 넣는다(`pipeline.panel_signals_by_date`에 넣은 것은 저절로 들어온다).
 - **주봉**(`weekly_*.py`, `docs/weekly_signals.md`): 반전 캔들/장악형/매물소진/EMA20·50·200 터치, 주봉 전용 상수. 선/존은 일봉에서 그린 것을 **표시만**(주봉 신호엔 안 씀, 1W에서 그리기/편집/삭제 불가). 날짜는 그 날이 들어 있는 주봉 캔들에 맞춰 그린다(`timeAxis.ts`).
-- **일봉 신호 패널**(`DailySignalPanel.tsx`, `docs/signal-redesign-spec.md` 2-8): `현재 추세`(그 아래 골든/데드크로스나 무효된 신호가 있는 날만 한 줄씩)와 `롱 n · 숏 n`만 보이고, 누른 쪽의 근거만 펼친다(다른 날짜를 골라도 펼친 쪽 유지, 새로고침하면 접힘). 개수에 안 센 내용은 버튼 괄호에 이름 없이 숫자 하나로 붙인다: `숏 1 (2)`. 숫자는 펼쳤을 때 "개수에서 뺀 신호" 목록의 개수(급등락으로 빠진 장악형, EMA50을 넘은 첫날, 바닥 도지·망치도 셈)에, 더블 패턴 문구가 있으면 1을 더한 값이다("패턴 꺼짐"이어도 셈). 0이면 괄호가 없다. `금지 중`은 금지 단계에서도 센 신호(투매 소진)가 있을 때만 붙고(`롱 1 (금지 중)`, 안 센 것도 있으면 `롱 1 (금지 중 · 1)`), 근거 끝에 `(롱 금지 중에 뜬 신호)`를 화면에서만 붙인다. 무효선이 있는 신호는 근거 아래에 한 줄 더 보인다. 서버에서 꺼 둔 실험 기능은 패널에 아무것도 안 그린다. 주봉은 옛 `SignalPanel.tsx`를 쓴다.
+- **일봉 신호 패널**(`DailySignalPanel.tsx`, `docs/signal-redesign-spec.md` 2-8): `현재 추세`(그 아래 골든/데드크로스, 무효된 신호, RSI2 눌림 종료가 있는 날만 한 줄씩)와 `롱 n · 숏 n`만 보이고, 누른 쪽의 근거만 펼친다(다른 날짜를 골라도 펼친 쪽 유지, 새로고침하면 접힘). 개수에 안 센 내용은 버튼 괄호에 이름 없이 숫자 하나로 붙인다: `숏 1 (2)`. 숫자는 펼쳤을 때 "개수에서 뺀 신호" 목록의 개수(급등락으로 빠진 장악형, EMA50을 넘은 첫날, 바닥 도지·망치도 셈)에, 더블 패턴 문구가 있으면 1을 더한 값이다("패턴 꺼짐"이어도 셈). 0이면 괄호가 없다. `금지 중`은 금지 단계에서도 센 신호(투매 소진)가 있을 때만 붙고(`롱 1 (금지 중)`, 안 센 것도 있으면 `롱 1 (금지 중 · 1)`), 근거 끝에 `(롱 금지 중에 뜬 신호)`를 화면에서만 붙인다. 무효선이 있는 신호는 근거 아래에 한 줄 더 보인다. 서버에서 꺼 둔 실험 기능은 패널에 아무것도 안 그린다. 주봉은 옛 `SignalPanel.tsx`를 쓴다.
 - 화면: 상단 바 `1D / 1W`, 왼쪽 도구 막대, 차트 위 범례(OHLC + 지표 토글), 아래 기간 바(기본 6M, 고른 기간이 폰에서도 다 보이게 맞춘다), 오른쪽 신호 패널.
 - **등락률 재기**(`measure.ts` 계산·문구·클릭 상태, `MeasurePrimitive.ts` 그리기): 일봉·주봉 차트에서 Shift + 왼쪽 클릭(또는 끌기)으로 시작하고, 한 번 더 클릭하면 고정, 또 클릭하거나 Esc면 지운다. 저장하지 않는다. 그리기 모드에서는 안 되고, 그리기 모드·1D/1W·기간을 바꾸면 지운다. 재는 중의 클릭은 날짜나 선·존을 고르지 않는다.
 - **폰 배치**(너비 480px 이하, 일봉/주봉 공통, CSS만): 상단 바는 두 줄(데이터 범위 숨김), 범례는 차트 위 별도 두 줄, 기간 바의 켜짐/꺼짐 버튼들은 기간 버튼 아랫줄.

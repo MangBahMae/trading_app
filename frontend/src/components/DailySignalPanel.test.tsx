@@ -80,6 +80,19 @@ describe("일봉 신호 패널", () => {
     expect(screen.queryByRole("list", { name: "무효된 신호" })).toBeNull();
   });
 
+  it("RSI2 눌림 종료는 무효된 신호 아래에 한 줄로, 롱/숏을 안 눌러도 보인다. 개수와 괄호 숫자에는 안 들어간다", async () => {
+    const text = "RSI2 눌림 종료 · 10-07 신호";
+    const { rerender } = render(<DailySignalPanel candle={candle} signals={signals} trend="역배열" risk={risk} invalidated={["무효 문구"]} rsi2End={text} />);
+    expect(screen.getByText(text).previousElementSibling).toBe(screen.getByRole("list", { name: "무효된 신호" }));
+    expect(evidence()).toBeNull();
+    expect(button(/롱/)).toHaveTextContent(/^롱 2 \(2\)$/);
+    expect(button(/숏/)).toHaveTextContent(/^숏 1 \(1\)$/);
+    await userEvent.click(button(/롱/));
+    expect(evidence()).not.toHaveTextContent(text);
+    rerender(<DailySignalPanel candle={candle} signals={signals} trend="역배열" risk={risk} />);
+    expect(screen.queryByText(/RSI2 눌림 종료/)).toBeNull();
+  });
+
   it("무효선은 펼친 근거에서 그 신호 아래에만 붙는다", async () => {
     render(<DailySignalPanel candle={candle} signals={[
       { ...climax("금지", 3), invalidation: "62,006 아래로 마감하면 무효" }, counted("EMA50 지지", "long", { invalidation: null }),

@@ -35,7 +35,7 @@ def test_golden_covers_every_signal_family_of_the_snapshot_lines(expected_summar
     for name in ("수평선", "EMA200"):
         assert all(has(name, kind) for kind in ("지지", "저항", "상향 돌파", "하향 이탈"))
     assert all(has("EMA50 ", kind) for kind in ("지지", "저항", "위로 마감 · #일", "위로 마감 · 이평선", "돌파 · ", "돌파 실패", "하향 이탈"))
-    assert has("EMA20 첫 접촉")
+    assert has("EMA20 첫 접촉") and has("RSI2 눌림")
     assert all(has("존 ", kind) for kind in ("지지", "저항", "상향 돌파", "하향 이탈", "지지 중", "저항 중"))
     assert set(expected_summary["zone_signals_by_ref"]) == {"27", "28", "54"}
     assert expected_summary["manual_line_ids"] == [27, 28, 54, 9001, 9002]

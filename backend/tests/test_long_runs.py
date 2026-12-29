@@ -87,6 +87,19 @@ LATEST_RUNS = [   # 2026-12-24까지 + 스냅샷의 존 3개, 2026-10-15부터
 ]
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _signals_of_the_answers():
+    """아래 정답은 RSI2 눌림이 생기기 전의 신호로 정한 것이라 끄고 확인한다. 켠 결과는 test_rsi2_dip.py가 확인한다."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(feature_flags, "ENABLE_RSI2_DIP", False)
+        yield
+
+
+@pytest.fixture(scope="module")
+def frozen_response():
+    return golden_support.daily_response()
+
+
 @pytest.fixture(scope="module")
 def zones():
     return [line for line in golden_support.load_snapshot_lines() if line["line_type"] == "zone"]

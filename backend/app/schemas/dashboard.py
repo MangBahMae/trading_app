@@ -155,6 +155,7 @@ class DailyDashboardResponse(DashboardResponse):
     prior_high_by_date: dict[str, RetestZone]            # 직전 고점 재방문을 개수에 센 날만
     invalidated_by_date: dict[str, list[str]]            # 무효된 날의 문구 - 그날 마감까지의 값만 쓴다
     invalidation_lines_by_date: dict[str, list[InvalidationLine]]   # 신호 날짜별 차트 선
+    rsi2_end_by_date: dict[str, str]                     # RSI2 눌림이 끝난 날의 문구 - 신호 개수와 무관
     zone_suggestions: list[ZoneSuggestion] | None        # 기능을 끄면 null
     long_runs: list[LongRun] | None                      # 기능을 끄면 null
 

@@ -4,7 +4,7 @@ import { MarketStateBox } from "./SignalPanel";
 import base from "./SignalPanel.module.css";
 import styles from "./DailySignalPanel.module.css";
 
-// 일봉 신호 패널 (docs/signal-redesign-spec.md 2-8). 기본 화면은 추세 한 줄(골든/데드크로스나 무효된 신호가 있으면
+// 일봉 신호 패널 (docs/signal-redesign-spec.md 2-8). 기본 화면은 추세 한 줄(골든/데드크로스나 무효된 신호, RSI2 눌림 종료가 있으면
 // 그 아래 한 줄씩)과 롱/숏 개수뿐이고, 누른 쪽의 근거만 펼친다.
 // 주봉은 SignalPanel을 그대로 쓴다.
 
@@ -14,6 +14,7 @@ interface Props {
   trend?: TrendName;
   emaCrosses?: EmaCross[];   // 골든/데드크로스 발생과 예고 - 개수와 위험 단계에 안 들어간다
   invalidated?: string[];    // 이날 무효선이 깨진 신호의 문구 - 반대 방향 신호가 아니고, 개수와 위험 단계에 안 들어간다
+  rsi2End?: string;          // 이날 끝난 RSI2 눌림의 문구 - 신호가 아니고, 개수와 괄호 숫자, 위험 단계에 안 들어간다
   risk?: Record<Direction, RiskInfo>;
   doublePattern?: Partial<Record<Direction, string>>;   // 더블바텀(롱)/더블탑(숏) 문구 - 롱/숏 개수에 안 들어가고, 버튼 괄호의 숫자에 1로 들어간다
   marketState?: MarketStateRow | null;
@@ -118,7 +119,7 @@ function SignalCounts({ signals, risk, doublePattern, open, setOpen }: Pick<Prop
   );
 }
 
-export default function DailySignalPanel({ candle, signals, trend, emaCrosses = [], invalidated = [], risk, doublePattern, marketState = null, marketStateParams = null, children }: Props) {
+export default function DailySignalPanel({ candle, signals, trend, emaCrosses = [], invalidated = [], rsi2End, risk, doublePattern, marketState = null, marketStateParams = null, children }: Props) {
   // 펼친 쪽. 다른 날짜를 골라도 유지하고, 저장하지 않으므로 새로고침하면 접힌 상태로 시작한다.
   const [open, setOpen] = useState<Direction | null>(null);
   if (!candle) {
@@ -142,6 +143,7 @@ export default function DailySignalPanel({ candle, signals, trend, emaCrosses = 
       {invalidated.length > 0 && (
         <ul aria-label="무효된 신호" className={styles.invalidated}>{invalidated.map((text) => <li key={text}>{text}</li>)}</ul>
       )}
+      {rsi2End && <p className={styles.rsi2End}>{rsi2End}</p>}
       <SignalCounts signals={signals} risk={risk} doublePattern={doublePattern} open={open} setOpen={setOpen} />
       {marketState && <div className={styles.extra}><MarketStateBox row={marketState} params={marketStateParams} /></div>}
       {children}
