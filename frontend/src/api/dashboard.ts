@@ -1,4 +1,4 @@
-import type { DashboardResponse, Timeframe } from "../types";
+import type { DashboardResponse, Timeframe, ZoneSuggestion } from "../types";
 
 // 서버 배포에서는 같은 도메인의 /api/...를 상대 경로로 부른다(빈 문자열). 개발 중에는 Vite 프록시
 // (vite.config.ts)가 /api를 백엔드로 넘기고, 필요하면 VITE_API_BASE_URL로 다른 주소를 지정할 수 있다.
@@ -96,4 +96,26 @@ export async function deleteLine(lineId: number): Promise<void> {
   if (!resp.ok) {
     throw new Error(`선 삭제 실패: ${resp.status}`);
   }
+}
+
+async function answerZoneSuggestion(action: "save" | "dismiss", failure: string, zone: ZoneSuggestion) {
+  const { time1, price1, time2, price2 } = zone;
+  const resp = await fetch(`${API_BASE_URL}/api/zone-suggestions/${action}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ time1, price1, time2, price2 }),
+  });
+  if (!resp.ok) {
+    throw new Error(`${failure}: ${resp.status}`);
+  }
+  return resp.json();
+}
+
+// 제안 존을 직접 그린 존처럼 저장한다. 돌려주는 id는 새 존의 id다.
+export async function saveZoneSuggestion(zone: ZoneSuggestion): Promise<{ id: number }> {
+  return answerZoneSuggestion("save", "제안 존 저장 실패", zone);
+}
+
+export async function dismissZoneSuggestion(zone: ZoneSuggestion): Promise<void> {
+  await answerZoneSuggestion("dismiss", "제안 존 지우기 실패", zone);
 }

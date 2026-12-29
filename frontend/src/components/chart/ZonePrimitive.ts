@@ -12,6 +12,7 @@ export interface ZoneSpec {
   top: number;     // 구간 상단 가격
   bottom: number;  // 구간 하단 가격
   selected: boolean; // 클릭으로 선택됨 - 굵은 테두리 + 네 꼭지점 핸들로 강조
+  suggested?: boolean; // 저장 전의 제안 존 - 옅은 점선. 고르면 굵은 실선이 되고 핸들은 없다
 }
 
 export interface ZoneContext {
@@ -22,6 +23,8 @@ export interface ZoneContext {
 type DrawTarget = Parameters<ISeriesPrimitivePaneRenderer["draw"]>[0];
 
 const HANDLE_SIZE_PX = 8;
+const SUGGESTED_ALPHA = 0.6;
+const SUGGESTED_DASH = [5, 4];
 
 // lightweight-charts 4.1 시리즈 프리미티브로 그리는 존(반투명 직사각형).
 // 좌표는 그릴 때마다(줌/스크롤/가격축 변화마다) 차트에서 다시 구하므로 가격/시간에
@@ -91,6 +94,10 @@ export class ZonePrimitive implements ISeriesPrimitive<Time> {
       const h = Math.abs(yBottom - yTop);
       const color = ZONE_COLORS[zoneColorKind(spec.top, spec.bottom, ctx.lastClose)];
 
+      if (spec.suggested) {
+        context.globalAlpha = SUGGESTED_ALPHA;   // draw가 끝나면 원래 값으로 돌아간다
+        if (!spec.selected) context.setLineDash(SUGGESTED_DASH);
+      }
       context.fillStyle = color.fill;
       context.fillRect(x1, y, x2 - x1, h);
       const bw = spec.selected ? 3 : 1;
@@ -98,7 +105,7 @@ export class ZonePrimitive implements ISeriesPrimitive<Time> {
       context.lineWidth = bw;
       context.strokeRect(x1 + bw / 2, y + bw / 2, Math.max(x2 - x1 - bw, 0), Math.max(h - bw, 0));
 
-      if (spec.selected) {
+      if (spec.selected && !spec.suggested) {
         // 네 꼭지점 핸들. 시작이 데이터 이전이라 왼쪽에서 잘려 실제 꼭지점이 안 보이는 쪽은 그리지 않는다
         // (미래 쪽 꼭지점은 계산한 좌표에 그대로 그린다).
         const leftClipped = ctx.axis.firstDate !== null && spec.time1 < ctx.axis.firstDate;

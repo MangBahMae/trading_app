@@ -12,7 +12,7 @@ BTCUSDT 신호 대시보드. 사용자와는 **한국어**로 소통한다. 코�
 | `frontend/` | React + TypeScript + Vite + lightweight-charts 4.1.3. 다크 테마, 차트 중심 레이아웃 |
 | `scripts/` | **원본(Streamlit 시절) 코드. 수정 금지** - 회귀 테스트의 기준선이다 |
 | `app.py`, `components/` | 예전 Streamlit 앱(scripts/ 원본을 씀). 건드리지 않는다 |
-| `data/merged/` | `*.parquet` 캐시(git 제외, 자동 생성), `manual_lines.db`(**사용자가 차트에 직접 그린 선/존 - 사용자 데이터**) |
+| `data/merged/` | `*.parquet` 캐시(git 제외, 자동 생성), `manual_lines.db`(**사용자가 차트에 직접 그린 선/존 - 사용자 데이터**. 제안 존을 저장하거나 지우면 `zone_suggestion_answers` 표도 생긴다) |
 | `docs/` | `weekly_signals.md`(주봉 규칙/상수), `golden_tests.md`(고정 데이터/골든값), `CURRENT_STATE.md`(2026-09 시점 옛 문서 - 최신 아님) |
 
 ## 실행 / 테스트
@@ -46,6 +46,7 @@ cd frontend && npx tsc -b && npx vitest run && npm run build   # 모두 통과�
    일봉 응답 JSON을 수정 전/후로 비교해 동일함을 증명하는 방식을 썼다. 기준값은 상수로 빼고(일봉/주봉 상수 분리), 매직 넘버를 코드에 박지 않는다.
 6. **기능 플래그**(`feature_flags.py`): RSI 과매도 신호/다이버전스 마커는 `False`로 꺼 둔 것(코드는 보존), 캔들 패턴 "참고"는 `True`(패널이 안 쓰는 옛 함수에만 영향).
    `ENABLE_EMA50_BREAKOUT_HOLD`, `ENABLE_EMA20_FIRST_TOUCH`, `ENABLE_FLOOR_CANDLE`은 `True`로 켜 둔 일봉 패널 규칙이다(따로 끌 수 있다).
+   `ENABLE_ZONE_SUGGESTIONS`도 `True`다. 끄면 일봉 응답의 `zone_suggestions`가 null이고 차트의 제안 존과 버튼이 없어진다.
    `feature_flags.ENABLE_X`처럼 **모듈 속성으로 읽는다**(테스트가 바꿔 볼 수 있게 `from ... import` 금지).
    화면 쪽 플래그는 `frontend/src/featureFlags.ts`: 차트 위 횡보 음영/2층 실험 버튼은 `showExperimentButtons: false`로 숨겨 두었다(코드는 보존).
 7. 삭제한 것(복원하지 않기로 함): 다우이론 라벨, RSI 과매수 신호. 지우지 않고 끈 것은 위 플래그로 되살린다.
@@ -59,6 +60,7 @@ cd frontend && npx tsc -b && npx vitest run && npm run build   # 모두 통과�
 - **선·EMA 공통**(`line_side.py`, `docs/signal-redesign-spec.md` 2-1): 전날 종가의 쪽과 오늘 마감한 쪽을 비교해 지지/저항/상향 돌파/하향 이탈. 닿음은 저가~고가(여유 없음), 선 하나에 하루 최대 1개, 첫날(추세선 시작일, EMA 첫 계산일)은 신호 없음.
 - **수동 선**(`manual_lines.py`): 패널은 `compute_line_side_signals()`만 쓴다. 근접/돌파/유지 중을 내는 옛 함수는 꺼 둔 2층 엔진용으로 보존. **추세선은 찍은 두 점 사이(양 끝 날짜 포함)에서만** 그리고 평가한다(위험 단계의 붕괴/돌파도 같음). 같은 날 두 점이면 캔들 한 칸 너비 수평선. 오른쪽 무한 연장은 옛 함수에만 남아 있다.
 - **존**(`zone_signals.py`): 시간 범위는 time1~time2만(오른쪽 연장 안 함). 패널은 `compute_zone_side_signals()`만 쓴다(`docs/signal-redesign-spec.md` 2-2): 들어오기 전 쪽과 마감한 쪽을 비교해 지지/저항/상향 돌파/하향 이탈, 존 안 마감은 위에서 들어왔으면 롱 "지지 중", 아래에서 들어왔으면 숏 "저항 중"(들어온 쪽은 존을 그린 기간보다 앞의 캔들까지 거슬러 마지막 존 밖 마감으로 정하고, 없으면 신호 없음). 반응/이탈/스윕을 내는 옛 함수와 `sweep_direction()`은 2층 엔진용으로 보존. 존 근처 판정은 캔들 신호의 `near_zone` 플래그.
+- **제안 존**(`zone_rule.py` 긋는 규칙, `zone_suggestions.py` 고르기·기록, 일봉 차트 표시 전용, `docs/signal-redesign-spec.md` 2-2b): 앱이 흐린 점선으로 미리 그려 보여주는 존. 저장하기 전에는 신호가 아니라서 개수·괄호 숫자·위험 단계·"그은 선 관리"에 넣지 않는다. 저장하면 직접 그린 존과 똑같다. `zone_rule.py`의 숫자와 계산은 사용자가 그은 차트에 맞춘 것이라 바꾸지 않는다. 주봉 응답 스키마에는 이 필드가 없다.
 - **EMA**(`sr_touch.py`): EMA50/200. 패널은 `compute_ema_side_signals()`를 쓴다(`pipeline.panel_signals_by_date`가 옛 EMA 신호와 바꿔 넣음). 옛 `compute_sr_touch`(0.1%/0.5% 구간)는 `scripts/` 회귀 비교용으로 보존.
 - **EMA50 돌파 버티기**(`ema50_breakout.py`, 패널 전용, `docs/signal-redesign-spec.md` 2-1b): 위로 넘은 첫날은 개수에서 빼고(참고, `EMA50 위로 마감 · …`), 넘기 전날 EMA20이 EMA50보다 3%까지만 아래였고 3일 연속 위에서 마감하면 3일째에 롱(같은 날 지지는 뺌). 이틀 안에 다시 아래로 마감하면 숏 문구만 `EMA50 돌파 실패`. 위험 단계의 저항 돌파 판정은 그대로다. `feature_flags.ENABLE_EMA50_BREAKOUT_HOLD`로 끄면 옛 규칙이다. 화면은 문구 앞머리(`DailySignalPanel.tsx`의 `UNCOUNTED_PREFIXES`)로 롱에서 뺀 것임을 안다.
 - **EMA20 첫 접촉**(`ema20_first_touch.py`, 패널 전용, `docs/signal-redesign-spec.md` 2-1c): EMA20이 EMA50보다 3% 이상 아래로 벌어진 하락에서 5일 이상 안 닿다가 처음 고가가 EMA20에 닿은 날 숏. EMA20이 EMA50 위로 올라온 적이 있어야 다시 첫 접촉이 된다. `feature_flags.ENABLE_EMA20_FIRST_TOUCH`로 끈다. EMA50 돌파 버티기와 이 신호의 결과는 각 테스트 파일에 넣어 둔 기준 코드와 똑같아야 한다.

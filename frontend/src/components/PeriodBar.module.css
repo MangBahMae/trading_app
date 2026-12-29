@@ -45,3 +45,17 @@
   font-size: 0.72rem;
   color: var(--muted-color);
 }
+
+/* 폰: 스위치 두 개까지 한 줄에 */
+@media (max-width: 480px) {
+  .bar {
+    gap: 8px;
+    padding: 0 4px;
+  }
+
+  .button,
+  .buttonActive {
+    padding: 3px 7px;
+    white-space: nowrap;
+  }
+}

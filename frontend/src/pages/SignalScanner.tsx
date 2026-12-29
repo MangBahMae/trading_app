@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
-  addHorizontalLine, addTrendLine, addZone, deleteLine, getDashboard, updateTrend, updateZone,
+  addHorizontalLine, addTrendLine, addZone, deleteLine, dismissZoneSuggestion, getDashboard, saveZoneSuggestion, updateTrend, updateZone,
 } from "../api/dashboard";
 import { getMarketState } from "../api/marketState";
 import { breakoutTitle, getBreakoutRetest } from "../api/breakoutRetest";
@@ -17,7 +17,7 @@ import { useServerOff } from "../hooks/useServerOff";
 import { useStoredSwitch } from "../hooks/useStoredSwitch";
 import { featureFlags } from "../featureFlags";
 import NumberInput from "../components/NumberInput";
-import type { EmaSeriesConfig } from "../components/chart/TvChart";
+import type { ChartSuggestion, EmaSeriesConfig } from "../components/chart/TvChart";
 import { THEME } from "../components/chart/chartTheme";
 import AppTopBar from "../components/AppTopBar";
 import ChartArea from "../components/ChartArea";
@@ -37,7 +37,7 @@ import DoubleTopPanel from "../components/DoubleTopPanel";
 import TripleStructurePanel from "../components/TripleStructurePanel";
 import UnifiedSignalsPanel from "../components/UnifiedSignalsPanel";
 import ToolRail from "../components/ToolRail";
-import type { DashboardResponse, DoublePatternLine, DrawMode, EmaCross, InvalidationLine, MarketStateBlock, MarketStateResponse, Timeframe } from "../types";
+import type { DashboardResponse, DoublePatternLine, DrawMode, EmaCross, InvalidationLine, MarketStateBlock, MarketStateResponse, Timeframe, ZoneSuggestion } from "../types";
 import styles from "./SignalScanner.module.css";
 
 const WINDOW_OPTIONS: Record<string, number | null> = {
@@ -63,6 +63,7 @@ const MS_DEBOUNCE_MS = 200;
 const NO_PATTERNS: DoublePatternLine[] = [];
 const NO_CROSSES: EmaCross[] = [];
 const NO_INVALIDATION: InvalidationLine[] = [];
+const NO_SUGGESTIONS: ChartSuggestion[] = [];
 const NO_BLOCKS: MarketStateBlock[] = []; // 토글 OFF일 때 넘기는 빈 배열(참조 고정 - 불필요한 재렌더 방지)
 
 // 1W에서 기간 바 오른쪽에 보이는 안내
@@ -72,6 +73,8 @@ const DIV_MARKER_COLOR: Record<string, string> = {
   regular_bullish: THEME.divergenceUp,
   regular_bearish: THEME.divergenceDown,
 };
+
+const suggestionKey = (zone: ZoneSuggestion) => `${zone.time1}|${zone.price1}|${zone.time2}|${zone.price2}`;
 
 export default function SignalScanner({ nav }: { nav: ReactNode }) {
   // 1D(일봉) / 1W(주봉): 데이터와 선택한 날짜는 봉 간격마다 따로 들고 있어서 전환해도 서로 안 섞이고, 1D로 돌아오면 바로 보인다.
@@ -97,6 +100,9 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
   const [showRsi, setShowRsi] = useState(false);
   const [showDivergence, setShowDivergence] = useState(false);
   const [showPatterns, setShowPatterns] = useStoredSwitch("ccx.showPatterns", true);
+  const [showSuggestions, setShowSuggestions] = useStoredSwitch("ccx.showZoneSuggestions", true);
+  // 저장/지우기를 눌렀지만 새 데이터가 아직 안 온 제안. 지운 것은 바로 감추고, 저장한 것은 새 존이 올 때까지 두되 다시 못 누르게 한다.
+  const [answered, setAnswered] = useState<Record<string, "save" | "dismiss">>({});
   const [showRapidDrop, setShowRapidDrop] = useState(false);
   const [showRiseResponse, setShowRiseResponse] = useState(false);
   const [showBreakout, setShowBreakout] = useState(false);
@@ -284,6 +290,15 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
     );
   }, [data, showDivergence, visibleDates]);
 
+  const suggestions = timeframe === "1D" ? data?.zone_suggestions : null;   // 서버에서 껐거나 주봉이면 없다
+  const zoneSuggestions = useMemo(
+    () => (showSuggestions && suggestions
+      ? suggestions.filter((zone) => answered[suggestionKey(zone)] !== "dismiss")
+        .map((zone) => ({ ...zone, saving: answered[suggestionKey(zone)] === "save" }))
+      : NO_SUGGESTIONS),
+    [suggestions, showSuggestions, answered],
+  );
+
   const selectedCandle = useMemo(
     () => data?.candles.find((c) => c.date === selectedDate) ?? null,
     [data, selectedDate],
@@ -320,6 +335,25 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
   const handleDeleteLine = (lineId: number) => {
     deleteLine(lineId).then(() => loadDashboard(false, "1D"));
   };
+
+  // 제안 존 저장/지우기 - 실패하면 제안을 되돌리고 reject해서 TvChart가 에러를 보여준다.
+  const answerSuggestion = async <T,>(answer: "save" | "dismiss", zone: ZoneSuggestion, request: Promise<T>): Promise<T> => {
+    const key = suggestionKey(zone);
+    const forget = () => setAnswered(({ [key]: _done, ...rest }) => rest);
+    setAnswered((prev) => ({ ...prev, [key]: answer }));
+    try {
+      const result = await request;
+      loadDashboard(false, "1D", forget);
+      return result;
+    } catch (err) {
+      forget();
+      throw err;
+    }
+  };
+  const handleSaveSuggestion = async (zone: ZoneSuggestion) =>
+    (await answerSuggestion("save", zone, saveZoneSuggestion(zone))).id;
+  const handleDismissSuggestion = (zone: ZoneSuggestion) =>
+    answerSuggestion("dismiss", zone, dismissZoneSuggestion(zone));
 
   const refreshButton = (
     <button
@@ -469,6 +503,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
               readOnly: timeframe === "1W",
               barStepDays: timeframe === "1W" ? 7 : 1,
               lines: data.manual_lines,
+              zoneSuggestions,
               onSelectDate: setSelectedDate,
               onAddHorizontalLine: handleAddHorizontal,
               onAddTrendLine: handleAddTrend,
@@ -477,6 +512,8 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
               onDeleteLine: handleDeleteLine,
               onUpdateZone: handleUpdateZone,
               onUpdateTrend: handleUpdateTrend,
+              onSaveSuggestion: handleSaveSuggestion,
+              onDismissSuggestion: handleDismissSuggestion,
             }}
           />
           <PeriodBar
@@ -487,7 +524,12 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
               setFitRequest((n) => n + 1);
             }}
             hint={timeframe === "1W" ? WEEKLY_HINT : drawHint}
-            extra={timeframe === "1D" && <PatternSwitch on={showPatterns} onChange={setShowPatterns} />}
+            extra={timeframe === "1D" && (
+              <>
+                <PatternSwitch label="패턴" on={showPatterns} onChange={setShowPatterns} />
+                {suggestions && <PatternSwitch label="제안 존" on={showSuggestions} onChange={setShowSuggestions} />}
+              </>
+            )}
           />
         </div>
         <aside className={styles.side}>

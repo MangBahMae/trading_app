@@ -251,7 +251,7 @@ describe("패턴 켜짐/꺼짐", () => {
     await waitForLatestDate();
     expect(screen.getByRole("switch", { name: "패턴 꺼짐" })).not.toBeChecked();
     expect(patterns()).toBe(0);
-    await user.click(screen.getByRole("switch"));
+    await user.click(screen.getByRole("switch", { name: "패턴 꺼짐" }));
     expect(patterns()).toBe(all);
     localStorage.clear();
   });

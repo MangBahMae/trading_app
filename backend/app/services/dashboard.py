@@ -15,6 +15,7 @@ CRUD라 이중 로드돼도 기능상 문제는 없지만, 굳이 그럴 이유�
 파일이 유일한 창구가 되도록 한다 - routers/*.py는 전부 이 모듈의 함수만
 호출한다.
 """
+import logging
 import sys
 import time
 from pathlib import Path
@@ -38,8 +39,11 @@ import trend_risk  # noqa: E402
 import double_pattern  # noqa: E402
 import ema_cross  # noqa: E402
 import market_state  # noqa: E402
+import zone_suggestions  # noqa: E402
 import feature_flags  # noqa: E402
 from config import SYMBOL, INTERVAL  # noqa: E402
+
+logger = logging.getLogger(__name__)
 
 EMA_COLS = ["EMA9", "EMA20", "EMA50", "EMA200"]
 
@@ -168,7 +172,20 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
         "invalidation_lines_by_date": invalidation.chart_lines(tracked, dates),
         "divergence_markers": divergence_markers,
         "manual_lines": lines,
+        "zone_suggestions": _suggest_zones(df, lines),
     }
+
+
+def _suggest_zones(df: pd.DataFrame, lines: list[dict]) -> list[dict] | None:
+    """차트에 흐리게 보여줄 제안 존. 신호가 아니라서, 계산이 실패해도 차트와 신호는 그대로 내려준다."""
+    if not feature_flags.ENABLE_ZONE_SUGGESTIONS:
+        return None
+    try:
+        drawn = [line for line in lines if line["line_type"] == "zone"]
+        return zone_suggestions.suggest_zones(df, drawn + zone_suggestions.list_answers())
+    except Exception:
+        logger.exception("제안 존 계산 실패 - 제안 없이 응답한다")
+        return []
 
 
 def add_horizontal_line(price: float) -> int:
@@ -194,6 +211,28 @@ def add_zone(time1: str, price1: float, time2: str, price2: float) -> int:
     line_id = lines_store.add_zone(SYMBOL, INTERVAL, time1, time2, price1, price2)
     _record_manual_drawings()
     return line_id
+
+
+def save_zone_suggestion(zone: dict) -> int:
+    """제안 존을 직접 그린 존처럼 저장하고, 저장했다고 남긴다. 반환: 새 존의 lines.id"""
+    line_id = add_zone(zone["time1"], zone["price1"], zone["time2"], zone["price2"])
+    try:
+        zone_suggestions.record_answer("save", zone, line_id)
+    except Exception:
+        # 존은 이미 저장됐다. 실패로 답하면 다시 눌러서 같은 존이 둘 생긴다.
+        logger.exception("제안 존 저장 기록 실패 - 존 %s은(는) 저장됨", line_id)
+    return line_id
+
+
+def dismiss_zone_suggestion(zone: dict) -> None:
+    zone_suggestions.record_answer("dismiss", zone)
+
+
+def get_zone_suggestion_history() -> dict:
+    return {
+        "answers": zone_suggestions.list_answers(),
+        "lines": lines_store.list_lines(SYMBOL, INTERVAL, read_only=True),
+    }
 
 
 def update_zone(line_id: int, time1: str, price1: float, time2: str, price2: float) -> bool:

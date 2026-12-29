@@ -128,6 +128,14 @@ class InvalidationLine(BaseModel):
     broken: bool                                         # end에서 무효됐는지 - 이후 캔들을 보는 값이라 차트에만 쓴다
 
 
+class ZoneSuggestion(BaseModel):
+    """앱이 제안하는 존 - 차트 표시 전용(신호 개수, 위험 단계와 무관). 뜻은 lines의 존과 같다."""
+    time1: str
+    price1: float                                        # 상단
+    time2: str
+    price2: float                                        # 하단
+
+
 class DailyDashboardResponse(DashboardResponse):
     signals: dict[str, list[DailySignalItem]]
     trend_by_date: dict[str, Literal["정배열", "역배열", "없음"]]
@@ -139,6 +147,7 @@ class DailyDashboardResponse(DashboardResponse):
     prior_high_by_date: dict[str, RetestZone]            # 직전 고점 재방문을 개수에 센 날만
     invalidated_by_date: dict[str, list[str]]            # 무효된 날의 문구 - 그날 마감까지의 값만 쓴다
     invalidation_lines_by_date: dict[str, list[InvalidationLine]]   # 신호 날짜별 차트 선
+    zone_suggestions: list[ZoneSuggestion] | None        # 기능을 끄면 null
 
 
 class HorizontalLineRequest(BaseModel):
