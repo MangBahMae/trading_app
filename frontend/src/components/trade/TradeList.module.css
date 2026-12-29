@@ -98,3 +98,14 @@
   color: var(--danger-color);
   font-weight: 600;
 }
+
+@media (max-width: 480px) {
+  .toolbar {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .toolbar button {
+    white-space: nowrap;
+  }
+}

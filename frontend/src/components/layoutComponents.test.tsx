@@ -1,4 +1,4 @@
-// 레이아웃 개편 컴포넌트(상단 바, 도구 막대, 기간 바, 범례) 단위 테스트 - props만으로 렌더하므로 백엔드가 필요 없다.
+// 레이아웃 개편 컴포넌트(상단 바, 도구 막대, 그은 선 관리, 범례) 단위 테스트 - props만으로 렌더하므로 백엔드가 필요 없다.
 import type { ComponentProps } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

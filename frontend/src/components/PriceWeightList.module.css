@@ -84,3 +84,12 @@
   color: var(--danger-color);
   font-weight: 600;
 }
+
+@media (max-width: 760px) {
+  .priceCell,
+  .weightCell,
+  .priceCell input,
+  .weightCell input {
+    min-width: 0;
+  }
+}
