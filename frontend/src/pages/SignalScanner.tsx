@@ -504,11 +504,12 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
             }}
           />
         </div>
-        <aside className={styles.side}>
+        <aside className={timeframe === "1W" ? styles.weeklySide : styles.side}>
           {timeframe === "1W" ? <SignalPanel candle={selectedCandle} signals={selectedSignals} /> : (
             <DailySignalPanel
               candle={selectedCandle}
               signals={selectedSignals}
+              signalsByDate={data.signals}
               trend={selectedDate ? data.trend_by_date?.[selectedDate] : undefined}
               emaCrosses={emaCrosses}
               invalidated={selectedDate ? data.invalidated_by_date?.[selectedDate] : undefined}

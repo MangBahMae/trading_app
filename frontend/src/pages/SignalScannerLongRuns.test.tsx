@@ -2,6 +2,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
+import { sideCounts } from "../test-fixtures/dailyPanel";
 import { indicator, queryIndicator } from "../test-fixtures/indicators";
 import SignalScanner from "./SignalScanner";
 import type { ChartLongRun } from "../components/chart/longRun";
@@ -44,7 +45,7 @@ it("처음에는 진행 중인 것만 보이고, 켠 것은 새로고침해도 �
   const { unmount } = await show();
   const label = "롱 진행 중 · 2일째 · +10.0% · 남은 2/3";
   expect(runs.map((run) => run.label)).toEqual([label]);
-  expect(screen.getAllByRole("button", { name: /^(롱|숏)/ }).map((b) => b.textContent)).toEqual(["롱 0", "숏 0"]);
+  expect(sideCounts()).toEqual(["롱 신호 0개", "숏 신호 0개"]);
   expect(indicator(PAST)).not.toBeChecked();
   await user.click(indicator(PAST));
   expect(runs.map((run) => run.label)).toEqual([undefined, label]);

@@ -3,6 +3,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { sideCounts } from "../test-fixtures/dailyPanel";
 import { indicator, queryIndicator } from "../test-fixtures/indicators";
 import SignalScanner from "./SignalScanner";
 import { featureFlags } from "../featureFlags";
@@ -57,8 +58,7 @@ describe("기존 신호 스캐너의 급락 대응 연결", () => {
     await screen.findByText("롱 후보 · 첫 제동");
     expect(rapidMock).toHaveBeenCalledWith("2022-01-06", expect.any(AbortSignal));
     expect(screen.getByTestId("rapid-drop-panel")).toHaveTextContent("합성 데이터 · 검증용");
-    const label = screen.getByRole("button", { name: /^롱 \d+$/ });
-    expect(label).toHaveTextContent("롱 1");
+    expect(sideCounts()[0]).toBe("롱 신호 1개");
   });
 
   it("주봉에서는 토글·실험 결과가 사라지고 급락 API를 부르지 않는다", async () => {

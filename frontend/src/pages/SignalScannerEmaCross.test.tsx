@@ -2,6 +2,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
+import { noteRows } from "../test-fixtures/dailyPanel";
 import SignalScanner from "./SignalScanner";
 import type { DashboardResponse, EmaCross, Timeframe } from "../types";
 
@@ -36,7 +37,7 @@ it("고른 날짜의 크로스만 패널과 차트에 나오고, 주봉에는 �
   render(<SignalScanner nav={<span>테스트</span>} />);
   await screen.findByTitle(/데이터 범위:/);
   const chart = () => JSON.parse(screen.getByTestId("chart-crosses").textContent!);
-  const texts = () => screen.queryAllByRole("listitem").map((n) => n.textContent).filter((t) => t?.includes("크로스"));
+  const texts = () => noteRows().filter((text) => text.includes("크로스"));
 
   expect([texts(), chart()]).toEqual([[crossed.text], [crossed]]);   // 처음엔 최신 날짜
   await user.click(screen.getByRole("button", { name: "2026-11-17 선택" }));

@@ -46,7 +46,7 @@
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) 340px;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
 }
 
 .chartColumn {
@@ -58,11 +58,18 @@
 
 /* 오른쪽 패널: 폭 고정, 패널 내부만 스크롤 */
 .side {
+  width: 300px;
   min-height: 0;
   overflow-y: auto;
-  padding: 10px;
   border-left: 1px solid var(--section-line);
   background: var(--bg-color);
+}
+
+/* 1W는 옛 패널과 폭을 그대로 쓴다 */
+.weeklySide {
+  composes: side;
+  width: 340px;
+  padding: 10px;
 }
 
 @media (max-width: 900px) {
@@ -76,8 +83,10 @@
     flex: 0 0 auto;
   }
 
-  .side {
+  .side,
+  .weeklySide {
     grid-column: 1 / -1;
+    width: auto;
     overflow-y: visible;
     border-left: none;
   }

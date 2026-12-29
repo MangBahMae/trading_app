@@ -12,9 +12,10 @@
 // 기본 선택 날짜 표시, 탭 전환, 컨트롤 위젯, 화면 전환)만 실제 렌더+실제
 // 백엔드로 검증한다. 캔들 클릭 시 패널 갱신 / 줌 유지 자체는 진짜 canvas
 // 좌표 계산이 필요해 여기선 검증 불가 - 사용자가 직접 브라우저에서 확인 필요.
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { countedRows, sideCounts } from "../test-fixtures/dailyPanel";
 import { indicator, openIndicators, queryIndicator } from "../test-fixtures/indicators";
 import App from "../App";
 import { featureFlags } from "../featureFlags";
@@ -47,22 +48,13 @@ describe("신호 스캐너 화면", () => {
     render(<App />);
     await waitForLatestDate();
 
-    // 기본 화면은 날짜 아래에 추세 한 줄(그날 골든/데드크로스나 무효된 신호가 있으면 그 문구까지)과 롱/숏 개수뿐이다
-    expect(screen.getByTestId("daily-signal-panel"))
-      .toHaveTextContent(/^신호\d{4}-\d{2}-\d{2}현재 추세: (정배열|역배열|없음)((골든|데드)크로스 .+)?(\d{2}-\d{2}.* 무효 · .+)?롱 \d+( \((금지 중|[1-9]\d*|금지 중 · [1-9]\d*)\))?·숏 \d+( \((금지 중|[1-9]\d*|금지 중 · [1-9]\d*)\))?$/);
-  });
-
-  it("숏을 누르면 숏 근거(없으면 신호 없음)가 펼쳐지고 다시 누르면 접힌다", async () => {
-    const user = userEvent.setup();
-    render(<App />);
-
-    await waitForLatestDate();
-
-    // 그날 숏 신호가 있는지는 데이터에 따라 달라서(매일 바뀜) 내용이 비어 있지 않은지만 본다.
-    await user.click(screen.getByRole("button", { name: /^숏 \d+/ }));
-    expect(screen.getByRole("region", { name: "숏 근거" })).not.toBeEmptyDOMElement();
-    await user.click(screen.getByRole("button", { name: /^숏 \d+/ }));
-    expect(screen.queryByRole("region", { name: "숏 근거" })).not.toBeInTheDocument();
+    // 위에서부터 날짜와 추세, 롱/숏 카드, 센 신호(없으면 신호 없음). 내용은 데이터에 따라 달라서 개수와 줄 수가 맞는지 본다.
+    const panel = screen.getByTestId("daily-signal-panel");
+    expect(panel).toHaveTextContent(/^\d+월 \d+일 .요일(정배열|역배열|추세 없음)롱신호\d+개숏신호\d+개.+/);
+    const counts = sideCounts().map((name) => Number(/\d+/.exec(name!)![0]));
+    expect(countedRows().map((row) => row[0])).toEqual([...Array(counts[0]).fill("롱"), ...Array(counts[1]).fill("숏")]);
+    expect(within(panel).queryAllByText("신호 없음")).toHaveLength(counts[0] + counts[1] === 0 ? 1 : 0);
+    expect(within(panel).queryAllByRole("button")).toEqual([]);   // 누르지 않아도 다 보인다
   });
 
   it("인디케이터 메뉴의 처음 상태, 켜고 끈 것의 저장, 범례와 차트 반영", async () => {
@@ -338,6 +330,6 @@ describe("1D / 1W 전환 (주봉)", () => {
     const texts = Array.from(document.querySelectorAll("ul li")).map((li) => li.textContent ?? "");
     expect(texts.every((t) => t.startsWith("- 주봉 ") || !t.startsWith("- "))).toBe(true);
     await user.click(screen.getByRole("radio", { name: "1D" }));
-    expect((await screen.findAllByText(dailyLast)).length).toBeGreaterThan(0);          // 일봉 선택은 그대로
+    expect(await screen.findByTestId("daily-signal-panel")).toHaveAttribute("data-date", dailyLast);          // 일봉 선택은 그대로
   });
 });

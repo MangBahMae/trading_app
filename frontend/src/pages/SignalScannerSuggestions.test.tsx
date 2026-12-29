@@ -2,6 +2,7 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { sideCounts } from "../test-fixtures/dailyPanel";
 import { indicator, queryIndicator } from "../test-fixtures/indicators";
 import SignalScanner from "./SignalScanner";
 import type { ChartSuggestion } from "../components/chart/TvChart";
@@ -90,7 +91,7 @@ it("서버에서 끄면(null) 제안도 항목도 없다", async () => {
 
 it("제안은 롱/숏 개수와 그은 선 관리에 들어가지 않는다", async () => {
   await open();
-  expect(screen.getAllByRole("button", { name: /^(롱|숏)/ }).map((b) => b.textContent)).toEqual(["롱 0", "숏 0"]);
+  expect(sideCounts()).toEqual(["롱 신호 0개", "숏 신호 0개"]);
   expect(chart.lines).toEqual([]);
 });
 

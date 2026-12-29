@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { sideCounts } from "../test-fixtures/dailyPanel";
 import { indicator, queryIndicator } from "../test-fixtures/indicators";
 import { getDashboard } from "../api/dashboard";
 import { breakoutTitle, type BreakoutEvent, type BreakoutResponse } from "../api/breakoutRetest";
@@ -104,8 +105,7 @@ describe("선택한 일봉과 상승 대응 실험", () => {
       .toEqual(["상승 추세 유지", "기존 롱 종료 검토 · 상승 추세선 이탈", "없음"]);
     expect(panel()).toHaveTextContent("합성 데이터 · 검증용");
     expect(indicator("급락 대응 · 실험")).not.toBeChecked();
-    const count = screen.getByRole("button", { name: /^숏 \d+$/ });
-    expect(count).toHaveTextContent("숏 1");
+    expect(sideCounts()[1]).toBe("숏 신호 1개");
     await user.click(within(panel()).getByText("판정 근거와 당일 사건"));
     expect(within(panel()).getByText("캔들 모양 · 도지")).toBeVisible();
     expect(within(panel()).getByText("당일 선 가격 111, 종가 110")).toBeVisible();
@@ -613,7 +613,7 @@ describe("일봉 돌파·재시험 실험", () => {
     expect(panel().querySelector("dl")).toHaveTextContent(watch);
     expect(panel().querySelector("dl")).not.toHaveTextContent(label);
     expect(screen.queryByText("숏 진입 주의")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^숏 \d+$/ })).toHaveTextContent("숏 1");
+    expect(sideCounts()[1]).toBe("숏 신호 1개");
   });
 
   it("돌파 실패 관찰일에 다른 패널의 숏 진입 주의가 충돌하지 않는다", async () => {
