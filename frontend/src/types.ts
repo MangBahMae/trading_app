@@ -167,6 +167,14 @@ export interface InvalidationLine {
   broken: boolean;   // end에서 무효됐는지 - 이후 캔들을 보는 값이라 차트에만 쓴다
 }
 
+// 앱이 제안하는 존(저장 전). 뜻은 존과 같다: price1=상단, price2=하단
+export interface ZoneSuggestion {
+  time1: string;
+  price1: number;
+  time2: string;
+  price2: number;
+}
+
 export interface DashboardResponse {
   candles: Candle[];
   date_range: DateRange;
@@ -182,6 +190,7 @@ export interface DashboardResponse {
   invalidation_lines_by_date?: Record<string, InvalidationLine[]>;   // 일봉만: 신호 날짜별 차트 선
   divergence_markers: DivergenceMarker[];
   manual_lines: ManualLine[];
+  zone_suggestions?: ZoneSuggestion[] | null;                   // 일봉만: 서버에서 기능을 끄면 null
 }
 
 export type DrawMode = "select" | "horizontal" | "trend" | "zone";

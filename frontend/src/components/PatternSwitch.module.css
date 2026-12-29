@@ -43,3 +43,14 @@
   right: auto;
   left: 2px;
 }
+
+@media (max-width: 480px) {
+  .on,
+  .off {
+    padding: 3px 8px;
+  }
+
+  .state {
+    display: none;
+  }
+}

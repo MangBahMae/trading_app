@@ -312,6 +312,24 @@ export function hitTestShapes(
   return best;
 }
 
+// 클릭한 자리의 제안 존(저장 전). 위아래로만 tolerance만큼 여유를 주고, 여럿이면 세로로 가장 가까운 것을 고른다.
+export function hitTestSuggestions<T extends ZoneGeom>(
+  zones: T[], click: { x: number; y: number }, c: HitCoords, tolerance = HIT_TOLERANCE_PX,
+): { zone: T; anchor: { x: number; y: number } } | null {
+  let best: { zone: T; anchor: { x: number; y: number } } | null = null;
+  let bestDist = Infinity;
+  for (const zone of zones) {
+    const rect = zoneRectPixels(zone, c);
+    if (!rect || click.x < rect.x1 || click.x > rect.x2) continue;
+    const dist = Math.max(rect.yTop - click.y, click.y - rect.yBottom, 0);
+    if (dist <= tolerance && dist < bestDist) {
+      bestDist = dist;
+      best = { zone, anchor: { x: click.x, y: rect.yTop } };
+    }
+  }
+  return best;
+}
+
 // --- 존 꼭지점 핸들 드래그 ---
 
 // 존 모양: time1<time2(시작/끝), price1>price2(상단/하단) - 서버에 저장되는 정규화된 형태.
@@ -326,6 +344,7 @@ export interface ZoneGeom {
 export type ZoneCorner = "tl" | "tr" | "bl" | "br";
 
 export const HANDLE_HIT_PX = 9;
+export const TOUCH_HANDLE_HIT_PX = 20;   // 손가락은 마우스보다 넓게 잡는다
 export const ZONE_DRAG_MIN_PX = 3; // 이 이하로 움직인 건 클릭이지 수정이 아니다
 
 export const CORNER_CURSOR: Record<ZoneCorner, string> = {

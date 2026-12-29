@@ -11,7 +11,7 @@ import {
   type SeriesMarker,
   type Time,
 } from "lightweight-charts";
-import type { DivergenceMarker, DoublePatternLine, DrawMode, EmaCross, InvalidationLine, ManualLine, MarketStateBlock, RetestZone } from "../../types";
+import type { DivergenceMarker, DoublePatternLine, DrawMode, EmaCross, InvalidationLine, ManualLine, MarketStateBlock, RetestZone, ZoneSuggestion } from "../../types";
 import type { Bar } from "./chartLogic";
 import { THEME } from "./chartTheme";
 import { ZonePrimitive } from "./ZonePrimitive";
@@ -28,8 +28,8 @@ import { MeasurePrimitive } from "./MeasurePrimitive";
 import { createMeasureTool, type MeasureTool } from "./measure";
 import { TrendLinePrimitive } from "./TrendLinePrimitive";
 import {
-  buildCandleData, buildVolumeData, CORNER_CURSOR, cornerPoint, formatDateWithWeekday, HIT_TOLERANCE_PX,
-  hitTestShapes, hitTestTrendHandle, hitTestZoneHandle, oppositeCorner, otherTrendHandle, sameTrend, sameZone,
+  buildCandleData, buildVolumeData, CORNER_CURSOR, cornerPoint, formatDateWithWeekday, HANDLE_HIT_PX, HIT_TOLERANCE_PX,
+  hitTestShapes, hitTestSuggestions, hitTestTrendHandle, hitTestZoneHandle, oppositeCorner, otherTrendHandle, sameTrend, sameZone, TOUCH_HANDLE_HIT_PX,
   trendFromPoints, trendHandlePoints, trendPoint, trendVisibleGeom, ZONE_DRAG_MIN_PX, zoneFromCorners,
   zoneIsDegenerate, zoneRectPixels, type TrendHandle, type ZoneCorner, type ZoneGeom,
 } from "./chartLogic";
@@ -62,9 +62,17 @@ const DRAG_THRESHOLD_PX = 5;
 const DEFAULT_HEIGHT_PX = 400;
 const TOOLBAR_WIDTH_PX = 40;
 const TOOLBAR_HEIGHT_PX = 34;
+const SUGGESTION_BAR_WIDTH_PX = 132;
+const SUGGESTION_BUTTON_HEIGHT_PX = 40;
+const NO_SUGGESTIONS: ChartSuggestion[] = [];
 
+// saving: 저장하는 중 - 새 존이 올 때까지 그대로 그려 두지만 다시 누를 수 없다(같은 존이 둘 생기지 않게).
+export type ChartSuggestion = ZoneSuggestion & { saving?: boolean };
+
+// 고른 것: 저장된 도형(id) 또는 저장 전의 제안 존(id는 null)
 interface Selection {
-  id: number;
+  id: number | null;
+  suggestion?: ZoneSuggestion;
   x: number;       // 툴바 기준점(차트 영역 안 화면 좌표)
   y: number;
   width: number;   // 선택 시점의 차트 폭 - 툴바가 화면 밖으로 안 나가게 자르는 데 쓴다
@@ -86,6 +94,14 @@ interface ShapeDragState {
   startX: number;
   startY: number;
   pointerId: number;
+}
+
+// 고른 도형 위에 뜨는 막대의 자리: 도형 위쪽에 두되 위로 공간이 없으면 아래로, 차트 영역 안에 자른다.
+function toolbarPosition(anchor: Selection, width: number, height: number) {
+  return {
+    left: Math.max(4, Math.min(anchor.x - width / 2, anchor.width - width - 4)),
+    top: Math.max(4, anchor.y - height - 8 < 4 ? anchor.y + 10 : anchor.y - height - 8),
+  };
 }
 
 // 드래그 중(또는 저장 후 새 데이터가 도착하기 전)에 화면에 보여주는 임시 모양.
@@ -134,6 +150,7 @@ interface TvChartProps {
   // 캔들 한 칸이 나타내는 일수(일봉 1, 주봉 7) - 마지막 캔들 오른쪽 빈 공간의 날짜 계산에 쓴다.
   barStepDays?: number;
   lines: ManualLine[];
+  zoneSuggestions?: ChartSuggestion[];    // 저장 전의 제안 존. 흐린 점선으로만 그린다(신호 아님)
   onSelectDate: (date: string) => void;
   onAddHorizontalLine: (price: number) => void;
   onAddTrendLine: (time1: string, price1: number, time2: string, price2: number) => void;
@@ -144,6 +161,9 @@ interface TvChartProps {
   onUpdateZone: (lineId: number, time1: string, price1: number, time2: string, price2: number) => Promise<void>;
   // 추세선 끝점 드래그 저장(PUT) - 존과 같은 방식. time1 <= time2로 정규화된 값이 온다.
   onUpdateTrend: (lineId: number, time1: string, price1: number, time2: string, price2: number) => Promise<void>;
+  // 고른 제안 존의 저장(새 존의 id를 돌려준다)과 지우기. 화면 갱신은 부모가 하고, 실패하면 reject(TvChart가 에러 표시).
+  onSaveSuggestion?: (zone: ZoneSuggestion) => Promise<number>;
+  onDismissSuggestion?: (zone: ZoneSuggestion) => Promise<void>;
   // crosshair가 가리키는 캔들 날짜(캔들 밖/마우스가 차트를 벗어나면 null) - 오버레이 범례용 읽기 전용 알림. 날짜가 바뀔 때만 호출한다.
   onCrosshairDate?: (date: string | null) => void;
 }
@@ -160,8 +180,8 @@ interface TvChartProps {
 export default function TvChart({
   bars, fitRequest = 0, selectedDate, height, emaSeries, rsiSeries, divergenceMarkers,
   structureOverlay, showStructureNeckline = true,
-  divMarkerColors, marketStateBlocks, doublePatternLines, emaCrosses, retestZones, invalidationLines, drawMode, readOnly = false, barStepDays = 1, lines, onSelectDate, onAddHorizontalLine, onAddTrendLine, onAddZone,
-  onFinishDrawing, onDeleteLine, onUpdateZone, onUpdateTrend, onCrosshairDate,
+  divMarkerColors, marketStateBlocks, doublePatternLines, emaCrosses, retestZones, invalidationLines, drawMode, readOnly = false, barStepDays = 1, lines, zoneSuggestions = NO_SUGGESTIONS, onSelectDate, onAddHorizontalLine, onAddTrendLine, onAddZone,
+  onFinishDrawing, onDeleteLine, onUpdateZone, onUpdateTrend, onSaveSuggestion, onDismissSuggestion, onCrosshairDate,
 }: TvChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -170,6 +190,11 @@ export default function TvChart({
   const measurePrimitiveRef = useRef<MeasurePrimitive | null>(null);
   const measureRef = useRef<MeasureTool | null>(null);
   const linesRef = useRef<ManualLine[]>(lines);
+  const suggestionsRef = useRef<ZoneSuggestion[]>(zoneSuggestions);
+  const suggestionPrimitivesRef = useRef<ZonePrimitive[]>([]);
+  const barsRef = useRef<Bar[]>(bars);
+  // 방금 저장한 제안 - 새 존이 lines에 들어오면 고른 상태로 바꾼다. 그 전에 차트를 누르거나 Esc를 누르면 그만둔다.
+  const savedZoneRef = useRef<{ id: number | null; x: number } | null>(null);
   const selectionRef = useRef<Selection | null>(null);
   const [dragging, setDragging] = useState(false);          // 존 꼭지점 드래그 중(툴바 숨김)
   const [dragError, setDragError] = useState<string | null>(null);
@@ -425,13 +450,14 @@ export default function TvChart({
       if (!shape) return null;
       const coords = hitCoords();
       const p = containerPoint(e);
+      const tolerance = e.pointerType === "touch" ? TOUCH_HANDLE_HIT_PX : HANDLE_HIT_PX;
       if (shape.kind === "zone") {
         const rect = zoneRectPixels(shape.geom, coords);
-        const handle = rect ? hitTestZoneHandle(p, rect) : null;
+        const handle = rect ? hitTestZoneHandle(p, rect, tolerance) : null;
         return handle ? { ...shape, handle } : null;
       }
       const pts = trendHandlePoints(shape.geom, coords.dateToX, coords.priceToY);
-      const handle = pts ? hitTestTrendHandle(p, pts) : null;
+      const handle = pts ? hitTestTrendHandle(p, pts, tolerance) : null;
       return handle ? { ...shape, handle } : null;
     }
 
@@ -580,8 +606,14 @@ export default function TvChart({
       window.addEventListener("blur", cancelShapeDrag);
     }
 
+    // 손가락으로 핸들을 끄는 동안 페이지가 같이 스크롤되면 브라우저가 끌기를 취소한다. 끌지 않을 때는 막지 않는다.
+    const onTouchMove = (e: TouchEvent) => {
+      if (shapeDrag) e.preventDefault();
+    };
+
     const onPointerDown = (e: PointerEvent) => {
       setDragError(null);
+      savedZoneRef.current = null;
       swallowClick = measure.isActive();
       const p = containerPoint(e);
       if (e.button === 0 && !shapeDrag && currentDrawModeRef.current === "select" && inPane(p.x, p.y)
@@ -649,6 +681,7 @@ export default function TvChart({
     container.addEventListener("pointercancel", onPointerCancel, true);
     window.addEventListener("blur", measure.cancelPress);
     container.addEventListener("wheel", onWheel, true);
+    container.addEventListener("touchmove", onTouchMove, { capture: true, passive: false });
 
     // Esc: 진행 중이던 그리기를 취소하고 기본 모드로 돌아가며, 선택도 해제하고 잰 것도 지운다.
     const onKeyDown = (e: KeyboardEvent) => {
@@ -658,6 +691,7 @@ export default function TvChart({
         return;
       }
       measure.clear();
+      savedZoneRef.current = null;
       setSelection(null);
       if (currentDrawModeRef.current !== "select" || pendingTrendPointRef.current || pendingZonePointRef.current) {
         finishDrawing();
@@ -677,11 +711,20 @@ export default function TvChart({
 
       if (mode === "select") {
         // 이미 그려진 도형을 먼저 판정한다(겹치면 가장 가까운 하나). 맞으면 도형 선택 +
-        // 삭제 툴바, 아니면 선택 해제 후 기존처럼 캔들 선택.
+        // 삭제 툴바, 아니면 선택 해제 후 기존처럼 캔들 선택. 제안 존은 캔들 몸통이나 꼬리를
+        // 누른 게 아닐 때만 고른다(제안이 최근 캔들 위를 지나가도 그 캔들의 신호를 볼 수 있게).
         if (param.point && !readOnlyRef.current) {
           const hit = hitTestShapes(linesRef.current, param.point, hitCoords(), HIT_TOLERANCE_PX);
           if (hit) {
             setSelection({ id: hit.id, x: hit.anchor.x, y: hit.anchor.y, width: container.clientWidth });
+            return;
+          }
+          const price = candleSeries.coordinateToPrice(param.point.y);
+          const bar = barsRef.current.find((b) => b.time === param.time);
+          const onCandle = bar !== undefined && price !== null && price >= bar.low && price <= bar.high;
+          const suggested = onCandle ? null : hitTestSuggestions(suggestionsRef.current, param.point, hitCoords());
+          if (suggested) {
+            setSelection({ id: null, suggestion: suggested.zone, ...suggested.anchor, width: container.clientWidth });
             return;
           }
         }
@@ -787,6 +830,7 @@ export default function TvChart({
       container.removeEventListener("pointercancel", onPointerCancel, true);
       window.removeEventListener("blur", measure.cancelPress);
       container.removeEventListener("wheel", onWheel, true);
+      container.removeEventListener("touchmove", onTouchMove, true);
       measure.clear();
       measureRef.current = null;
       measurePrimitiveRef.current = null;
@@ -809,6 +853,8 @@ export default function TvChart({
       lastBarTimesRef.current = null; // 새 차트도 처음에 기간을 맞춰야 한다
       priceLineRefsRef.current = [];
       zonePrimitivesRef.current = [];
+      suggestionPrimitivesRef.current = [];
+      savedZoneRef.current = null;
       trendPrimitivesRef.current = [];
       pendingZonePointRef.current = null;
       pendingTrendPointRef.current = null;
@@ -830,11 +876,15 @@ export default function TvChart({
     if (effectiveMode !== currentDrawModeRef.current) {
       clearPendingDrawing();
       measureRef.current?.clear();
+      savedZoneRef.current = null;
+      setSelection((prev) => (prev?.suggestion ? null : prev));
       currentDrawModeRef.current = effectiveMode;
       syncPreview();
     }
     currentDrawModeRef.current = effectiveMode;
     linesRef.current = lines;
+    suggestionsRef.current = zoneSuggestions.filter((zone) => !zone.saving);
+    barsRef.current = bars;
 
     // 표시 중인 캔들이 바뀌면 시간 변환(날짜 <-> 논리 인덱스)도 같이 갱신한다.
     barIndexRef.current = makeBarIndex(bars.map((b) => b.time), barStepDays);
@@ -855,7 +905,10 @@ export default function TvChart({
     const barTimes = bars.map((b) => b.time).join(",");
     const dataChanged = barTimes !== lastBarTimesRef.current;
     lastBarTimesRef.current = barTimes;
-    if (dataChanged) measureRef.current?.clear();   // 1D/1W나 기간을 바꾸면 잰 것을 지운다
+    if (dataChanged) {   // 1D/1W나 기간을 바꾸면 잰 것을 지우고, 도구 막대가 옛 자리에 남지 않게 선택도 푼다
+      measureRef.current?.clear();
+      setSelection(null);
+    }
 
     candleSeries.setData(buildCandleData(bars, selectedDate) as never);
     volumeSeries.setData(buildVolumeData(bars, selectedDate) as never);
@@ -896,6 +949,17 @@ export default function TvChart({
     zonePrimitivesRef.current = [];
     zonePrimitiveByIdRef.current = new Map();
     const lastClose = bars.length > 0 ? bars[bars.length - 1].close : null;
+    // 제안 존을 먼저 붙여 그린 존 아래에 깔리게 한다.
+    suggestionPrimitivesRef.current.forEach((p) => candleSeries.detachPrimitive(p));
+    suggestionPrimitivesRef.current = zoneSuggestions.map((zone) => {
+      const selected = !!selection?.suggestion && sameZone(selection.suggestion, zone);
+      const primitive = new ZonePrimitive(
+        { time1: zone.time1, time2: zone.time2, top: zone.price1, bottom: zone.price2, selected, suggested: true },
+        { axis, lastClose },
+      );
+      candleSeries.attachPrimitive(primitive);
+      return primitive;
+    });
     lines.forEach((line) => {
       if (line.line_type !== "zone" || !line.time1 || !line.time2 || line.price2 === null) return;
       const zone = new ZonePrimitive(
@@ -1014,7 +1078,7 @@ export default function TvChart({
       fitPeriod(chart, bars.length);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bars, selectedDate, emaSeries, rsiSeries, divergenceMarkers, divMarkerColors, marketStateBlocks, doublePatternLines, emaCrosses, retestZones, invalidationLines, drawMode, readOnly, barStepDays, lines, selectedLineId]);
+  }, [bars, selectedDate, emaSeries, rsiSeries, divergenceMarkers, divMarkerColors, marketStateBlocks, doublePatternLines, emaCrosses, retestZones, invalidationLines, drawMode, readOnly, barStepDays, lines, selectedLineId, zoneSuggestions, selection?.suggestion]);
 
   // 선택 사건/넥라인만 바꾸면 캔들·수동 도형은 그대로 두고 이 프리미티브만 교체한다.
   useEffect(() => {
@@ -1031,6 +1095,7 @@ export default function TvChart({
     if (fitRequest === lastFitRequestRef.current) return;
     lastFitRequestRef.current = fitRequest;
     if (chartRef.current) fitPeriod(chartRef.current, barIndexRef.current.dates.length);
+    setSelection(null);   // 확대/이동이 풀리면 도구 막대가 옛 자리에 남는다
   }, [fitRequest]);
 
   // 캔들/거래량의 세로 자리 - RSI가 꺼져 있으면 RSI 자리까지 채운다.
@@ -1047,18 +1112,50 @@ export default function TvChart({
 
   // 읽기 전용으로 바뀌면 열려 있던 도형 선택(삭제 툴바)을 닫는다.
   useEffect(() => {
-    if (readOnly) setSelection(null);
+    if (!readOnly) return;
+    savedZoneRef.current = null;
+    setSelection(null);
   }, [readOnly]);
 
-  // 선택된 도형 위에 뜨는 작은 툴바(지금은 삭제 버튼 하나). 도형 위쪽에 두되 위로 공간이
-  // 없으면 아래로, 좌우로는 차트 영역 안에 자른다.
+  // 저장한 제안이 직접 그린 존으로 들어오면 고른 상태로 바꾼다 - 꼭지점을 바로 끌어 고칠 수 있다.
+  function selectSavedZone() {
+    const saved = savedZoneRef.current;
+    const zone = saved && linesRef.current.find((line) => line.id === saved.id);
+    if (!saved || !zone || !containerRef.current) return;
+    savedZoneRef.current = null;
+    setSelection({
+      id: zone.id, x: saved.x, y: candleSeriesRef.current?.priceToCoordinate(zone.price1) ?? 0,
+      width: containerRef.current.clientWidth,
+    });
+  }
+  useEffect(selectSavedZone, [lines]);
+
+  function answerSuggestion(answer: "save" | "dismiss", picked: Selection, zone: ZoneSuggestion) {
+    setSelection(null);
+    setDragError(null);
+    const saved = { id: null as number | null, x: picked.x };
+    if (answer === "save") savedZoneRef.current = saved;
+    const request = answer === "save"
+      ? onSaveSuggestion?.(zone).then((id) => {
+        saved.id = id;
+        selectSavedZone();   // 새 데이터가 먼저 도착한 경우
+      })
+      : onDismissSuggestion?.(zone);
+    request?.catch((err: unknown) => {
+      if (savedZoneRef.current === saved) savedZoneRef.current = null;
+      setDragError(err instanceof Error ? err.message : String(err));
+    });
+  }
+
+  // 제안을 끄거나 새 데이터에서 없어지면 고른 상태도 푼다.
+  const pickedSuggestion = selection?.suggestion && zoneSuggestions.find((zone) => sameZone(zone, selection.suggestion!));
+  const suggestionGone = !!selection?.suggestion && !pickedSuggestion;
+  useEffect(() => {
+    if (suggestionGone) setSelection(null);
+  }, [suggestionGone]);
+
+  // 선택된 도형 위에 뜨는 작은 툴바(지금은 삭제 버튼 하나).
   const toolbarShape = selection ? lines.find((l) => l.id === selection.id) : null;
-  const toolbarLeft = selection
-    ? Math.max(4, Math.min(selection.x - TOOLBAR_WIDTH_PX / 2, selection.width - TOOLBAR_WIDTH_PX - 4))
-    : 0;
-  const toolbarTop = selection
-    ? selection.y - TOOLBAR_HEIGHT_PX - 8 < 4 ? selection.y + 10 : selection.y - TOOLBAR_HEIGHT_PX - 8
-    : 0;
 
   return (
     // height 미지정: 부모(position: relative, 크기 확정)를 absolute로 꽉 채운다 - 퍼센트 높이가 flex/grid 안에서 풀리지 않는 경우를 피한다
@@ -1077,12 +1174,38 @@ export default function TvChart({
             <button type="button" onClick={handleFocusStructure} className={structureStyles.focus}>구간 확대</button>}
         </div>
       )}
+      {selection && pickedSuggestion && (
+        <div
+          role="toolbar"
+          aria-label="제안 존"
+          style={{
+            position: "absolute", ...toolbarPosition(selection, SUGGESTION_BAR_WIDTH_PX, SUGGESTION_BUTTON_HEIGHT_PX),
+            width: SUGGESTION_BAR_WIDTH_PX, display: "flex", overflow: "hidden", boxSizing: "border-box",
+            background: THEME.overlayBg, border: `1px solid ${THEME.overlayBorder}`, borderRadius: 6,
+            boxShadow: "0 2px 6px rgba(0,0,0,0.5)", zIndex: 10,
+          }}
+        >
+          {([["save", "저장", THEME.overlayText], ["dismiss", "지우기", THEME.errorText]] as const).map(([answer, text, color]) => (
+            <button
+              key={answer}
+              type="button"
+              style={{
+                flex: 1, height: SUGGESTION_BUTTON_HEIGHT_PX, border: "none", background: "transparent", color,
+                cursor: "pointer", fontSize: 14, fontWeight: 600,
+              }}
+              onClick={() => answerSuggestion(answer, selection, pickedSuggestion)}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+      )}
       {selection && toolbarShape && !dragging && (
         <div
           role="toolbar"
           aria-label="도형 도구"
           style={{
-            position: "absolute", left: toolbarLeft, top: toolbarTop, width: TOOLBAR_WIDTH_PX, height: TOOLBAR_HEIGHT_PX,
+            position: "absolute", ...toolbarPosition(selection, TOOLBAR_WIDTH_PX, TOOLBAR_HEIGHT_PX), width: TOOLBAR_WIDTH_PX, height: TOOLBAR_HEIGHT_PX,
             display: "flex", alignItems: "center", justifyContent: "center",
             background: THEME.overlayBg, border: `1px solid ${THEME.overlayBorder}`, borderRadius: 6,
             boxShadow: "0 2px 6px rgba(0,0,0,0.5)", zIndex: 10,
@@ -1094,7 +1217,7 @@ export default function TvChart({
             aria-label="선택한 도형 삭제"
             style={{ border: "none", background: "transparent", cursor: "pointer", fontSize: 18, lineHeight: 1 }}
             onClick={() => {
-              onDeleteLine(selection.id);
+              onDeleteLine(toolbarShape.id);
               setSelection(null);
             }}
           >
