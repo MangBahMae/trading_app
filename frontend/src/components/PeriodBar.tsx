@@ -10,7 +10,7 @@ interface Props {
   options: PeriodOption[];
   value: string;
   onChange: (value: string) => void;
-  extra?: ReactNode; // 기간 버튼 옆에 따로 떨어뜨려 놓는 버튼 (패턴 켜짐/꺼짐)
+  extra?: ReactNode; // 기간 버튼 옆에 따로 떨어뜨려 놓는 버튼들 (패턴, 제안 존, 진행선 켜짐/꺼짐)
   hint?: ReactNode; // 오른쪽 안내문 (그리기 모드 설명)
 }
 
@@ -33,7 +33,7 @@ export default function PeriodBar({ options, value, onChange, extra, hint }: Pro
           </button>
         ))}
       </div>
-      {extra}
+      {extra && <div className={styles.extra}>{extra}</div>}
       {hint && <div className={styles.hint}>{hint}</div>}
     </div>
   );

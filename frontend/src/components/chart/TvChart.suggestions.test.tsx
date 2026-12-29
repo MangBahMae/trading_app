@@ -205,6 +205,26 @@ describe("저장 / 지우기", () => {
   });
 });
 
+it("롱 진행선 위에서도 날짜 고르기, 제안 고르기, 선 긋기, 재기가 그대로다", () => {
+  const longRuns = [{ start: "2026-01-02", sells: [], end: "2026-01-30", status: "open" as const, label: "롱 진행 중" }];   // y 200 근처
+  const { unmount } = mount({ longRuns });
+  click(50, 200);
+  expect(handlers.onSelectDate).toHaveBeenLastCalledWith("2026-01-06");
+  click(150, 170);
+  expect(picked()).toBe(true);
+  fire("pointerdown", 60, 200);
+  fire("pointermove", 90, 200);
+  fire("pointerup", 90, 200);
+  expect(fake.pans).toBe(1);
+  click(50, 200, true);
+  click(80, 190);
+  expect(handlers.onSelectDate).toHaveBeenCalledTimes(1);   // 재는 중이라 날짜를 고르지 않는다
+  unmount();
+  mount({ longRuns, drawMode: "horizontal" });
+  click(50, 200);
+  expect(handlers.onAddHorizontalLine).toHaveBeenCalledExactlyOnceWith(100);
+});
+
 it("제안은 그린 존보다 먼저 붙어서 아래에 깔린다", () => {
   const order: boolean[] = [];
   const spy = vi.spyOn(ZonePrimitive.prototype, "attached").mockImplementation(function (this: ZonePrimitive) {
