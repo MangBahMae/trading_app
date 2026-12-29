@@ -195,6 +195,7 @@ export interface DashboardResponse {
   crash_low_by_date?: Record<string, RetestZone>;               // 일봉만: 급락 저점 재방문을 개수에 센 날만
   prior_high_by_date?: Record<string, RetestZone>;              // 일봉만: 직전 고점 재방문을 개수에 센 날만
   invalidated_by_date?: Record<string, string[]>;               // 일봉만: 무효된 날의 문구
+  rsi2_end_by_date?: Record<string, string>;                    // 일봉만: RSI2 눌림이 끝난 날의 문구
   invalidation_lines_by_date?: Record<string, InvalidationLine[]>;   // 일봉만: 신호 날짜별 차트 선
   divergence_markers: DivergenceMarker[];
   manual_lines: ManualLine[];

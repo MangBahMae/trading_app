@@ -2,9 +2,10 @@
   margin: 10px 0 8px;
 }
 
-/* 추세 아래 한 줄씩: 골든/데드크로스 발생과 예고, 무효된 신호 - 색은 차트의 선(chartTheme.ts emaCross, invalidation)과 같은 계열 */
+/* 추세 아래 한 줄씩: 골든/데드크로스 발생과 예고, 무효된 신호, RSI2 눌림 종료(회색) - 색은 차트의 선(chartTheme.ts emaCross, invalidation)과 같은 계열 */
 .crosses,
-.invalidated {
+.invalidated,
+.rsi2End {
   list-style: none;
   margin: 0 0 12px;
   padding: 0;
@@ -19,6 +20,7 @@
 .crosses [data-kind="dead"] { color: #ff929b; }
 .invalidated,
 .invalidation { color: #f2dc6d; }
+.rsi2End { color: var(--muted-color); }
 
 .counts {
   display: flex;

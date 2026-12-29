@@ -35,6 +35,7 @@ import crash_retest  # noqa: E402
 import high_retest  # noqa: E402
 import invalidation  # noqa: E402
 import trend_risk  # noqa: E402
+import rsi2_dip  # noqa: E402
 import double_pattern  # noqa: E402
 import ema_cross  # noqa: E402
 import market_state  # noqa: E402
@@ -93,6 +94,16 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
             for i, ref in retests.items() if not trend_risk.is_blocked(side, trend_risk.OTHER, risk[side][i].level)
         }
 
+    def rsi2_end_by_date() -> dict[str, str]:
+        """RSI2 눌림이 끝난 날의 문구. 금지 단계로 막힌 신호의 끝은 뺀다."""
+        if not feature_flags.ENABLE_RSI2_DIP:
+            return {}
+        ends = {
+            end: start for end, start in rsi2_dip.find_dips(df)[1].items()
+            if not trend_risk.is_blocked("long", trend_risk.OTHER, risk["long"][start].level)
+        }
+        return {dates[i]: text for i, text in rsi2_dip.end_texts(ends, dates).items()}
+
     signals_by_date = {}
     risk_by_date = {}
     with_invalidation = []   # 개수에 센 신호 중 무효선이 있는 것
@@ -141,6 +152,7 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
         "prior_high_by_date": retest_zones(panel.high_retests, "short", high_retest.high_zone),
         "invalidated_by_date": {dates[i]: texts for i, texts in sorted(invalidation.broken_texts(tracked, dates).items())},
         "invalidation_lines_by_date": invalidation.chart_lines(tracked, dates),
+        "rsi2_end_by_date": rsi2_end_by_date(),
         "divergence_markers": divergence_markers,
         "manual_lines": lines,
         "zone_suggestions": _suggest_zones(df, lines),

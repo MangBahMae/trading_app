@@ -552,6 +552,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
               trend={selectedDate ? data.trend_by_date?.[selectedDate] : undefined}
               emaCrosses={emaCrosses}
               invalidated={selectedDate ? data.invalidated_by_date?.[selectedDate] : undefined}
+              rsi2End={selectedDate ? data.rsi2_end_by_date?.[selectedDate] : undefined}
               doublePattern={selectedDate ? data.double_pattern_by_date?.[selectedDate] : undefined}
               risk={selectedDate ? data.risk_by_date?.[selectedDate] : undefined}
               marketState={showMarketState && selectedDate ? marketStateByDate.get(selectedDate) ?? null : null}

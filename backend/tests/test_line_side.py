@@ -13,6 +13,8 @@ import pytest
 
 import dashboard  # noqa: E402  (conftest가 services 경로를 sys.path에 넣어 둔다)
 import ema20_first_touch  # noqa: E402
+import rsi2_dip  # noqa: E402
+import volume_breakout  # noqa: E402
 import ema50_breakout  # noqa: E402
 import feature_flags  # noqa: E402
 import line_side  # noqa: E402
@@ -169,9 +171,16 @@ def test_panel_swaps_only_ema_signals_and_leaves_the_cache_alone(daily, monkeypa
     before = {i: list(v) for i, v in base.items()}
     panel = pipeline.panel_signals_by_date(daily, base)
     assert base == before
-    touches = ema20_first_touch.compute_first_touch_signals(daily)      # EMA20 첫 접촉은 맨 뒤에 붙는다
-    assert touches and all(panel[i][-1:] == day for i, day in touches.items())
-    panel = {i: [s for s in day if s not in touches.get(i, [])] for i, day in panel.items()}
+    added = [                                                           # 뒤에 이 순서로 붙는다
+        ema20_first_touch.compute_first_touch_signals(daily),
+        rsi2_dip.compute_dip_signals(daily),
+        volume_breakout.compute_breakout_signals(daily),
+    ]
+    assert all(added)
+    for i, day in panel.items():
+        tail = [s for signals in added for s in signals.get(i, [])]
+        assert day[len(day) - len(tail):] == tail
+        panel[i] = day[:len(day) - len(tail)]
     is_ema = lambda s: s.text.startswith(("EMA50 ", "EMA200 "))  # noqa: E731
     # 옛 EMA 신호는 전부 LEGACY_EMA_TEXTS로 잡힌다(문구가 바뀌어 새어 나가면 실패)
     assert {s.text for v in base.values() for s in v if is_ema(s)} <= pipeline.LEGACY_EMA_TEXTS

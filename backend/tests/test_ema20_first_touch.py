@@ -159,9 +159,11 @@ def test_two_switches_are_independent(monkeypatch, frozen_response, breakout_hol
     monkeypatch.setattr(feature_flags, "ENABLE_EMA50_BREAKOUT_HOLD", breakout_hold)
     monkeypatch.setattr(feature_flags, "ENABLE_EMA20_FIRST_TOUCH", first_touch)
     monkeypatch.setattr(feature_flags, "ENABLE_FLOOR_CANDLE", False)      # 바닥 도지(참고 4개)는 따로 센다(test_floor_candle.py)
+    monkeypatch.setattr(feature_flags, "ENABLE_RSI2_DIP", False)          # RSI2 눌림(롱 44개)도 따로 센다(test_rsi2_dip.py)
+    monkeypatch.setattr(feature_flags, "ENABLE_VOLUME_BREAKOUT", False)   # 거래량 돌파(롱 39개)도 따로 센다(test_volume_breakout.py)
     response = golden_support.daily_response()
     assert counts(response) == expected and bool(shown(response)) is first_touch
-    assert all(response[key] == frozen_response[key] for key in response if key not in ("signals", "long_runs"))   # 롱 진행선은 신호 개수로 만든다
+    assert all(response[key] == frozen_response[key] for key in response if key not in ("signals", "long_runs", "rsi2_end_by_date"))   # 롱 진행선은 신호 개수로 만든다
 
 
 # --- 미래 참조 없음
