@@ -35,6 +35,14 @@ def reference(df):
     return rsi2_dips(df["close"].tolist(), df["EMA200"].tolist(), rsi.compute_rsi_wilder(df["close"], 2).tolist())
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _without_volume_breakouts():
+    """아래 개수는 RSI2 눌림만 더했을 때의 정답이라 거래량 돌파를 끄고 확인한다. 둘 다 켠 결과는 test_volume_breakout.py가 확인한다."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(feature_flags, "ENABLE_VOLUME_BREAKOUT", False)
+        yield
+
+
 @pytest.fixture(scope="module")
 def frozen():
     return golden_support.daily_response()

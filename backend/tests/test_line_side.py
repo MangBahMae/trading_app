@@ -14,6 +14,7 @@ import pytest
 import dashboard  # noqa: E402  (conftest가 services 경로를 sys.path에 넣어 둔다)
 import ema20_first_touch  # noqa: E402
 import rsi2_dip  # noqa: E402
+import volume_breakout  # noqa: E402
 import ema50_breakout  # noqa: E402
 import feature_flags  # noqa: E402
 import line_side  # noqa: E402
@@ -173,6 +174,7 @@ def test_panel_swaps_only_ema_signals_and_leaves_the_cache_alone(daily, monkeypa
     added = [                                                           # 뒤에 이 순서로 붙는다
         ema20_first_touch.compute_first_touch_signals(daily),
         rsi2_dip.compute_dip_signals(daily),
+        volume_breakout.compute_breakout_signals(daily),
     ]
     assert all(added)
     for i, day in panel.items():

@@ -176,7 +176,7 @@ def test_switched_off_only_removes_the_new_texts(monkeypatch, frozen_response):
 
     def count(response):
         return tuple(sum(s["direction"] == d for day in response["signals"].values() for s in day) for d in ("long", "short", "reference"))
-    assert (count(off), count(frozen_response)) == ((373, 427, 166), (373, 427, 170))
+    assert (count(off), count(frozen_response)) == ((412, 427, 166), (412, 427, 170))
 
 
 # --- 미래 참조 없음
