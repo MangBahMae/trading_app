@@ -83,7 +83,7 @@
   }
 }
 
-/* 범례 안의 시장 상태(횡보 음영) 컨트롤 */
+/* 인디케이터 메뉴 안의 시장 상태(횡보 음영) 컨트롤 */
 .checkLabel {
   font-size: 0.74rem;
   color: var(--muted-color);

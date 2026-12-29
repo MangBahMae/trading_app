@@ -179,7 +179,7 @@ describe("Shift + 클릭 등락률 재기", () => {
 
   it.each([
     ["그리기 모드", { drawMode: "trend" as const }],
-    ["기간", { bars: makeBars(20) }],
+    ["새 캔들", { bars: makeBars(20) }],
     ["1D/1W", { bars: makeBars(20), barStepDays: 7, readOnly: true }],
   ])("%s를 바꾸면 재는 중이든 고정된 뒤든 지운다", (_, next) => {
     for (const fix of [false, true]) {

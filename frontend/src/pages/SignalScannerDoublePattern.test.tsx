@@ -2,6 +2,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
+import { indicator } from "../test-fixtures/indicators";
 import SignalScanner from "./SignalScanner";
 import type { DashboardResponse, DoublePatternLine, Timeframe } from "../types";
 
@@ -41,9 +42,11 @@ it("패턴을 꺼도 버튼의 숫자와 근거는 남는다. 다른 날짜와 �
   const labels = () => screen.getAllByRole("button", { name: /^(롱|숏)/ }).map((b) => b.textContent);
   const chart = () => screen.getByTestId("chart-patterns").textContent;
 
+  expect([labels(), chart()]).toEqual([["롱 0", "숏 0 (1)"], "0"]);   // 처음에는 꺼져 있다
+  await user.click(indicator("패턴"));
   expect([labels(), chart()]).toEqual([["롱 0", "숏 0 (1)"], "1"]);
-  await user.click(screen.getByRole("switch", { name: "패턴 켜짐" }));
-  expect([labels(), chart()]).toEqual([["롱 0", "숏 0 (1)"], "0"]);
+  await user.click(indicator("패턴"));
+  expect(chart()).toBe("0");
   await user.click(screen.getByRole("button", { name: /^숏/ }));
   expect(screen.getByRole("region", { name: "숏 근거" })).toHaveTextContent(text);
 

@@ -1,7 +1,8 @@
-// 롱 진행선 버튼: 켜기/끄기 저장, 1W, 서버에서 끈 경우, 개수와 섞이지 않는 것을 합성 응답으로 검사한다.
+// 롱 진행선: 진행 중인 것은 항상, 끝난 것은 "지난 롱 진행 기록"을 켰을 때만. 저장, 1W, 서버에서 끈 경우, 개수와 섞이지 않는 것을 합성 응답으로 검사한다.
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
+import { indicator, queryIndicator } from "../test-fixtures/indicators";
 import SignalScanner from "./SignalScanner";
 import type { ChartLongRun } from "../components/chart/longRun";
 import type { DashboardResponse, LongRun, Timeframe } from "../types";
@@ -36,34 +37,35 @@ async function show() {
   await screen.findByTitle(/데이터 범위:/);
   return view;
 }
-const toggle = (name: string) => screen.queryByRole("switch", { name });
+const PAST = "지난 롱 진행 기록";
 
-it("처음에는 켜져 있고, 끈 것은 새로고침해도 유지된다. 진행 중인 것에만 글자가 붙고 개수는 그대로다", async () => {
+it("처음에는 진행 중인 것만 보이고, 켠 것은 새로고침해도 유지된다. 진행 중인 것에만 글자가 붙고 개수는 그대로다", async () => {
   const user = userEvent.setup();
   const { unmount } = await show();
-  expect(runs.map((run) => run.label)).toEqual([undefined, "롱 진행 중 · 2일째 · +10.0% · 남은 2/3"]);
+  const label = "롱 진행 중 · 2일째 · +10.0% · 남은 2/3";
+  expect(runs.map((run) => run.label)).toEqual([label]);
   expect(screen.getAllByRole("button", { name: /^(롱|숏)/ }).map((b) => b.textContent)).toEqual(["롱 0", "숏 0"]);
-  await user.click(toggle("진행선 켜짐")!);
-  expect(runs).toEqual([]);
-  expect(toggle("패턴 켜짐")).toBeChecked();
+  expect(indicator(PAST)).not.toBeChecked();
+  await user.click(indicator(PAST));
+  expect(runs.map((run) => run.label)).toEqual([undefined, label]);
   unmount();
   await show();
-  expect(toggle("진행선 꺼짐")).not.toBeChecked();
-  expect(runs).toEqual([]);
-  await user.click(toggle("진행선 꺼짐")!);
+  expect(indicator(PAST)).toBeChecked();
   expect(runs).toHaveLength(2);
+  await user.click(indicator(PAST));
+  expect(runs).toHaveLength(1);
 });
 
-it("1W와 서버에서 끈 경우(null)에는 선도 버튼도 없다", async () => {
+it("1W와 서버에서 끈 경우(null)에는 선도 항목도 없다", async () => {
   const user = userEvent.setup();
   const { unmount } = await show();
   await user.click(screen.getByRole("radio", { name: "1W" }));
   await screen.findByText("BTCUSDT · 1W");
   expect(runs).toEqual([]);
-  expect(screen.queryByRole("switch")).toBeNull();
+  expect(queryIndicator(PAST)).toBeNull();
   unmount();
   served = null;
   await show();
   expect(runs).toEqual([]);
-  expect(screen.queryByRole("switch", { name: /진행선/ })).toBeNull();
+  expect(queryIndicator(PAST)).toBeNull();
 });

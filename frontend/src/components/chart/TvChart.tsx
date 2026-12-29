@@ -37,7 +37,7 @@ import {
   zoneIsDegenerate, zoneRectPixels, type TrendHandle, type ZoneCorner, type ZoneGeom,
 } from "./chartLogic";
 import {
-  formatPrice, minBarSpacing, paneLayout, periodRange, PRICE_MIN_MOVE, rightOffsetBars, RSI_MARGINS, showsWholePeriod,
+  formatPrice, initialRange, INITIAL_VISIBLE_BARS, minBarSpacing, paneLayout, PRICE_MIN_MOVE, rightOffsetBars, RSI_MARGINS, showsInitialRange,
 } from "./chartView";
 import { createTimeAxis, makeBarIndex, type BarIndex, type TimeAxis } from "./timeAxis";
 
@@ -50,14 +50,15 @@ function axisFor(chart: IChartApi, index: BarIndex): TimeAxis {
   });
 }
 
-// 받은 캔들 전체(= 고른 표시 기간)가 화면에 다 들어오게 맞춘다.
-function fitPeriod(chart: IChartApi, barCount: number) {
-  chart.timeScale().applyOptions({
-    minBarSpacing: minBarSpacing(chart.options().width, barCount),
-    rightOffset: rightOffsetBars(barCount),
-  });
-  // fitContent()는 첫 봉의 가운데를 왼쪽 끝에 맞춰 반이 잘리므로 범위를 직접 준다.
-  if (barCount > 0) chart.timeScale().setVisibleLogicalRange(periodRange(barCount));
+// 축소하면 첫 캔들까지 다 들어오게 봉 간격의 하한을 맞춘다. 보고 있는 범위는 그대로다.
+function allowZoomOut(chart: IChartApi, barCount: number) {
+  chart.timeScale().applyOptions({ minBarSpacing: minBarSpacing(chart.options().width, barCount) });
+}
+
+// 처음 화면(마지막 캔들 260개)으로 맞춘다.
+function showInitialRange(chart: IChartApi, barCount: number) {
+  chart.timeScale().applyOptions({ rightOffset: rightOffsetBars(Math.min(barCount, INITIAL_VISIBLE_BARS)) });
+  if (barCount > 0) chart.timeScale().setVisibleLogicalRange(initialRange(barCount));
 }
 
 // 클릭과 드래그를 구분하는 이동 거리(px) - 이 이상 움직이고 놓은 건 클릭으로 처리하지 않는다.
@@ -133,7 +134,6 @@ export interface RsiSeriesConfig {
 
 interface TvChartProps {
   bars: Bar[];
-  fitRequest?: number;   // 값이 바뀌면 bars가 그대로여도 전체를 다시 맞춘다(같은 기간 버튼을 다시 누른 경우)
   selectedDate: string | null;
   // 지정하지 않으면 부모 컨테이너를 꽉 채우고(ResizeObserver로 크기를 따라감), 지정하면 처음 높이로만 쓴다(부모 높이를 못 구할 때의 대비)
   height?: number;
@@ -184,7 +184,7 @@ interface TvChartProps {
 // 여기선 컴포넌트 인스턴스 생애주기 동안 유지되는 ref로 대응한다(리렌더 때마다
 // 새로 만들지 않음 - 이게 줌/이동 상태 보존의 핵심).
 export default function TvChart({
-  bars, fitRequest = 0, selectedDate, height, emaSeries, rsiSeries, divergenceMarkers,
+  bars, selectedDate, height, emaSeries, rsiSeries, divergenceMarkers,
   structureOverlay, showStructureNeckline = true,
   divMarkerColors, marketStateBlocks, doublePatternLines, emaCrosses, retestZones, invalidationLines, longRuns = NO_RUNS, drawMode, readOnly = false, barStepDays = 1, lines, zoneSuggestions = NO_SUGGESTIONS, onSelectDate, onAddHorizontalLine, onAddTrendLine, onAddZone,
   onFinishDrawing, onDeleteLine, onUpdateZone, onUpdateTrend, onSaveSuggestion, onDismissSuggestion, onCrosshairDate,
@@ -218,6 +218,7 @@ export default function TvChart({
   const divLineSeriesRef = useRef<ISeriesApi<"Line">[]>([]);
   const divergencePriceMarkersRef = useRef<SeriesMarker<Time>[]>([]);
   const lastBarTimesRef = useRef<string | null>(null);
+  const shownStepDaysRef = useRef<number | null>(null);   // 처음 화면으로 맞춘 봉 간격(1D/1W)
   const currentDrawModeRef = useRef<DrawMode>("select");
   const pendingTrendPointRef = useRef<{ time: string; price: number } | null>(null);
   const priceLineRefsRef = useRef<IPriceLine[]>([]);
@@ -832,9 +833,10 @@ export default function TvChart({
       if (w <= 0 || h <= 0) return; // 숨겨져 있거나 아직 레이아웃 전이면 무시
       if (w === chart.options().width && h === chart.options().height) return;
       const barCount = barIndexRef.current.dates.length;
-      const wasFitted = showsWholePeriod(chart.timeScale().getVisibleLogicalRange(), barCount);
+      const untouched = showsInitialRange(chart.timeScale().getVisibleLogicalRange(), barCount);
       chart.applyOptions({ width: w, height: h });
-      if (wasFitted) fitPeriod(chart, barCount); // 확대/이동한 화면은 건드리지 않는다
+      allowZoomOut(chart, barCount);
+      if (untouched) showInitialRange(chart, barCount); // 확대/이동한 화면은 건드리지 않는다
       cancelShapeDrag();
       setSelection(null); // 리사이즈하면 툴바 위치가 어긋나므로 선택 해제
     };
@@ -875,7 +877,8 @@ export default function TvChart({
       // 지워진 차트에 속한 시리즈 참조가 남으면 StrictMode 재마운트 때 새 차트에
       // EMA/추세선이 안 만들어진다.
       emaSeriesMapRef.current = {};
-      lastBarTimesRef.current = null; // 새 차트도 처음에 기간을 맞춰야 한다
+      lastBarTimesRef.current = null;
+      shownStepDaysRef.current = null; // 새 차트도 처음 화면으로 맞춰야 한다
       priceLineRefsRef.current = [];
       zonePrimitivesRef.current = [];
       suggestionPrimitivesRef.current = [];
@@ -932,7 +935,7 @@ export default function TvChart({
     const barTimes = bars.map((b) => b.time).join(",");
     const dataChanged = barTimes !== lastBarTimesRef.current;
     lastBarTimesRef.current = barTimes;
-    if (dataChanged) {   // 1D/1W나 기간을 바꾸면 잰 것을 지우고, 도구 막대가 옛 자리에 남지 않게 선택도 푼다
+    if (dataChanged) {   // 1D/1W를 바꾸거나 새 캔들이 오면 잰 것을 지우고, 도구 막대가 옛 자리에 남지 않게 선택도 푼다
       measureRef.current?.clear();
       setSelection(null);
     }
@@ -1099,10 +1102,12 @@ export default function TvChart({
     applyCandleMarkers();
     rsiSeriesRef.current?.setMarkers(rsiMarkers);
 
-    // 데이터 구성 자체가 바뀐 경우(최초 로드, 표시 기간 변경)에만 전체 보기로
-    // 맞추고, 캔들 선택/EMA 토글만 바뀐 경우엔 절대 건드리지 않는다 - 줌 유지의 핵심.
-    if (dataChanged) {
-      fitPeriod(chart, bars.length);
+    // 처음 불러왔거나 1D/1W를 바꿨을 때만 처음 화면으로 맞춘다. 캔들 선택, 지표 켜고 끄기, 새로고침으로
+    // 캔들이 늘어난 경우에는 보던 위치와 확대 정도를 건드리지 않는다 - 줌 유지의 핵심.
+    if (dataChanged) allowZoomOut(chart, bars.length);
+    if (bars.length > 0 && shownStepDaysRef.current !== barStepDays) {
+      shownStepDaysRef.current = barStepDays;
+      showInitialRange(chart, bars.length);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bars, selectedDate, emaSeries, rsiSeries, divergenceMarkers, divMarkerColors, marketStateBlocks, doublePatternLines, emaCrosses, retestZones, invalidationLines, longRuns, drawMode, readOnly, barStepDays, lines, selectedLineId, zoneSuggestions, selection?.suggestion]);
@@ -1115,15 +1120,6 @@ export default function TvChart({
     series.attachPrimitive(overlay);
     return () => { if (chartRef.current) series.detachPrimitive(overlay); };
   }, [item, selectedDate, firstBar, showStructureNeckline, bars, layout]);
-
-  // 같은 기간 버튼을 다시 누르면 확대/이동을 풀고 그 기간 전체로 돌아간다.
-  const lastFitRequestRef = useRef(fitRequest);
-  useEffect(() => {
-    if (fitRequest === lastFitRequestRef.current) return;
-    lastFitRequestRef.current = fitRequest;
-    if (chartRef.current) fitPeriod(chartRef.current, barIndexRef.current.dates.length);
-    setSelection(null);   // 확대/이동이 풀리면 도구 막대가 옛 자리에 남는다
-  }, [fitRequest]);
 
   // 캔들/거래량의 세로 자리 - RSI가 꺼져 있으면 RSI 자리까지 채운다.
   useEffect(() => {

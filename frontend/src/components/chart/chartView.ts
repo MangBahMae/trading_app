@@ -1,4 +1,4 @@
-// 차트의 세로 배치(캔들/거래량/RSI 자리), 가격 눈금 글자, 표시 기간 맞추기에 쓰는 계산. 차트 객체 없이 테스트한다.
+// 차트의 세로 배치(캔들/거래량/RSI 자리), 가격 눈금 글자, 처음 보이는 범위의 계산. 차트 객체 없이 테스트한다.
 import { VOLUME_TOP_WITH_ANNOTATIONS } from "./StructurePrimitive";
 
 export interface ScaleMargins { top: number; bottom: number }
@@ -33,15 +33,18 @@ export function formatPrice(price: number): string {
   return price <= -PRICE_MIN_MOVE / 2 ? "" : Math.max(price, 0).toFixed(2);
 }
 
-// 마지막 캔들 오른쪽 빈 공간(봉 수). 봉이 적은 화면(주봉 6M = 26개)에서 빈 공간이 절반을 차지하지 않게 줄인다.
-const RIGHT_OFFSET_BARS = 25;
+// 데이터는 항상 전부 넣고, 처음에는 마지막 이만큼만 보여준다. 끌거나 축소하면 더 앞이 보인다.
+export const INITIAL_VISIBLE_BARS = 260;
+
+// 마지막 캔들 오른쪽 빈 공간(봉 수). 봉이 적으면 빈 공간이 절반을 차지하지 않게 줄인다.
+const RIGHT_OFFSET_BARS = 45;
 const MAX_RIGHT_OFFSET_RATIO = 0.25;
 export function rightOffsetBars(barCount: number): number {
   return Math.min(RIGHT_OFFSET_BARS, Math.ceil(barCount * MAX_RIGHT_OFFSET_RATIO));
 }
 
-// 차트 라이브러리는 기본으로 봉 간격을 0.5px 밑으로 줄이지 않아, 폰에서는 "전체"가 다 안 들어간다.
-// 기간 전체가 들어갈 만큼만 하한을 낮춘다(가격축 폭을 빼지 않은 너비라 여유 있게 절반으로 잡는다).
+// 차트 라이브러리는 기본으로 봉 간격을 0.5px 밑으로 줄이지 않아, 축소해도 첫 캔들까지 다 안 들어간다.
+// 전체가 들어갈 만큼만 하한을 낮춘다(가격축 폭을 빼지 않은 너비라 여유 있게 절반으로 잡는다).
 const DEFAULT_MIN_BAR_SPACING = 0.5;
 const FIT_SLACK = 0.5;
 export function minBarSpacing(widthPx: number, barCount: number): number {
@@ -49,16 +52,18 @@ export function minBarSpacing(widthPx: number, barCount: number): number {
   return Math.min(DEFAULT_MIN_BAR_SPACING, (widthPx * FIT_SLACK) / (barCount + rightOffsetBars(barCount)));
 }
 
-// 기간 전체를 보여주는 논리 범위. 왼쪽은 첫 봉이 잘리지 않게 반 칸 여유를 둔다.
+// 처음 화면의 논리 범위. 왼쪽은 첫 봉이 잘리지 않게 반 칸 여유를 둔다.
 const LEFT_PAD_BARS = 0.5;
-export function periodRange(barCount: number): { from: number; to: number } {
-  return { from: -LEFT_PAD_BARS, to: barCount - 1 + rightOffsetBars(barCount) };
+export function initialRange(barCount: number): { from: number; to: number } {
+  const visible = Math.min(barCount, INITIAL_VISIBLE_BARS);
+  return { from: barCount - visible - LEFT_PAD_BARS, to: barCount - 1 + rightOffsetBars(visible) };
 }
 
-// 지금 화면이 기간 전체를 보여주고 있는지(확대/이동하지 않은 상태인지) - 크기가 바뀔 때 다시 맞출지 정한다.
-const FIT_TOLERANCE_BARS = 1;
-export function showsWholePeriod(range: { from: number; to: number } | null, barCount: number): boolean {
+// 지금 화면이 처음 화면 그대로인지(확대/이동하지 않은 상태인지) - 크기가 바뀔 때 다시 맞출지 정한다.
+// 가격축 글자 너비가 바뀌면 몇 봉은 밀리므로 여유를 둔다.
+const FIT_TOLERANCE_BARS = 5;
+export function showsInitialRange(range: { from: number; to: number } | null, barCount: number): boolean {
   if (!range || barCount === 0) return false;
-  const whole = periodRange(barCount);
-  return Math.abs(range.from - whole.from) <= FIT_TOLERANCE_BARS && Math.abs(range.to - whole.to) <= FIT_TOLERANCE_BARS;
+  const initial = initialRange(barCount);
+  return Math.abs(range.from - initial.from) <= FIT_TOLERANCE_BARS && Math.abs(range.to - initial.to) <= FIT_TOLERANCE_BARS;
 }

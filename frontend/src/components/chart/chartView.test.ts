@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatPrice, minBarSpacing, paneLayout, periodRange, rightOffsetBars, RSI_MARGINS, showsWholePeriod } from "./chartView";
+import { formatPrice, initialRange, INITIAL_VISIBLE_BARS, minBarSpacing, paneLayout, rightOffsetBars, RSI_MARGINS, showsInitialRange } from "./chartView";
 
 describe("차트 세로 배치", () => {
   it("RSI가 꺼져 있으면 거래량이 맨 아래 20%를 쓰고 캔들과 겹치지 않는다", () => {
@@ -28,14 +28,14 @@ describe("가격 눈금", () => {
   });
 });
 
-describe("표시 기간 맞추기", () => {
-  it("오른쪽 빈 공간은 25봉이고 봉이 적으면 줄인다", () => {
-    expect(rightOffsetBars(1762)).toBe(25);
-    expect(rightOffsetBars(181)).toBe(25);
+describe("처음 보이는 범위", () => {
+  it("오른쪽 빈 공간은 45봉이고 봉이 적으면 줄인다", () => {
+    expect(rightOffsetBars(1762)).toBe(45);
+    expect(rightOffsetBars(181)).toBe(45);
     expect(rightOffsetBars(26)).toBe(7);
   });
 
-  it("폰 너비에서도 전체 기간이 들어갈 만큼 봉 간격 하한을 낮춘다", () => {
+  it("폰 너비에서도 전체가 들어갈 만큼 봉 간격 하한을 낮춘다", () => {
     const bars = 1762;
     const width = 340;
     expect(minBarSpacing(width, bars) * (bars + rightOffsetBars(bars))).toBeLessThan(width);
@@ -43,14 +43,19 @@ describe("표시 기간 맞추기", () => {
     expect(minBarSpacing(0, bars)).toBe(0.5);
   });
 
-  it("첫 봉이 왼쪽 끝에서 잘리지 않게 반 칸 앞에서 시작한다", () => {
-    expect(periodRange(26)).toEqual({ from: -0.5, to: 32 });
+  it("마지막 260개만 보이고, 첫 봉이 왼쪽 끝에서 잘리지 않게 반 칸 앞에서 시작한다", () => {
+    expect(INITIAL_VISIBLE_BARS).toBe(260);
+    expect(initialRange(1819)).toEqual({ from: 1558.5, to: 1863 });
+    expect(initialRange(260)).toEqual({ from: -0.5, to: 304 });
+    expect(initialRange(26)).toEqual({ from: -0.5, to: 32 });   // 260개가 안 되면 전부
   });
 
-  it("기간 전체를 보고 있을 때만 맞춘 상태로 본다", () => {
-    expect(showsWholePeriod({ from: 0, to: 180 + 25 }, 181)).toBe(true);
-    expect(showsWholePeriod({ from: 60, to: 180 + 25 }, 181)).toBe(false);
-    expect(showsWholePeriod({ from: 0, to: 120 }, 181)).toBe(false);
-    expect(showsWholePeriod(null, 181)).toBe(false);
+  it("확대하거나 옮기지 않았을 때만 처음 화면으로 본다", () => {
+    const { from, to } = initialRange(1819);
+    expect(showsInitialRange({ from: from + 3, to }, 1819)).toBe(true);
+    expect(showsInitialRange({ from: from + 60, to }, 1819)).toBe(false);
+    expect(showsInitialRange({ from: from - 60, to: to - 60 }, 1819)).toBe(false);
+    expect(showsInitialRange(null, 1819)).toBe(false);
+    expect(showsInitialRange({ from, to }, 0)).toBe(false);
   });
 });

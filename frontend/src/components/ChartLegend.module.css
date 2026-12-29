@@ -1,34 +1,35 @@
 .legend {
   position: absolute;
-  top: 6px;
-  left: 8px;
+  top: 10px;
+  left: 12px;
   z-index: 5;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   max-width: calc(100% - 90px);
   pointer-events: none;
-  font-size: 0.78rem;
+  font-size: 0.84rem;
 }
 
-.ohlc {
+.row {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 10px;
+  gap: 2px 11px;
 }
 
 .docked {
   position: relative;
   top: auto;
   left: auto;
-  margin: 6px 8px 3px;
+  margin: 6px 12px 3px;
   flex: none;
   max-width: none;
 }
 
-.date {
-  color: var(--muted-color);
+.symbol,
+.change {
+  font-weight: 600;
 }
 
 .field {
@@ -48,92 +49,7 @@
   color: var(--short-color);
 }
 
-.toggles {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-}
-
-.toggles > * {
-  pointer-events: auto;
-}
-
-.experiments {
-  font-size: 0.74rem;
-}
-
-.experiments summary {
-  cursor: pointer;
-  padding: 2px 6px;
-  color: var(--text-color);
-  background: var(--bg-color);
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
-}
-
-.menu {
-  position: absolute;
-  z-index: 1;
-  right: 0;
-  top: calc(100% + 4px);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  width: min(190px, 70vw);
-  box-sizing: border-box;
-  padding: 6px;
-  background: var(--bg-color);
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
-}
-
-.toggleOn,
-.toggleOff {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 7px;
-  font-size: 0.74rem;
-  line-height: 1.4;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-color);
-  cursor: pointer;
-}
-
-.toggleOn:hover,
-.toggleOff:hover {
-  border-color: var(--border-color);
-}
-
-.toggleOff {
-  color: var(--muted-color);
-}
-
-.toggleOff .swatch,
-.toggleOff .toggleText {
-  opacity: 0.45;
-}
-
-.swatch {
-  width: 10px;
-  height: 3px;
-  border-radius: 2px;
-}
-
-/* 횡보 음영 N/K 입력칸, 색 범례, 에러 - 토글 줄 끝에 붙는 추가 컨트롤 */
-.toggles :global(input) {
-  width: 48px;
-  padding: 1px 4px;
-  font-size: 0.74rem;
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
-}
-
-/* 폰: 1줄 날짜와 시/고/저/종, 2줄 EMA/RSI 버튼. 켜짐/꺼짐은 눈 아이콘 대신 테두리와 글자 밝기로 구분한다 */
+/* 폰: 차트 위에 따로 놓고, 가격은 정수로 줄여 한 줄에 넣는다(모자라면 줄을 바꾼다) */
 @media (max-width: 480px) {
   .legend {
     position: relative;
@@ -142,14 +58,12 @@
     flex: none;
     max-width: none;
     margin: 6px 6px 4px;
+    gap: 3px;
+    font-size: 0.68rem;
   }
 
-  .legend .ohlc {
-    flex-wrap: nowrap;
-    justify-content: space-between;
-    gap: 4px;
-    font-size: 0.66rem;
-    white-space: nowrap;
+  .legend .row {
+    gap: 2px 7px;
   }
 
   .legend .field {
@@ -162,43 +76,6 @@
 
   .legend [data-short]::after {
     content: attr(data-short);
-    font-size: 0.66rem;
-  }
-
-  .legend .toggles {
-    gap: 3px;
-  }
-
-  .legend .toggles > button {
-    flex: 1 1 auto;
-    gap: 3px;
-    font-size: 0.7rem;
-    justify-content: center;
-    min-height: 32px;
-    padding: 2px 4px;
-    white-space: nowrap;
-  }
-
-  /* 버튼이 많으면(일봉) 색 표시를 글자 아래 밑줄로 옮겨 360px에서도 한 줄에 들어가게 한다 */
-  .legend .manyToggles > button {
-    position: relative;
-    padding: 2px;
-  }
-
-  .legend .manyToggles > button .swatch {
-    position: absolute;
-    bottom: 4px;
-    left: 6px;
-    right: 6px;
-    width: auto;
-    height: 2px;
-  }
-
-  .legend .toggles > button svg {
-    display: none;
-  }
-
-  .legend .toggleOn {
-    border-color: var(--accent-color);
+    font-size: 0.68rem;
   }
 }

@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { indicator, queryIndicator } from "../test-fixtures/indicators";
 import { getDashboard } from "../api/dashboard";
 import { breakoutTitle, type BreakoutEvent, type BreakoutResponse } from "../api/breakoutRetest";
 import { chartStructureTitle, type ChartStructureResponse, type StructureSignal } from "../api/chartStructure";
@@ -49,7 +50,7 @@ const panel = () => screen.getByRole("region", { name: toggleName });
 async function load() {
   const user = userEvent.setup();
   render(<SignalScanner nav={null} />);
-  await screen.findByRole("checkbox", { name: toggleName });
+  await waitFor(() => indicator(toggleName));
   return user;
 }
 
@@ -80,7 +81,7 @@ describe("선택한 일봉과 상승 대응 실험", () => {
       details: { warnings, market: { ema_regime: "bullish", price_direction: "up", price_phase: "상승 추세 유지" } },
     })));
     const user = await load();
-    await user.click(screen.getByRole("checkbox", { name: toggleName }));
+    await user.click(indicator(toggleName));
     await within(panel()).findByText(market);
     const label = within(panel()).queryByText("숏 진입 주의");
     if (caution) expect(label).toBeVisible();
@@ -91,7 +92,7 @@ describe("선택한 일봉과 상승 대응 실험", () => {
 
   it("기본 OFF에서 요청을 만들지 않고, 켜면 기존 롱·숏 집계와 독립된 세 판단을 표시한다", async () => {
     const user = await load();
-    const toggle = screen.getByRole("checkbox", { name: toggleName });
+    const toggle = indicator(toggleName);
     expect(toggle).not.toBeChecked();
     expect(fetchApi).not.toHaveBeenCalled();
     await user.click(toggle);
@@ -102,7 +103,7 @@ describe("선택한 일봉과 상승 대응 실험", () => {
     expect([...panel().querySelectorAll("dd")].map((node) => node.textContent))
       .toEqual(["상승 추세 유지", "기존 롱 종료 검토 · 상승 추세선 이탈", "없음"]);
     expect(panel()).toHaveTextContent("합성 데이터 · 검증용");
-    expect(screen.getByRole("checkbox", { name: "급락 대응 · 실험" })).not.toBeChecked();
+    expect(indicator("급락 대응 · 실험")).not.toBeChecked();
     const count = screen.getByRole("button", { name: /^숏 \d+$/ });
     expect(count).toHaveTextContent("숏 1");
     await user.click(within(panel()).getByText("판정 근거와 당일 사건"));
@@ -135,7 +136,7 @@ describe("선택한 일봉과 상승 대응 실험", () => {
       },
     })));
     const user = await load();
-    await user.click(screen.getByRole("checkbox", { name: toggleName }));
+    await user.click(indicator(toggleName));
     await screen.findByText("역배열 속 반등");
     await user.click(within(panel()).getByText("판정 근거와 당일 사건"));
     for (const text of ["EMA9·20·50 역배열", "가격 구조 · 고점·저점 상승", "EMA50 112.5",
@@ -155,7 +156,7 @@ describe("선택한 일봉과 상승 대응 실험", () => {
     let finish!: (response: Response) => void;
     fetchApi.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
     const user = await load();
-    await user.click(screen.getByRole("checkbox", { name: toggleName }));
+    await user.click(indicator(toggleName));
     await user.click(screen.getByRole("button", { name: "5일 봉 선택" }));
     await screen.findByText("상승 추세 유지");
     expect(panel()).toHaveAttribute("data-date", "2022-01-05");
@@ -166,11 +167,11 @@ describe("선택한 일봉과 상승 대응 실험", () => {
 
   it("주봉 전환 때 결과를 숨기고 추가 요청을 만들지 않는다", async () => {
     const user = await load();
-    await user.click(screen.getByRole("checkbox", { name: toggleName }));
+    await user.click(indicator(toggleName));
     await screen.findByText("상승 추세 유지");
     await user.click(screen.getByRole("radio", { name: "1W" }));
     await waitFor(() => expect(screen.getByRole("radio", { name: "1W" })).toBeChecked());
-    expect(screen.queryByRole("checkbox", { name: toggleName })).not.toBeInTheDocument();
+    expect(queryIndicator(toggleName)).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: toggleName })).not.toBeInTheDocument();
     expect(fetchApi).toHaveBeenCalledTimes(1);
   });
@@ -179,7 +180,7 @@ describe("선택한 일봉과 상승 대응 실험", () => {
     fetchApi.mockResolvedValueOnce(Response.json(result("2022-01-06", { enabled: false })));
     fetchApi.mockResolvedValueOnce(Response.json(result("2022-01-06")));
     const user = await load();
-    await user.click(screen.getByRole("checkbox", { name: toggleName }));
+    await user.click(indicator(toggleName));
     await waitFor(() => expect(screen.queryByRole("region", { name: toggleName })).not.toBeInTheDocument());   // 꺼진 기능은 아무것도 안 보인다
     await user.click(screen.getByRole("button", { name: "5일 봉 선택" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("선택한 BTCUSDT 일봉");
@@ -243,7 +244,7 @@ describe("일봉의 고점 재시도와 더블탑", () => {
       } : {}));
     });
     const user = await load();
-    const toggle = screen.getByRole("checkbox", { name: doubleTopTitle });
+    const toggle = indicator(doubleTopTitle);
     expect(toggle).not.toBeChecked();
     expect(fetchApi).not.toHaveBeenCalled();
     await user.click(toggle);
@@ -262,7 +263,7 @@ describe("일봉의 고점 재시도와 더블탑", () => {
     expect(fetchApi.mock.calls.map(([url]) => new URL(String(url), "http://localhost").pathname))
       .toEqual(["/api/double-top", "/api/double-top"]);
     await user.click(screen.getByRole("radio", { name: "1W" }));
-    await waitFor(() => expect(screen.queryByRole("checkbox", { name: doubleTopTitle })).toBeNull());
+    await waitFor(() => expect(queryIndicator(doubleTopTitle)).toBeNull());
     expect(screen.queryByRole("region", { name: doubleTopTitle })).toBeNull();
     expect(fetchApi).toHaveBeenCalledTimes(2);
   });
@@ -279,14 +280,14 @@ describe("일봉의 고점 재시도와 더블탑", () => {
         linked_event_id: candidate.id, publication: "linked" }));
     });
     const user = await load();
-    await user.click(screen.getByRole("checkbox", { name: toggleName }));
+    await user.click(indicator(toggleName));
     await within(panel()).findByText("숏 진입 주의");
-    await user.click(screen.getByRole("checkbox", { name: doubleTopTitle }));
+    await user.click(indicator(doubleTopTitle));
     const region = within(screen.getByRole("region", { name: doubleTopTitle }));
     await region.findByText("숏 후보 · 넥라인 재시험 저항");
     expect(region.getByText("연결")).toBeVisible();
     expect(within(panel()).queryByText("숏 진입 주의")).toBeNull();
-    const breakout = screen.getByRole("checkbox", { name: breakoutTitle });
+    const breakout = indicator(breakoutTitle);
     await user.click(breakout);
     await region.findByText("같은 판단은 돌파·재시험 패널에 표시했습니다.");
     expect(region.queryByText("숏 후보 · 넥라인 재시험 저항")).toBeNull();
@@ -302,14 +303,14 @@ describe("일봉의 고점 재시도와 더블탑", () => {
     })));
     fetchApi.mockResolvedValueOnce(Response.json(doubleTopResult(current)));
     const user = await load();
-    const toggle = screen.getByRole("checkbox", { name: doubleTopTitle });
-    await user.click(toggle);
+    const toggle = () => indicator(doubleTopTitle);   // 차트를 누르면 메뉴가 닫혀서 매번 다시 찾는다
+    await user.click(toggle());
     await waitFor(() => expect(screen.queryByRole("region", { name: doubleTopTitle })).not.toBeInTheDocument());   // 꺼진 기능은 아무것도 안 보인다
     await user.click(screen.getByRole("button", { name: "5일 봉 선택" }));
     await screen.findByText("숏 후보 연결 확인 보류");
     expect(screen.queryByText("숏 후보 · 넥라인 재시험 저항")).toBeNull();
-    await user.click(toggle);
-    await user.click(toggle);
+    await user.click(toggle());
+    await user.click(toggle());
     expect(await screen.findByRole("alert")).toHaveTextContent("선택한 BTCUSDT 일봉과 고점 구조");
   });
 });
@@ -373,7 +374,7 @@ describe("세 번 시험한 일봉 차트 구조", () => {
       return Response.json(tripleResult(selected, selected === day ? [bottom, top] : []));
     });
     const user = await load();
-    const toggle = screen.getByRole("checkbox", { name: tripleStructureTitle });
+    const toggle = indicator(tripleStructureTitle);
     expect(toggle).not.toBeChecked();
     expect(fetchApi).not.toHaveBeenCalled();
     await user.click(toggle);
@@ -392,7 +393,7 @@ describe("세 번 시험한 일봉 차트 구조", () => {
     await region.findByText("선택일에 추적 중인 트리플 구조가 없습니다.");
     expect(region.queryByText(exit.label)).toBeNull();
     await user.click(screen.getByRole("radio", { name: "1W" }));
-    await waitFor(() => expect(screen.queryByRole("checkbox", { name: tripleStructureTitle })).toBeNull());
+    await waitFor(() => expect(queryIndicator(tripleStructureTitle)).toBeNull());
     expect(fetchApi.mock.calls.map(([url]) => new URL(String(url), "http://localhost").pathname))
       .toEqual(["/api/triple-structure", "/api/triple-structure"]);
   });
@@ -409,15 +410,15 @@ describe("세 번 시험한 일봉 차트 구조", () => {
       return Response.json(tripleResult(day, [triple]));
     });
     const user = await load();
-    await user.click(screen.getByRole("checkbox", { name: tripleStructureTitle }));
+    await user.click(indicator(tripleStructureTitle));
     const region = within(screen.getByRole("region", { name: tripleStructureTitle }));
     expect(await region.findByText(triple.label)).toBeVisible();
-    const doubleToggle = screen.getByRole("checkbox", { name: chartStructureTitle });
+    const doubleToggle = indicator(chartStructureTitle);
     await user.click(doubleToggle);
     await region.findByText("트리플바텀 롱 후보 · 같은 판단은 더블바텀 패널에 표시했습니다.");
     expect(region.queryByText(triple.label)).toBeNull();
     expect(region.queryByText("신규")).toBeNull();
-    const breakout = screen.getByRole("checkbox", { name: breakoutTitle });
+    const breakout = indicator(breakoutTitle);
     await user.click(breakout);
     await region.findByText("트리플바텀 롱 후보 · 같은 판단은 돌파·재시험 패널에 표시했습니다.");
     expect(within(screen.getByRole("region", { name: chartStructureTitle })).queryByText(bottom.signal!.label)).toBeNull();
@@ -440,8 +441,8 @@ describe("세 번 시험한 일봉 차트 구조", () => {
       return Response.json(tripleResult(selected, [triple]));
     });
     const user = await load();
-    await user.click(screen.getByRole("checkbox", { name: doubleTopTitle }));
-    await user.click(screen.getByRole("checkbox", { name: tripleStructureTitle }));
+    await user.click(indicator(doubleTopTitle));
+    await user.click(indicator(tripleStructureTitle));
     const region = within(screen.getByRole("region", { name: tripleStructureTitle }));
     await region.findByText("트리플탑 구조 확인 · 같은 판단은 더블탑 패널에 표시했습니다.");
     expect(region.queryByText("신규")).toBeNull();
@@ -458,7 +459,7 @@ describe("세 번 시험한 일봉 차트 구조", () => {
     fetchApi.mockResolvedValueOnce(Response.json(tripleResult(day, [{ ...pending, kind: "expired", status: "ended", label: "트리플탑 숏 후보 표시 만료" }])));
     fetchApi.mockResolvedValueOnce(Response.json(tripleResult(day, [pending])));
     const user = await load();
-    const toggle = screen.getByRole("checkbox", { name: tripleStructureTitle });
+    const toggle = indicator(tripleStructureTitle);
     await user.click(toggle);
     await waitFor(() => expect(screen.queryByRole("region", { name: tripleStructureTitle })).not.toBeInTheDocument());   // 꺼진 기능은 아무것도 안 보인다
     await user.click(toggle);
@@ -490,7 +491,7 @@ describe("일봉의 저점 재시도와 더블바텀", () => {
       } : {}));
     });
     const user = await load();
-    const toggle = screen.getByRole("checkbox", { name: chartStructureTitle });
+    const toggle = indicator(chartStructureTitle);
     expect(toggle).not.toBeChecked();
     expect(fetchApi).not.toHaveBeenCalled();
     await user.click(toggle);
@@ -508,7 +509,7 @@ describe("일봉의 저점 재시도와 더블바텀", () => {
     expect(fetchApi.mock.calls.map(([url]) => new URL(String(url), "http://localhost").search))
       .toEqual(["?date=2022-01-06", "?date=2022-01-05"]);
     await user.click(screen.getByRole("radio", { name: "1W" }));
-    await waitFor(() => expect(screen.queryByRole("checkbox", { name: chartStructureTitle })).toBeNull());
+    await waitFor(() => expect(queryIndicator(chartStructureTitle)).toBeNull());
     expect(screen.queryByRole("region", { name: chartStructureTitle })).toBeNull();
     expect(fetchApi).toHaveBeenCalledTimes(2);
   });
@@ -521,10 +522,10 @@ describe("일봉의 저점 재시도와 더블바텀", () => {
       : structureResult(day, { kind: "neckline_retest", label: "롱 후보 · 넥라인 재시험 지지",
           linked_event_id: canonical.id, publication: "linked" })));
     const user = await load();
-    await user.click(screen.getByRole("checkbox", { name: chartStructureTitle }));
+    await user.click(indicator(chartStructureTitle));
     const region = within(screen.getByRole("region", { name: chartStructureTitle }));
     await region.findByText("롱 후보 · 넥라인 재시험 지지");
-    const breakout = screen.getByRole("checkbox", { name: breakoutTitle });
+    const breakout = indicator(breakoutTitle);
     await user.click(breakout);
     await region.findByText("같은 넥라인 판단은 돌파·재시험 패널에 표시했습니다.");
     expect(region.queryByText("롱 후보 · 넥라인 재시험 지지")).toBeNull();
@@ -537,7 +538,7 @@ describe("일봉의 저점 재시도와 더블바텀", () => {
     fetchApi.mockResolvedValueOnce(Response.json({ ...structureResult("2022-01-06"), enabled: false }));
     fetchApi.mockResolvedValueOnce(Response.json(structureResult("2022-01-06")));
     const user = await load();
-    await user.click(screen.getByRole("checkbox", { name: chartStructureTitle }));
+    await user.click(indicator(chartStructureTitle));
     await waitFor(() => expect(screen.queryByRole("region", { name: chartStructureTitle })).not.toBeInTheDocument());   // 꺼진 기능은 아무것도 안 보인다
     await user.click(screen.getByRole("button", { name: "5일 봉 선택" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("선택한 BTCUSDT 일봉");
@@ -551,8 +552,8 @@ describe("일봉의 저점 재시도와 더블바텀", () => {
       : structureResult(day, { kind: "low_broken", label: "구조 실패 · 첫 저점 종가 이탈",
           linked_event_id: id, publication: "linked", status: "ended" })));
     const user = await load();
-    await user.click(screen.getByRole("checkbox", { name: toggleName }));
-    await user.click(screen.getByRole("checkbox", { name: chartStructureTitle }));
+    await user.click(indicator(toggleName));
+    await user.click(indicator(chartStructureTitle));
     await screen.findByText("구조 실패 · 같은 저점 이탈은 상승 대응 패널에 표시했습니다.");
     expect(within(panel()).getByText("확정 스윙 저점 100 이탈")).toBeVisible();
     expect(screen.queryByText("구조 실패 · 첫 저점 종가 이탈")).toBeNull();
@@ -574,7 +575,7 @@ describe("일봉 돌파·재시험 실험", () => {
         ? { events: [event], active: [event] } : { active: [{ ...event, status: "maintained" }] }));
     });
     const user = await load();
-    const toggle = screen.getByRole("checkbox", { name: breakoutTitle });
+    const toggle = indicator(breakoutTitle);
     expect(toggle).not.toBeChecked();
     expect(fetchApi).not.toHaveBeenCalled();
     await user.click(toggle);
@@ -588,7 +589,7 @@ describe("일봉 돌파·재시험 실험", () => {
     expect(b.getByText("선 가격 100")).toBeVisible();
     expect(b.getByText("합성 데이터 · 검증용")).toBeVisible();
     await user.click(screen.getByRole("radio", { name: "1W" }));
-    await waitFor(() => expect(screen.queryByRole("checkbox", { name: breakoutTitle })).toBeNull());
+    await waitFor(() => expect(queryIndicator(breakoutTitle)).toBeNull());
     expect(fetchApi).toHaveBeenCalledTimes(2);
   });
 
@@ -605,8 +606,8 @@ describe("일봉 돌파·재시험 실험", () => {
             { id: "watch", label: watch, source: "고점 재시도", status: "new", started_on: day, age_days: 1 },
           ] } })));
     const user = await load();
-    await user.click(screen.getByRole("checkbox", { name: toggleName }));
-    await user.click(screen.getByRole("checkbox", { name: breakoutTitle }));
+    await user.click(indicator(toggleName));
+    await user.click(indicator(breakoutTitle));
     const lines = await screen.findByRole("list", { name: "선택일 돌파·재시험" });
     expect(within(lines).getByText(label)).toBeVisible();
     expect(panel().querySelector("dl")).toHaveTextContent(watch);
@@ -621,9 +622,9 @@ describe("일봉 돌파·재시험 실험", () => {
       ? breakoutResult(day, { events: [breakoutEvent(day, { type: "breakout_failed", label: "상향 돌파 실패 관찰" })] })
       : result(day, { market: "롱 우세 · 정배열 유지", long_exit: "해당 없음", short_signal: "해당 없음" })));
     const user = await load();
-    await user.click(screen.getByRole("checkbox", { name: toggleName }));
+    await user.click(indicator(toggleName));
     await screen.findByText("숏 진입 주의");
-    await user.click(screen.getByRole("checkbox", { name: breakoutTitle }));
+    await user.click(indicator(breakoutTitle));
     await screen.findByRole("list", { name: "선택일 돌파·재시험" });
     expect(screen.queryByText("숏 진입 주의")).not.toBeInTheDocument();
     expect(panel().querySelector("dl")).toHaveTextContent("숏 관찰·후보해당 없음");
@@ -644,8 +645,8 @@ describe("일봉 돌파·재시험 실험", () => {
           details: { lifecycle: [{ id: "old-short", source: "수동 지지", label: "숏 후보 · 지지 재시험 실패",
             status: "invalidated", started_on: day, age_days: 1, reason: ended }] } })));
     const user = await load();
-    await user.click(screen.getByRole("checkbox", { name: toggleName }));
-    await user.click(screen.getByRole("checkbox", { name: breakoutTitle }));
+    await user.click(indicator(toggleName));
+    await user.click(indicator(breakoutTitle));
     await screen.findByRole("list", { name: "선택일 돌파·재시험" });
     const outcomes = panel().querySelector("dl")!;
     expect(outcomes).toHaveTextContent(swing);
@@ -659,8 +660,8 @@ describe("일봉 돌파·재시험 실험", () => {
     fetchApi.mockImplementation(async (url) => String(url).includes("/breakout-retest") ? new Response(null, { status: 503 })
       : Response.json(result(day, { market: "롱 우세 · 정배열 유지", long_exit: "해당 없음", short_signal: "해당 없음" })));
     const user = await load();
-    await user.click(screen.getByRole("checkbox", { name: toggleName }));
-    await user.click(screen.getByRole("checkbox", { name: breakoutTitle }));
+    await user.click(indicator(toggleName));
+    await user.click(indicator(breakoutTitle));
     await screen.findByRole("alert");
     expect(within(panel()).getByText("숏 진입 주의")).toBeVisible();
   });
