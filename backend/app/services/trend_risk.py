@@ -75,28 +75,28 @@ def drop_trend_signals(signals: dict) -> dict:
     return {i: [s for s in day if not s.text.startswith(TREND_SIGNAL_PREFIXES)] for i, day in signals.items()}
 
 
-def _break_sources(df: pd.DataFrame, lines: list, side: str) -> list:
-    """(깨진 날인지 행별 목록, 되찾았는지 비교할 가격 행별 목록) 묶음. 20일 최저가/최고가는 _range_breaks가 따로 본다."""
-    event_name = "break_down" if side == "long" else "break_up"
-    sources = []
-    levels = [list(df[ma_col]) for ma_col in sr_touch.MA_TARGETS]
-    levels += [manual_lines.line_level_series(df, ln) for ln in lines if ln["line_type"] in ("horizontal", "trend")]
-    for level in levels:
-        sources.append(([e == event_name for e in line_side.classify_line_sides(df, level)], level))
-    for zone in lines:
-        if not zone_signals.is_complete_zone(zone):
-            continue
-        top, bottom = zone["price1"], zone["price2"]
-        events = zone_signals.classify_zone_sides(df, top, bottom, zone["time1"], zone["time2"])
-        sources.append(([e == event_name for e in events], [top if side == "long" else bottom] * len(df)))
-    return sources
+def _level_source(df: pd.DataFrame, level: list) -> tuple:
+    """(행별 사건, 되찾았는지 비교할 방향별 가격) - 수평선/추세선/EMA는 롱과 숏이 같은 가격을 쓴다."""
+    return line_side.classify_line_sides(df, level), {"long": level, "short": level}
 
 
-def _broken_support(df: pd.DataFrame, lines: list, side: str) -> list:
-    """행별로 조건 3(지지 붕괴/저항 돌파)이 충족됐는지."""
+def _line_source(df: pd.DataFrame, line: dict) -> tuple | None:
+    """그은 선/존 하나의 _level_source. 깨질 수 없는(미완성) 도형이면 None. 존은 롱이면 상단, 숏이면 하단과 비교한다."""
+    if line["line_type"] in ("horizontal", "trend"):
+        return _level_source(df, manual_lines.line_level_series(df, line))
+    if not zone_signals.is_complete_zone(line):
+        return None
+    top, bottom = line["price1"], line["price2"]
+    events = zone_signals.classify_zone_sides(df, top, bottom, line["time1"], line["time2"])
+    return events, {"long": [top] * len(df), "short": [bottom] * len(df)}
+
+
+def _broken_support(df: pd.DataFrame, sources: list, side: str, *, with_range: bool) -> list:
+    """행별로 조건 3(지지 붕괴/저항 돌파)이 충족됐는지. sources: _level_source 묶음, with_range: 20일 최저가/최고가 붕괴도 볼지."""
     n = len(df)
     close = df["close"].tolist()
     long = side == "long"
+    event_name = "break_down" if long else "break_up"
 
     def recovered(i: int, level) -> bool:
         if level is None or pd.isna(level):
@@ -111,11 +111,13 @@ def _broken_support(df: pd.DataFrame, lines: list, side: str) -> list:
                 return
             active[i] = True
 
-    for broken, level in _break_sources(df, lines, side):
+    for events, levels in sources:
         for j in range(n):
-            if broken[j]:
-                mark(j, level.__getitem__)
+            if events[j] == event_name:
+                mark(j, levels[side].__getitem__)
 
+    if not with_range:
+        return active
     if long:
         extreme = df["low"].rolling(BREAK_RANGE_DAYS).min().shift(1).tolist()
     else:
@@ -126,20 +128,44 @@ def _broken_support(df: pd.DataFrame, lines: list, side: str) -> list:
     return active
 
 
-def compute_risk(df: pd.DataFrame, lines: list) -> dict:
-    """{"long": [Risk, ...], "short": [Risk, ...]} - 행별 위험 단계.
-    df: open_time/open/high/low/close/EMA9/EMA20/EMA50/EMA200 컬럼(0-based 연속 인덱스), lines: lines_store.list_lines()의 결과."""
+def market_conditions(df: pd.DataFrame) -> dict:
+    """그은 선/존과 상관없는 부분: {방향: (추세 충족, 장대봉 충족, EMA·20일 최저가 붕괴 충족)}, 각각 행별 목록."""
     trend = compute_trend(df)
+    ema_sources = [_level_source(df, list(df[ma_col])) for ma_col in sr_touch.MA_TARGETS]
+    return {
+        side: (
+            [value == labels[0] for value in trend],
+            [cause is not None for cause in candle_patterns.opposite_move_causes(df, side)],
+            _broken_support(df, ema_sources, side, with_range=True),
+        )
+        for side, labels in CONDITION_LABELS.items()
+    }
+
+
+def line_breaks(df: pd.DataFrame, line: dict) -> dict:
+    """그은 선/존 하나 때문에 조건 3이 충족됐는지: {방향: 행별 목록}. 깨진 자리는 하나씩 따로 보므로 선마다 따로 구해 합칠 수 있다."""
+    source = _line_source(df, line)
+    sources = [] if source is None else [source]
+    return {side: _broken_support(df, sources, side, with_range=False) for side in CONDITION_LABELS}
+
+
+def combine_risk(market: dict, breaks: list[dict]) -> dict:
+    """market_conditions()와 선/존마다의 line_breaks()를 합친 행별 위험 단계 {"long": [Risk, ...], "short": [Risk, ...]}"""
     out = {}
     for side, labels in CONDITION_LABELS.items():
-        big_move = [cause is not None for cause in candle_patterns.opposite_move_causes(df, side)]
-        broken = _broken_support(df, lines, side)
+        trend, big_move, broken = market[side]
+        broken = [any(day) for day in zip(broken, *(b[side] for b in breaks), strict=True)]
         out[side] = []
-        for i in range(len(df)):
-            met = (trend[i] == labels[0], big_move[i], broken[i])
+        for met in zip(trend, big_move, broken, strict=True):
             conditions = tuple(label for label, ok in zip(labels, met, strict=True) if ok)
             out[side].append(Risk(len(conditions), conditions))
     return out
+
+
+def compute_risk(df: pd.DataFrame, lines: list) -> dict:
+    """{"long": [Risk, ...], "short": [Risk, ...]} - 행별 위험 단계.
+    df: open_time/open/high/low/close/EMA9/EMA20/EMA50/EMA200 컬럼(0-based 연속 인덱스), lines: lines_store.list_lines()의 결과."""
+    return combine_risk(market_conditions(df), [line_breaks(df, line) for line in lines])
 
 
 def is_blocked(side: str, kind: str, level: int) -> bool:

@@ -195,7 +195,7 @@ def test_answers_after_the_frozen_daily_data(extended_response):
 def test_switched_off_is_the_old_rule_and_only_ema50_signals_differ(monkeypatch, frozen_response):
     monkeypatch.setattr(feature_flags, "ENABLE_EMA50_BREAKOUT_HOLD", False)
     off = golden_support.daily_response()
-    assert {key for key in off if off[key] != frozen_response[key]} == {"signals"}      # 위험 단계, 무효선, 차트 항목은 그대로
+    assert {key for key in off if off[key] != frozen_response[key]} == {"signals", "long_runs"}      # 위험 단계, 무효선, 나머지 차트 항목은 그대로(롱 진행선은 신호 개수로 만든다)
     kinds = {k: len(by_text(off, f"EMA50 {k}")) for k in ("지지", "저항", "상향 돌파", "하향 이탈", "위로 마감", "돌파")}
     on = {k: len(by_text(frozen_response, f"EMA50 {k}")) for k in kinds}
     assert kinds == {"지지": 72, "저항": on["저항"], "상향 돌파": 56, "하향 이탈": 55, "위로 마감": 0, "돌파": 0}

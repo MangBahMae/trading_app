@@ -136,6 +136,14 @@ class ZoneSuggestion(BaseModel):
     price2: float                                        # 하단
 
 
+class LongRun(BaseModel):
+    """롱 진행선 하나 - 차트 표시 전용(신호 개수, 위험 단계와 무관)."""
+    start: str
+    sells: list[str]                                     # 1/3씩 판 날
+    end: str                                             # 끝난 날. 진행 중(open)이면 마지막 캔들
+    status: Literal["done", "stopped", "open"]
+
+
 class DailyDashboardResponse(DashboardResponse):
     signals: dict[str, list[DailySignalItem]]
     trend_by_date: dict[str, Literal["정배열", "역배열", "없음"]]
@@ -148,6 +156,7 @@ class DailyDashboardResponse(DashboardResponse):
     invalidated_by_date: dict[str, list[str]]            # 무효된 날의 문구 - 그날 마감까지의 값만 쓴다
     invalidation_lines_by_date: dict[str, list[InvalidationLine]]   # 신호 날짜별 차트 선
     zone_suggestions: list[ZoneSuggestion] | None        # 기능을 끄면 null
+    long_runs: list[LongRun] | None                      # 기능을 끄면 null
 
 
 class HorizontalLineRequest(BaseModel):
