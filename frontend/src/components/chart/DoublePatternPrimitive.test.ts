@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { DoublePatternLine } from "../../types";
-import { DoublePatternPrimitive, PATTERN_OPACITY } from "./DoublePatternPrimitive";
+import { DoublePatternPrimitive, PATTERN_STYLE } from "./DoublePatternPrimitive";
 import type { TimeAxis } from "./timeAxis";
 
 const line = (patch: Partial<DoublePatternLine> = {}): DoublePatternLine => ({
@@ -39,18 +39,18 @@ describe("더블 패턴 선", () => {
     expect(ctx.strokeText).not.toHaveBeenCalled();
   });
 
-  it("만드는 중은 점선이고, 작은 패턴은 얇고 흐리다", () => {
+  it("완성된 것은 1px에 흐리게, 만드는 중은 1.8px 점선에 진하게", () => {
+    expect(PATTERN_STYLE).toEqual({ completed: { width: 1, opacity: 0.25 }, forming: { width: 1.8, opacity: 0.9 } });
+    const completed = setup([line()]);
+    expect([completed.lineWidth, completed.opacity]).toEqual([1, [0.25, 0.25, 0.25, 0.25]]);
     const forming = setup([line({ side: "short", status: "forming" })]);
+    expect([forming.lineWidth, forming.opacity]).toEqual([1.8, [0.9, 0.9, 0.9, 0.9]]);
     expect(forming.setLineDash).toHaveBeenCalledWith([6, 4]);
-    const small = setup([line({ small: true })]);
-    expect(small.lineWidth).toBeLessThan(forming.lineWidth);
   });
 
-  it("투명도: 큰 패턴은 선과 점, 완성선이 다르고 작은 패턴은 전부 가장 연하다", () => {
-    const { line: main, neckline, small } = PATTERN_OPACITY;
-    expect([main, neckline, small]).toEqual([0.5, 0.35, 0.2]);
-    expect(setup([line()]).opacity).toEqual([neckline, main, main, main]);
-    expect(setup([line({ small: true })]).opacity).toEqual([small, small, small, small]);
+  it("작은 패턴은 점이 작다", () => {
+    const radius = (small: boolean) => setup([line({ small })]).arc.mock.calls.map(([, , r]) => r);
+    expect([radius(false), radius(true)]).toEqual([[4, 4], [2, 2]]);
   });
 
   it("줄 것이 없으면 그리지 않는다", () => {

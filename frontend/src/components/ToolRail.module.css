@@ -2,10 +2,43 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
   padding: 8px 0;
-  background: var(--surface-color);
-  border-right: 1px solid var(--border-color);
+  border-right: 1px solid var(--section-line);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 묶음 사이의 짧은 가로줄: 캔들 선택 아래, 그은 선 관리 위 */
+.group > [role="radio"]:first-child {
+  margin-bottom: 17px;
+}
+
+.group + .group {
+  position: relative;
+  margin-top: 17px;
+}
+
+.group > [role="radio"]:first-child::before,
+.group + .group::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 26px;
+  margin-left: -13px;
+  border-top: 1px solid var(--section-line);
+}
+
+.group > [role="radio"]:first-child::before {
+  top: calc(100% + 9px);
+}
+
+.group + .group::before {
+  top: -9px;
 }
 
 .tool,
@@ -14,13 +47,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
-  color: var(--muted-color);
+  color: var(--text-color);
   cursor: pointer;
 }
 
@@ -31,12 +64,12 @@
 
 .tool:hover:not(:disabled) {
   color: var(--text-color);
-  background: var(--bg-color);
+  background: var(--disabled-bg);
 }
 
 .toolActive {
-  color: #fff;
-  background: var(--accent-color);
+  color: var(--text-color);
+  background: var(--selected-bg);
 }
 
 /* hover 툴팁 (오른쪽으로 펼침) */
@@ -49,8 +82,8 @@
   transform: translateY(-50%);
   padding: 4px 8px;
   border-radius: 4px;
-  background: #000;
-  color: #fff;
+  background: var(--accent-color);
+  color: var(--on-accent);
   font-size: 0.75rem;
   white-space: nowrap;
   pointer-events: none;
@@ -60,8 +93,8 @@
 }
 
 .tool:hover::after,
-.toolActive:hover::after,
+.toolActive[role="radio"]:hover::after,
 .tool:focus-visible::after,
-.toolActive:focus-visible::after {
+.toolActive[role="radio"]:focus-visible::after {
   opacity: 1;
 }

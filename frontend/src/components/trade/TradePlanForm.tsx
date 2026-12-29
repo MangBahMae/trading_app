@@ -136,7 +136,7 @@ export default function TradePlanForm({ signalTags, onSaved, onCancel, onOpenCal
         </div>
       </div>
       <button type="button" className={styles.linkButton} onClick={onOpenCalculator}>
-        계산기로 채우기 (포지션 사이징 화면 열기)
+        계산기로 채우기 (포지션 계산기 화면 열기)
       </button>
 
       {errors.length > 0 && (

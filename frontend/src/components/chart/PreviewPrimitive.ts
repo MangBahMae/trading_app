@@ -3,7 +3,7 @@ import type {
   SeriesAttachedParameter, SeriesType, Time,
 } from "lightweight-charts";
 import type { DrawMode } from "../../types";
-import { THEME } from "./chartTheme";
+import { CHART_FONT, THEME } from "./chartTheme";
 import { halfBarWidth } from "./chartLogic";
 import type { TimeAxis } from "./timeAxis";
 
@@ -132,7 +132,7 @@ export class PreviewPrimitive implements ISeriesPrimitive<Time> {
       context.arc(x1, y1, 6, 0, Math.PI * 2);
       context.fill();
       context.fillStyle = THEME.preview.firstPointText;
-      context.font = "bold 9px sans-serif";
+      context.font = `600 9px ${CHART_FONT}`;
       context.textAlign = "center";
       context.textBaseline = "middle";
       context.fillText("1", x1, y1 + 0.5);

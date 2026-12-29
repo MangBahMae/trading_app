@@ -2,7 +2,8 @@
 import type { Candle, LongRun } from "../../types";
 
 export const SELL_PARTS = 3;                       // 서버(long_runs.SELL_PARTS)와 같다
-export const RUN_WIDTHS_PX = [4, 2.5, 1.5];        // 판 횟수(0, 1, 2)마다의 선 굵기
+export const RUN_WIDTHS_PX = [4, 2.5, 1.5];        // 판 횟수(0, 1, 2)마다의 선 굵기 (진행 중, 캔들 위)
+export const PAST_RUN_WIDTHS_PX = [12, 8, 4];           // 끝난 것의 띠 굵기 (거래량 위)
 export const MIN_NUMBER_SPACING_PX = 5;            // 캔들 간격이 이보다 좁으면 숫자가 겹쳐서 숨긴다
 
 // 차트에 넘기는 진행선. label: 진행 중인 것에만 붙는 글자
@@ -27,9 +28,9 @@ export function chartLongRuns(runs: readonly LongRun[], candles: readonly Candle
 }
 
 // 이 캔들에서 다음 캔들로 가는 선의 굵기. 파는 날까지는 앞 굵기이고, 그다음부터 얇아진다.
-export function runWidth(run: LongRun, date: string): number {
+export function runWidth(run: LongRun, date: string, widths: readonly number[] = RUN_WIDTHS_PX): number {
   const sold = run.sells.filter((day) => day <= date).length;
-  return RUN_WIDTHS_PX[Math.min(sold, RUN_WIDTHS_PX.length - 1)];
+  return widths[Math.min(sold, widths.length - 1)];
 }
 
 export interface TextBox { x: number; y: number; width: number; height: number }   // 왼쪽 위 기준
@@ -48,7 +49,7 @@ export function raiseAbove(box: TextBox, placed: readonly TextBox[]): TextBox {
 
 const LABEL_GAP_PX = 8;
 const LABEL_MARGIN_PX = 4;
-const LABEL_TOP_PX = 58;     // 위쪽은 차트 위에 겹쳐 있는 범례 두 줄(ChartLegend) 아래까지만
+const LABEL_TOP_PX = 60;     // 위쪽은 차트 위에 겹쳐 있는 범례 두 줄(ChartLegend) 아래까지만
 
 // 진행 중 글자의 자리: 마지막 캔들 오른쪽. 자리가 없으면 차트 안쪽으로 옮기고, 그 자리의 캔들과 숫자를 가리지 않게 위로(안 되면 아래로) 비킨다.
 // bars: 캔들과 판 날 숫자마다의 x와 위/아래 높이(화면 좌표), y: 마지막 캔들의 선 높이

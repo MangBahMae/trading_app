@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { indicator, queryIndicator } from "../test-fixtures/indicators";
 import { getDashboard } from "../api/dashboard";
 import { unifiedSignalsTitle, type DailyBullishEngulfing, type EngulfingReaction, type EventGuidance,
   type UnifiedEvent, type UnifiedSignalsResponse } from "../api/unifiedSignals";
@@ -81,11 +82,11 @@ const supportReaction: EngulfingReaction = {
 
 const fetchApi = vi.fn<typeof fetch>();
 const panel = () => screen.getByRole("region", { name: unifiedSignalsTitle });
-const toggle = () => screen.getByRole("checkbox", { name: unifiedSignalsTitle });
+const toggle = () => indicator(unifiedSignalsTitle);
 async function load() {
   const user = userEvent.setup();
   render(<SignalScanner nav={null} />);
-  await screen.findByRole("checkbox", { name: unifiedSignalsTitle });
+  await waitFor(() => indicator(unifiedSignalsTitle));
   return user;
 }
 
@@ -116,13 +117,9 @@ describe("통합 롱·숏 요약", () => {
     const user = await load();
     const chart = screen.getByRole("button", { name: "이전 일봉 선택" });
     await waitFor(() => expect(chart).toHaveAttribute("data-chart-event", candidate.id));
-    expect(screen.getByRole("checkbox", { name: "구조 보기" })).toBeChecked();
-    const advanced = screen.getByText("실험 패널");
-    expect(screen.getByText("급락 대응 · 실험")).not.toBeVisible();
-    await user.click(advanced);
-    expect(screen.getByRole("checkbox", { name: "급락 대응 · 실험" })).toBeVisible();
-    await user.click(advanced);
-    await user.click(screen.getByRole("checkbox", { name: "넥라인 보기" }));
+    expect(indicator("구조 보기")).toBeChecked();
+    expect(indicator("급락 대응 · 실험")).toBeVisible();
+    await user.click(indicator("넥라인 보기"));
     expect(chart).toHaveAttribute("data-neckline", "false");
     await user.click(screen.getByText("판정 근거와 원본 사건"));
     const card = (id: string) => within(panel().querySelector<HTMLElement>(`[data-event-id="${id}"]`)!);
@@ -131,9 +128,9 @@ describe("통합 롱·숏 요약", () => {
     await user.click(card(ended.id).getByRole("button", { name: "차트에서 보기" }));
     expect(chart).toHaveAttribute("data-chart-event", ended.id);
     expect(card(ended.id).getByRole("button")).toHaveAttribute("aria-pressed", "true");
-    await user.click(screen.getByRole("checkbox", { name: "구조 보기" }));
+    await user.click(indicator("구조 보기"));
     expect(chart).not.toHaveAttribute("data-chart-event");
-    expect(screen.queryByRole("checkbox", { name: "넥라인 보기" })).toBeNull();
+    expect(queryIndicator("넥라인 보기")).toBeNull();
     await user.click(card(candidate.id).getByRole("button"));
     expect(chart).toHaveAttribute("data-chart-event", candidate.id);
     expect(fetchApi).toHaveBeenCalledTimes(1);
@@ -154,7 +151,7 @@ describe("통합 롱·숏 요약", () => {
     await act(async () => finish(Response.json(result("2022-01-05", { structure_overlays: [candidateShape] }))));
     expect(screen.getByRole("radio", { name: "1W" })).toBeChecked();
     expect(chart).not.toHaveAttribute("data-chart-event");
-    expect(screen.queryByRole("checkbox", { name: "구조 보기" })).toBeNull();
+    expect(queryIndicator("구조 보기")).toBeNull();
   });
 
   it("실시세 마지막 봉의 통합 판단이 지연되면 구조도 숨긴다", async () => {
@@ -427,7 +424,7 @@ describe("통합 롱·숏 요약", () => {
     await user.click(screen.getByRole("radio", { name: "1D" }));
     await act(async () => complete({ ...dashboard, candles: [{ ...dashboard.candles[0], date: "2021-12-27" }] }));
     expect(screen.getByRole("radio", { name: "1D" })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: unifiedSignalsTitle })).toBeVisible();
+    expect(indicator(unifiedSignalsTitle)).toBeVisible();
   });
 
   it("일봉에서 시작한 오래된 새로고침 실패가 새로 연 주봉에 남지 않는다", async () => {
@@ -448,9 +445,9 @@ describe("통합 롱·숏 요약", () => {
     const user = await load();
     expect(toggle()).toBeChecked();
     expect(await within(panel()).findByText("롱 후보 · 재시험 지지")).toBeVisible();
-    expect(screen.queryByRole("checkbox", { name: "구조 보기" })).toBeNull();
+    expect(queryIndicator("구조 보기")).toBeNull();
     expect(screen.queryByText("실험 패널")).toBeNull();
-    expect(screen.getByRole("checkbox", { name: "급락 대응 · 실험" })).toBeVisible();
+    expect(indicator("급락 대응 · 실험")).toBeVisible();
     expect(within(panel()).getByText(`신규 · ${day} 발행 · 0봉 경과`)).toBeVisible();
     vi.mocked(getDashboard).mockRejectedValueOnce(new Error("시세 중단"));
     await user.click(screen.getByRole("button", { name: "데이터 새로고침" }));
@@ -527,7 +524,7 @@ describe("통합 롱·숏 요약", () => {
     expect(fetchApi.mock.calls.map(([url]) => new URL(String(url), "http://localhost").pathname))
       .toEqual(["/api/unified-signals"]);
     await user.click(screen.getByRole("radio", { name: "1W" }));
-    await waitFor(() => expect(screen.queryByRole("checkbox", { name: unifiedSignalsTitle })).toBeNull());
+    await waitFor(() => expect(queryIndicator(unifiedSignalsTitle)).toBeNull());
     expect(screen.queryByRole("region", { name: unifiedSignalsTitle })).toBeNull();
     expect(fetchApi).toHaveBeenCalledTimes(1);
   });

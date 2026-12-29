@@ -42,7 +42,7 @@ vi.mock("../components/chart/TvChart", () => ({
 it("고른 날짜의 재방문 구간과 무효선만 차트에, 무효된 날의 문구만 패널에 나오고, 주봉에는 없다", async () => {
   const user = userEvent.setup();
   render(<SignalScanner nav={<span>테스트</span>} />);
-  await screen.findByText(/데이터 범위:/);
+  await screen.findByTitle(/데이터 범위:/);
   const chart = () => JSON.parse(screen.getByTestId("chart-props").textContent!);
   const none = { retestZones: [], invalidationLines: [] };
 

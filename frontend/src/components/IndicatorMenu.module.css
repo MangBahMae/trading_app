@@ -1,0 +1,125 @@
+.wrap {
+  position: relative;
+  padding-left: 10px;
+  border-left: 1px solid var(--hairline-color);
+}
+
+.button,
+.buttonOpen {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--disabled-bg);
+}
+
+.buttonOpen {
+  background: var(--selected-bg);
+}
+
+.menu {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 8px);
+  left: 10px;
+  width: 224px;
+  max-height: calc(100dvh - 70px);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--section-line);
+  border-radius: 6px;
+  background: var(--surface-color);
+  box-shadow: var(--shadow);
+  white-space: normal;
+}
+
+.items + .items,
+.extra {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--hairline-color);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 8px;
+  font-size: 0.88rem;
+  text-align: left;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.item:hover {
+  background: var(--disabled-bg);
+}
+
+.check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 3px;
+}
+
+.item[aria-checked="true"] .check {
+  border-color: var(--accent-color);
+  background: var(--accent-color);
+  color: var(--on-accent);
+}
+
+.swatch {
+  flex: none;
+  width: 16px;
+  height: 3px;
+  margin-left: auto;
+  border-radius: 2px;
+}
+
+.extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+@media (max-width: 480px) {
+  .wrap {
+    padding-left: 4px;
+  }
+
+  .button,
+  .buttonOpen {
+    gap: 6px;
+    padding: 0 6px;
+  }
+
+  /* 버튼이 화면 가운데쯤이라 오른쪽 끝을 맞춘다 */
+  .menu {
+    left: auto;
+    right: 0;
+  }
+
+  .item {
+    min-height: 40px;
+  }
+}

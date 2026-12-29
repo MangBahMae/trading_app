@@ -23,7 +23,6 @@ export interface ZoneContext {
 type DrawTarget = Parameters<ISeriesPrimitivePaneRenderer["draw"]>[0];
 
 const HANDLE_SIZE_PX = 8;
-const SUGGESTED_ALPHA = 0.6;
 const SUGGESTED_DASH = [5, 4];
 
 // lightweight-charts 4.1 시리즈 프리미티브로 그리는 존(반투명 직사각형).
@@ -94,14 +93,11 @@ export class ZonePrimitive implements ISeriesPrimitive<Time> {
       const h = Math.abs(yBottom - yTop);
       const color = ZONE_COLORS[zoneColorKind(spec.top, spec.bottom, ctx.lastClose)];
 
-      if (spec.suggested) {
-        context.globalAlpha = SUGGESTED_ALPHA;   // draw가 끝나면 원래 값으로 돌아간다
-        if (!spec.selected) context.setLineDash(SUGGESTED_DASH);
-      }
-      context.fillStyle = color.fill;
+      if (spec.suggested && !spec.selected) context.setLineDash(SUGGESTED_DASH);   // draw가 끝나면 원래 값으로 돌아간다
+      context.fillStyle = spec.suggested ? color.suggestedFill : color.fill;
       context.fillRect(x1, y, x2 - x1, h);
       const bw = spec.selected ? 3 : 1;
-      context.strokeStyle = color.border;
+      context.strokeStyle = spec.suggested && !spec.selected ? color.suggestedBorder : color.border;
       context.lineWidth = bw;
       context.strokeRect(x1 + bw / 2, y + bw / 2, Math.max(x2 - x1 - bw, 0), Math.max(h - bw, 0));
 

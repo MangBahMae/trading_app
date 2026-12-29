@@ -13,14 +13,16 @@ import {
 } from "lightweight-charts";
 import type { DivergenceMarker, DoublePatternLine, DrawMode, EmaCross, InvalidationLine, ManualLine, MarketStateBlock, RetestZone, ZoneSuggestion } from "../../types";
 import type { Bar } from "./chartLogic";
-import { THEME } from "./chartTheme";
+import { CHART_FONT, THEME } from "./chartTheme";
 import { ZonePrimitive } from "./ZonePrimitive";
 import { MarketStatePrimitive } from "./MarketStatePrimitive";
+import { SelectedDayPrimitive } from "./SelectedDayPrimitive";
 import { DoublePatternPrimitive } from "./DoublePatternPrimitive";
 import { CrossNoticePrimitive } from "./CrossNoticePrimitive";
 import { InvalidationPrimitive } from "./InvalidationPrimitive";
 import { RetestZonePrimitive } from "./RetestZonePrimitive";
 import { LongRunPrimitive } from "./LongRunPrimitive";
+import { PastRunPrimitive } from "./PastRunPrimitive";
 import type { ChartLongRun } from "./longRun";
 import { StructurePrimitive } from "./StructurePrimitive";
 import { currentStructure, focusStructure, STRUCTURE_NAMES, STRUCTURE_STAGES, type StructureSnapshot } from "./structureOverlay";
@@ -36,7 +38,7 @@ import {
   zoneIsDegenerate, zoneRectPixels, type TrendHandle, type ZoneCorner, type ZoneGeom,
 } from "./chartLogic";
 import {
-  formatPrice, minBarSpacing, paneLayout, periodRange, PRICE_MIN_MOVE, rightOffsetBars, RSI_MARGINS, showsWholePeriod,
+  formatPrice, formatTimeTick, initialRange, INITIAL_VISIBLE_BARS, minBarSpacing, paneLayout, PRICE_MIN_MOVE, rightOffsetBars, RSI_MARGINS, showsInitialRange,
 } from "./chartView";
 import { createTimeAxis, makeBarIndex, type BarIndex, type TimeAxis } from "./timeAxis";
 
@@ -49,14 +51,15 @@ function axisFor(chart: IChartApi, index: BarIndex): TimeAxis {
   });
 }
 
-// 받은 캔들 전체(= 고른 표시 기간)가 화면에 다 들어오게 맞춘다.
-function fitPeriod(chart: IChartApi, barCount: number) {
-  chart.timeScale().applyOptions({
-    minBarSpacing: minBarSpacing(chart.options().width, barCount),
-    rightOffset: rightOffsetBars(barCount),
-  });
-  // fitContent()는 첫 봉의 가운데를 왼쪽 끝에 맞춰 반이 잘리므로 범위를 직접 준다.
-  if (barCount > 0) chart.timeScale().setVisibleLogicalRange(periodRange(barCount));
+// 축소하면 첫 캔들까지 다 들어오게 봉 간격의 하한을 맞춘다. 보고 있는 범위는 그대로다.
+function allowZoomOut(chart: IChartApi, barCount: number) {
+  chart.timeScale().applyOptions({ minBarSpacing: minBarSpacing(chart.options().width, barCount) });
+}
+
+// 처음 화면(마지막 캔들 260개)으로 맞춘다.
+function showInitialRange(chart: IChartApi, barCount: number) {
+  chart.timeScale().applyOptions({ rightOffset: rightOffsetBars(Math.min(barCount, INITIAL_VISIBLE_BARS)) });
+  if (barCount > 0) chart.timeScale().setVisibleLogicalRange(initialRange(barCount));
 }
 
 // 클릭과 드래그를 구분하는 이동 거리(px) - 이 이상 움직이고 놓은 건 클릭으로 처리하지 않는다.
@@ -66,6 +69,9 @@ const TOOLBAR_WIDTH_PX = 40;
 const TOOLBAR_HEIGHT_PX = 34;
 const SUGGESTION_BAR_WIDTH_PX = 132;
 const SUGGESTION_BUTTON_HEIGHT_PX = 40;
+const WATERMARK_FONT_PX = 48;
+const CANVAS_FONT_WEIGHTS = [400, 600];
+const CANVAS_FONT_SAMPLE = "0123456789 BTC·년월일요 롱진행중남은거래량만봉";   // 차트 안에 쓰는 글자들
 const NO_SUGGESTIONS: ChartSuggestion[] = [];
 const NO_RUNS: ChartLongRun[] = [];
 
@@ -131,7 +137,6 @@ export interface RsiSeriesConfig {
 
 interface TvChartProps {
   bars: Bar[];
-  fitRequest?: number;   // 값이 바뀌면 bars가 그대로여도 전체를 다시 맞춘다(같은 기간 버튼을 다시 누른 경우)
   selectedDate: string | null;
   // 지정하지 않으면 부모 컨테이너를 꽉 채우고(ResizeObserver로 크기를 따라감), 지정하면 처음 높이로만 쓴다(부모 높이를 못 구할 때의 대비)
   height?: number;
@@ -145,7 +150,7 @@ interface TvChartProps {
   emaCrosses: EmaCross[];   // 고른 날짜(selectedDate)의 골든/데드크로스 - 예고만 필요 종가에 짧은 점선으로 그린다
   retestZones: RetestZone[];   // 고른 날짜의 재방문 신호가 가리키는 급락 저점/직전 고점 구간 - 회색 띠
   invalidationLines: InvalidationLine[];   // 고른 날짜의 신호에 붙은 무효선 - 노란 점선, 무효된 날에 ✕
-  longRuns?: ChartLongRun[];   // 롱 진행선 - 분홍 선. 빈 배열이면 아무것도 안 그린다(버튼 꺼짐, 주봉)
+  longRuns?: ChartLongRun[];   // 롱 진행선 - 진행 중인 것은 캔들 위 분홍 선, 끝난 것은 거래량 위 띠. 빈 배열이면 아무것도 안 그린다
   structureOverlay?: StructureSnapshot | null;
   showStructureNeckline?: boolean;
   drawMode: DrawMode;
@@ -175,14 +180,14 @@ interface TvChartProps {
 // components/tv_chart/frontend/index.html(기존 Streamlit 커스텀 컴포넌트)의
 // 로직을 그대로 옮긴 React 버전. 서드파티 React 래퍼 대신 lightweight-charts를
 // 직접 useRef+useEffect로 감싼다(공식 권장 패턴) - RSI 서브패널, 다이버전스
-// 연결선/마커, 3모드 클릭(선택/수평선/추세선), opacity 하이라이트, "데이터
+// 연결선/마커, 3모드 클릭(선택/수평선/추세선), "데이터
 // 구성 자체가 바뀔 때만 fitContent()"로 줌 유지하는 로직까지 원본과 동일하게.
 //
 // 원본이 var 전역변수로 들고 있던 "iframe 생애주기 동안 유지되는 상태"는
 // 여기선 컴포넌트 인스턴스 생애주기 동안 유지되는 ref로 대응한다(리렌더 때마다
 // 새로 만들지 않음 - 이게 줌/이동 상태 보존의 핵심).
 export default function TvChart({
-  bars, fitRequest = 0, selectedDate, height, emaSeries, rsiSeries, divergenceMarkers,
+  bars, selectedDate, height, emaSeries, rsiSeries, divergenceMarkers,
   structureOverlay, showStructureNeckline = true,
   divMarkerColors, marketStateBlocks, doublePatternLines, emaCrosses, retestZones, invalidationLines, longRuns = NO_RUNS, drawMode, readOnly = false, barStepDays = 1, lines, zoneSuggestions = NO_SUGGESTIONS, onSelectDate, onAddHorizontalLine, onAddTrendLine, onAddZone,
   onFinishDrawing, onDeleteLine, onUpdateZone, onUpdateTrend, onSaveSuggestion, onDismissSuggestion, onCrosshairDate,
@@ -216,6 +221,7 @@ export default function TvChart({
   const divLineSeriesRef = useRef<ISeriesApi<"Line">[]>([]);
   const divergencePriceMarkersRef = useRef<SeriesMarker<Time>[]>([]);
   const lastBarTimesRef = useRef<string | null>(null);
+  const shownStepDaysRef = useRef<number | null>(null);   // 처음 화면으로 맞춘 봉 간격(1D/1W)
   const currentDrawModeRef = useRef<DrawMode>("select");
   const pendingTrendPointRef = useRef<{ time: string; price: number } | null>(null);
   const priceLineRefsRef = useRef<IPriceLine[]>([]);
@@ -223,11 +229,13 @@ export default function TvChart({
   const pendingZonePointRef = useRef<{ time: string; price: number } | null>(null);
   const trendPrimitivesRef = useRef<TrendLinePrimitive[]>([]);
   const marketStateRef = useRef<MarketStatePrimitive | null>(null);
+  const selectedDayRef = useRef<SelectedDayPrimitive | null>(null);
   const doublePatternRef = useRef<DoublePatternPrimitive | null>(null);
   const crossNoticeRef = useRef<CrossNoticePrimitive | null>(null);
   const retestZoneRef = useRef<RetestZonePrimitive | null>(null);
   const invalidationRef = useRef<InvalidationPrimitive | null>(null);
   const longRunRef = useRef<LongRunPrimitive | null>(null);
+  const pastRunRef = useRef<PastRunPrimitive | null>(null);
   const barIndexRef = useRef<BarIndex>(makeBarIndex([]));
   const readOnlyRef = useRef(readOnly);
   readOnlyRef.current = readOnly;
@@ -311,7 +319,7 @@ export default function TvChart({
       layout: { textColor: THEME.text, background: { color: THEME.background } },
       grid: { vertLines: { color: THEME.grid }, horzLines: { color: THEME.grid } },
       rightPriceScale: { borderColor: THEME.border },
-      timeScale: { borderColor: THEME.border, tickMarkFormatter: () => "" },
+      timeScale: { borderColor: THEME.border, tickMarkFormatter: formatTimeTick },
       localization: { timeFormatter: formatDateWithWeekday },
       crosshair: {
         mode: CrosshairMode.Normal,
@@ -323,6 +331,17 @@ export default function TvChart({
     });
     chartRef.current = chart;
 
+    // 캔버스 글자는 글꼴을 받은 뒤에 바꾼다 - 받기 전에 그리면 다른 글꼴로 잰 너비가 남는다.
+    void Promise.all(CANVAS_FONT_WEIGHTS.map((weight) => document.fonts?.load(`${weight} 12px ${CHART_FONT}`, CANVAS_FONT_SAMPLE))).then(() => {
+      if (chartRef.current !== chart) return;
+      chart.applyOptions({ layout: { fontFamily: CHART_FONT }, watermark: { fontFamily: CHART_FONT } });
+      // 글꼴이 바뀌면 가격축 너비도 바뀐다 - 다음 화면에서 처음 범위를 다시 맞춘다
+      requestAnimationFrame(() => {
+        const barCount = barIndexRef.current.dates.length;
+        if (chartRef.current === chart && showsInitialRange(chart.timeScale().getVisibleLogicalRange(), barCount)) showInitialRange(chart, barCount);
+      });
+    }, () => {});
+
     const candleSeries = chart.addCandlestickSeries({
       upColor: THEME.up, downColor: THEME.down,
       wickUpColor: THEME.up, wickDownColor: THEME.down,
@@ -333,25 +352,30 @@ export default function TvChart({
 
     const volumeSeries = chart.addHistogramSeries({
       priceFormat: { type: "volume" },
-      priceScaleId: "volume",
+      priceScaleId: "volume", lastValueVisible: false, priceLineVisible: false,
     });
     volumeSeriesRef.current = volumeSeries;
 
     const rsiSeriesApi = chart.addLineSeries({
       color: THEME.rsi, lineWidth: 1, priceScaleId: "rsi", visible: false,
-      crosshairMarkerVisible: false, lastValueVisible: false, priceLineVisible: false, title: "RSI",
+      crosshairMarkerVisible: false, lastValueVisible: false, priceLineVisible: false,
     });
     rsiSeriesRef.current = rsiSeriesApi;
     chart.priceScale("rsi").applyOptions({ scaleMargins: RSI_MARGINS });
 
     rsi70SeriesRef.current = chart.addLineSeries({
-      color: THEME.rsi70, lineWidth: 1, lineStyle: LineStyle.Dotted, priceScaleId: "rsi",
+      color: THEME.rsiGuide, lineWidth: 1, lineStyle: LineStyle.Dotted, priceScaleId: "rsi",
       visible: false, crosshairMarkerVisible: false, lastValueVisible: false, priceLineVisible: false,
     });
     rsi30SeriesRef.current = chart.addLineSeries({
-      color: THEME.rsi30, lineWidth: 1, lineStyle: LineStyle.Dotted, priceScaleId: "rsi",
+      color: THEME.rsiGuide, lineWidth: 1, lineStyle: LineStyle.Dotted, priceScaleId: "rsi",
       visible: false, crosshairMarkerVisible: false, lastValueVisible: false, priceLineVisible: false,
     });
+
+    // 고른 날짜의 세로 띠 - 마운트 때 한 번 붙이고, 날짜는 렌더 effect에서 바꾼다.
+    const selectedDay = new SelectedDayPrimitive();
+    candleSeries.attachPrimitive(selectedDay);
+    selectedDayRef.current = selectedDay;
 
     // 시장 상태(횡보) 배경 음영 - 마운트 때 한 번 붙이고, 데이터는 렌더 effect에서 setData로 갱신한다.
     const marketState = new MarketStatePrimitive();
@@ -362,6 +386,9 @@ export default function TvChart({
     const longRun = new LongRunPrimitive();
     candleSeries.attachPrimitive(longRun);
     longRunRef.current = longRun;
+    const pastRun = new PastRunPrimitive();
+    candleSeries.attachPrimitive(pastRun);
+    pastRunRef.current = pastRun;
 
     // 더블바텀/더블탑 선 - 위와 같은 방식.
     const doublePattern = new DoublePatternPrimitive();
@@ -819,9 +846,10 @@ export default function TvChart({
       if (w <= 0 || h <= 0) return; // 숨겨져 있거나 아직 레이아웃 전이면 무시
       if (w === chart.options().width && h === chart.options().height) return;
       const barCount = barIndexRef.current.dates.length;
-      const wasFitted = showsWholePeriod(chart.timeScale().getVisibleLogicalRange(), barCount);
+      const untouched = showsInitialRange(chart.timeScale().getVisibleLogicalRange(), barCount);
       chart.applyOptions({ width: w, height: h });
-      if (wasFitted) fitPeriod(chart, barCount); // 확대/이동한 화면은 건드리지 않는다
+      allowZoomOut(chart, barCount);
+      if (untouched) showInitialRange(chart, barCount); // 확대/이동한 화면은 건드리지 않는다
       cancelShapeDrag();
       setSelection(null); // 리사이즈하면 툴바 위치가 어긋나므로 선택 해제
     };
@@ -851,17 +879,20 @@ export default function TvChart({
       previewRef.current?.clear(); // 미리보기 잔상 제거(StrictMode 재마운트 포함)
       previewRef.current = null;
       marketStateRef.current = null;
+      selectedDayRef.current = null;
       doublePatternRef.current = null;
       crossNoticeRef.current = null;
       retestZoneRef.current = null;
       invalidationRef.current = null;
       longRunRef.current = null;
+      pastRunRef.current = null;
       chart.remove();
       chartRef.current = null;
       // 지워진 차트에 속한 시리즈 참조가 남으면 StrictMode 재마운트 때 새 차트에
       // EMA/추세선이 안 만들어진다.
       emaSeriesMapRef.current = {};
-      lastBarTimesRef.current = null; // 새 차트도 처음에 기간을 맞춰야 한다
+      lastBarTimesRef.current = null;
+      shownStepDaysRef.current = null; // 새 차트도 처음 화면으로 맞춰야 한다
       priceLineRefsRef.current = [];
       zonePrimitivesRef.current = [];
       suggestionPrimitivesRef.current = [];
@@ -903,11 +934,16 @@ export default function TvChart({
     previewRef.current?.setAxis(axis);
     measurePrimitiveRef.current?.setData(bars, barIndexRef.current, axis);
     marketStateRef.current?.setData(marketStateBlocks, axis);
+    selectedDayRef.current?.setData(selectedDate, axis);
     doublePatternRef.current?.setData(doublePatternLines, axis);
     crossNoticeRef.current?.setData(selectedDate, emaCrosses, axis);
     retestZoneRef.current?.setData(selectedDate, retestZones, axis);
     invalidationRef.current?.setData(selectedDate, invalidationLines, axis);
-    longRunRef.current?.setData(longRuns, bars, axis);
+    const pastRuns = longRuns.filter((run) => run.status !== "open");
+    pastRunRef.current?.setData(pastRuns, bars, axis, layout.band);
+    // 진행 중 글자는 거래량을 덮지 않게, 지난 기록 띠를 켰으면 띠도 덮지 않게 그 위에 둔다
+    longRunRef.current?.setData(longRuns.filter((run) => run.status === "open"), bars, axis,
+      pastRuns.length > 0 ? 1 - layout.price.bottom : layout.volume.top);
 
     if (bars.length > 0) {
       firstBarTimeRef.current = bars[0].time;
@@ -917,12 +953,12 @@ export default function TvChart({
     const barTimes = bars.map((b) => b.time).join(",");
     const dataChanged = barTimes !== lastBarTimesRef.current;
     lastBarTimesRef.current = barTimes;
-    if (dataChanged) {   // 1D/1W나 기간을 바꾸면 잰 것을 지우고, 도구 막대가 옛 자리에 남지 않게 선택도 푼다
+    if (dataChanged) {   // 1D/1W를 바꾸거나 새 캔들이 오면 잰 것을 지우고, 도구 막대가 옛 자리에 남지 않게 선택도 푼다
       measureRef.current?.clear();
       setSelection(null);
     }
 
-    candleSeries.setData(buildCandleData(bars, selectedDate) as never);
+    candleSeries.setData(buildCandleData(bars) as never);
     volumeSeries.setData(buildVolumeData(bars, selectedDate) as never);
 
     // --- 수동 선(수평선/추세선) ---
@@ -1001,8 +1037,7 @@ export default function TvChart({
         const cfg = emaSeries[key];
         emaSeriesMapRef.current[key] = chart.addLineSeries({
           color: cfg.color, lineWidth: 1, lineStyle: cfg.dashed ? LineStyle.Dashed : LineStyle.Solid,
-          visible: false, crosshairMarkerVisible: false, lastValueVisible: false, priceLineVisible: false,
-          title: key,
+          visible: false, crosshairMarkerVisible: false, lastValueVisible: false, priceLineVisible: false,   // 이름과 값은 범례에
         });
       }
     });
@@ -1084,13 +1119,15 @@ export default function TvChart({
     applyCandleMarkers();
     rsiSeriesRef.current?.setMarkers(rsiMarkers);
 
-    // 데이터 구성 자체가 바뀐 경우(최초 로드, 표시 기간 변경)에만 전체 보기로
-    // 맞추고, 캔들 선택/EMA 토글만 바뀐 경우엔 절대 건드리지 않는다 - 줌 유지의 핵심.
-    if (dataChanged) {
-      fitPeriod(chart, bars.length);
+    // 처음 불러왔거나 1D/1W를 바꿨을 때만 처음 화면으로 맞춘다. 캔들 선택, 지표 켜고 끄기, 새로고침으로
+    // 캔들이 늘어난 경우에는 보던 위치와 확대 정도를 건드리지 않는다 - 줌 유지의 핵심.
+    if (dataChanged) allowZoomOut(chart, bars.length);
+    if (bars.length > 0 && shownStepDaysRef.current !== barStepDays) {
+      shownStepDaysRef.current = barStepDays;
+      showInitialRange(chart, bars.length);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bars, selectedDate, emaSeries, rsiSeries, divergenceMarkers, divMarkerColors, marketStateBlocks, doublePatternLines, emaCrosses, retestZones, invalidationLines, longRuns, drawMode, readOnly, barStepDays, lines, selectedLineId, zoneSuggestions, selection?.suggestion]);
+  }, [bars, selectedDate, emaSeries, rsiSeries, divergenceMarkers, divMarkerColors, marketStateBlocks, doublePatternLines, emaCrosses, retestZones, invalidationLines, longRuns, layout, drawMode, readOnly, barStepDays, lines, selectedLineId, zoneSuggestions, selection?.suggestion]);
 
   // 선택 사건/넥라인만 바꾸면 캔들·수동 도형은 그대로 두고 이 프리미티브만 교체한다.
   useEffect(() => {
@@ -1101,14 +1138,12 @@ export default function TvChart({
     return () => { if (chartRef.current) series.detachPrimitive(overlay); };
   }, [item, selectedDate, firstBar, showStructureNeckline, bars, layout]);
 
-  // 같은 기간 버튼을 다시 누르면 확대/이동을 풀고 그 기간 전체로 돌아간다.
-  const lastFitRequestRef = useRef(fitRequest);
+  // 가운데 뒤에 까는 흐린 글자
   useEffect(() => {
-    if (fitRequest === lastFitRequestRef.current) return;
-    lastFitRequestRef.current = fitRequest;
-    if (chartRef.current) fitPeriod(chartRef.current, barIndexRef.current.dates.length);
-    setSelection(null);   // 확대/이동이 풀리면 도구 막대가 옛 자리에 남는다
-  }, [fitRequest]);
+    chartRef.current?.applyOptions({ watermark: {
+      visible: true, text: `BTC · ${barStepDays === 7 ? "1W" : "1D"}`, color: THEME.watermark, fontSize: WATERMARK_FONT_PX, fontStyle: "600",
+    } });
+  }, [barStepDays]);
 
   // 캔들/거래량의 세로 자리 - RSI가 꺼져 있으면 RSI 자리까지 채운다.
   useEffect(() => {
@@ -1194,7 +1229,7 @@ export default function TvChart({
             position: "absolute", ...toolbarPosition(selection, SUGGESTION_BAR_WIDTH_PX, SUGGESTION_BUTTON_HEIGHT_PX),
             width: SUGGESTION_BAR_WIDTH_PX, display: "flex", overflow: "hidden", boxSizing: "border-box",
             background: THEME.overlayBg, border: `1px solid ${THEME.overlayBorder}`, borderRadius: 6,
-            boxShadow: "0 2px 6px rgba(0,0,0,0.5)", zIndex: 10,
+            boxShadow: THEME.overlayShadow, zIndex: 10,
           }}
         >
           {([["save", "저장", THEME.overlayText], ["dismiss", "지우기", THEME.errorText]] as const).map(([answer, text, color]) => (
@@ -1220,7 +1255,7 @@ export default function TvChart({
             position: "absolute", ...toolbarPosition(selection, TOOLBAR_WIDTH_PX, TOOLBAR_HEIGHT_PX), width: TOOLBAR_WIDTH_PX, height: TOOLBAR_HEIGHT_PX,
             display: "flex", alignItems: "center", justifyContent: "center",
             background: THEME.overlayBg, border: `1px solid ${THEME.overlayBorder}`, borderRadius: 6,
-            boxShadow: "0 2px 6px rgba(0,0,0,0.5)", zIndex: 10,
+            boxShadow: THEME.overlayShadow, zIndex: 10,
           }}
         >
           <button

@@ -4,6 +4,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { indicator } from "../test-fixtures/indicators";
 import SignalScanner from "./SignalScanner";
 import { featureFlags } from "../featureFlags";
 import { getRapidDrop } from "../api/rapidDrop";
@@ -28,9 +29,9 @@ describe("급락 대응 실제 API → 기존 패널", () => {
     const user = userEvent.setup();
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     render(<SignalScanner nav={<span>검증</span>} />);
-    await screen.findByText(/데이터 범위:/, {}, { timeout: 10000 });
+    await screen.findByTitle(/데이터 범위:/, {}, { timeout: 10000 });
     await user.click(screen.getByRole("button", { name: "고정 검증일 2023-06-11 선택" }));
-    await user.click(screen.getByRole("checkbox", { name: "급락 대응 · 실험" }));
+    await user.click(indicator("급락 대응 · 실험"));
     await waitFor(() => expect(fetchSpy.mock.calls.some(([url]) => String(url).includes("/api/rapid-drop?date=2023-06-11"))).toBe(true));
     await waitFor(() => expect(screen.queryByText("선택한 날짜의 급락 대응을 불러오는 중...")).not.toBeInTheDocument(), { timeout: 10000 });
     if (!expected.enabled) {   // 서버에서 꺼 둔 기능은 패널에 아무것도 안 나온다

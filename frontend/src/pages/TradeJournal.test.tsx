@@ -107,7 +107,7 @@ describe("매매 기록(기능 2) 화면", () => {
     await user.click(screen.getByRole("button", { name: "삭제" }));
   });
 
-  it("포지션 사이징 계산기 열기 버튼을 누르면 화면이 전환된다", async () => {
+  it("포지션 계산기 열기 버튼을 누르면 화면이 전환된다", async () => {
     const user = userEvent.setup();
     render(<App />);
     await goToTradeJournal(user);
@@ -117,7 +117,7 @@ describe("매매 기록(기능 2) 화면", () => {
 
     await user.click(screen.getByRole("button", { name: /계산기로 채우기/ }));
     await waitFor(() => {
-      expect(screen.getByText("포지션 사이징 계산기")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "포지션 계산기" })).toBeInTheDocument();
     }, LONG_TIMEOUT);
   });
 });

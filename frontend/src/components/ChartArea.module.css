@@ -13,3 +13,21 @@
   flex: 1 1 auto;
   min-height: 0;
 }
+
+/* 시간축 바로 위에 띄운다. 차트를 누르는 데 방해되지 않게 마우스는 통과시킨다 */
+.hint {
+  position: absolute;
+  z-index: 4;
+  left: 12px;
+  bottom: 38px;
+  max-width: min(440px, calc(100% - 100px));
+  padding: 6px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--surface-color);
+  color: var(--muted-color);
+  font-size: 0.76rem;
+  line-height: 1.5;
+  word-break: keep-all;
+  pointer-events: none;
+}

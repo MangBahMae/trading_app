@@ -3,6 +3,8 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { sideCounts } from "../test-fixtures/dailyPanel";
+import { indicator, queryIndicator } from "../test-fixtures/indicators";
 import SignalScanner from "./SignalScanner";
 import { featureFlags } from "../featureFlags";
 import { getDashboard } from "../api/dashboard";
@@ -43,32 +45,31 @@ describe("기존 신호 스캐너의 급락 대응 연결", () => {
 
   async function loaded() {
     render(<SignalScanner nav={<span>테스트</span>} />);
-    await screen.findByText(/데이터 범위:/);
+    await screen.findByTitle(/데이터 범위:/);
   }
 
   it("기본 OFF는 요청·실험 패널을 만들지 않고 켜면 선택일의 결과를 연결한다", async () => {
     const user = userEvent.setup();
     await loaded();
-    expect(screen.getByRole("checkbox", { name: "급락 대응 · 실험" })).not.toBeChecked();
+    expect(indicator("급락 대응 · 실험")).not.toBeChecked();
     expect(rapidMock).not.toHaveBeenCalled();
     expect(screen.queryByTestId("rapid-drop-panel")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("checkbox", { name: "급락 대응 · 실험" }));
+    await user.click(indicator("급락 대응 · 실험"));
     await screen.findByText("롱 후보 · 첫 제동");
     expect(rapidMock).toHaveBeenCalledWith("2022-01-06", expect.any(AbortSignal));
     expect(screen.getByTestId("rapid-drop-panel")).toHaveTextContent("합성 데이터 · 검증용");
-    const label = screen.getByRole("button", { name: /^롱 \d+$/ });
-    expect(label).toHaveTextContent("롱 1");
+    expect(sideCounts()[0]).toBe("롱 신호 1개");
   });
 
   it("주봉에서는 토글·실험 결과가 사라지고 급락 API를 부르지 않는다", async () => {
     const user = userEvent.setup();
     await loaded();
-    await user.click(screen.getByRole("checkbox", { name: "급락 대응 · 실험" }));
+    await user.click(indicator("급락 대응 · 실험"));
     await screen.findByText("롱 후보 · 첫 제동");
     const before = rapidMock.mock.calls.length;
     await user.click(screen.getByRole("radio", { name: "1W" }));
     await waitFor(() => expect(screen.getByRole("radio", { name: "1W" })).toBeChecked());
-    expect(screen.queryByRole("checkbox", { name: "급락 대응 · 실험" })).not.toBeInTheDocument();
+    expect(queryIndicator("급락 대응 · 실험")).not.toBeInTheDocument();
     expect(screen.queryByTestId("rapid-drop-panel")).not.toBeInTheDocument();
     expect(rapidMock).toHaveBeenCalledTimes(before);
   });
@@ -78,7 +79,7 @@ describe("기존 신호 스캐너의 급락 대응 연결", () => {
     let resolveOld!: (data: RapidDropResponse) => void;
     rapidMock.mockImplementationOnce(() => new Promise((resolve) => { resolveOld = resolve; }));
     await loaded();
-    await user.click(screen.getByRole("checkbox", { name: "급락 대응 · 실험" }));
+    await user.click(indicator("급락 대응 · 실험"));
     await user.click(screen.getByRole("button", { name: "합성 차트 1월 5일 선택" }));
     await waitFor(() => expect(rapidMock).toHaveBeenCalledTimes(2));
     await screen.findByText("롱 후보 · 첫 제동");
@@ -90,7 +91,7 @@ describe("기존 신호 스캐너의 급락 대응 연결", () => {
   it("데이터 새로고침으로 같은 날짜의 실험 결과도 재조회한다", async () => {
     const user = userEvent.setup();
     await loaded();
-    await user.click(screen.getByRole("checkbox", { name: "급락 대응 · 실험" }));
+    await user.click(indicator("급락 대응 · 실험"));
     await screen.findByText("롱 후보 · 첫 제동");
     const before = rapidMock.mock.calls.length;
     await user.click(screen.getByRole("button", { name: "데이터 새로고침" }));

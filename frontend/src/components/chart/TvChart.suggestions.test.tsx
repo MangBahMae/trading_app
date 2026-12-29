@@ -130,8 +130,7 @@ describe("고른 상태 풀기", () => {
     ["이동", () => { fire("pointerdown", 50, 50); fire("pointermove", 90, 50); fire("pointerup", 90, 50); }],
     ["그리기 모드", (update) => update({ drawMode: "trend" })],
     ["1W", (update) => update({ readOnly: true, bars: makeBars(4), barStepDays: 7, zoneSuggestions: [] })],
-    ["기간", (update) => update({ bars: makeBars(20) })],
-    ["같은 기간 다시 누르기", (update) => update({ fitRequest: 1 })],
+    ["새 캔들", (update) => update({ bars: makeBars(20) })],
     ["제안 끄기", (update) => update({ zoneSuggestions: [] })],
   ];
   it.each(actions)("%s", (_, act_) => {
@@ -144,11 +143,11 @@ describe("고른 상태 풀기", () => {
     expect(picked()).toBe(false);   // 되돌아와도 다시 고르지 않는다
   });
 
-  it.each([["기간", { bars: makeBars(20) }], ["같은 기간 다시 누르기", { fitRequest: 1 }]])("그린 존도 %s에서 풀린다", (_, next) => {
+  it("그린 존도 새 캔들이 오면 풀린다", () => {
     const { update } = mount();
     click(220, 145);
     expect(shapePicked()).toBe(true);
-    update(next);
+    update({ bars: makeBars(20) });
     expect(shapePicked()).toBe(false);
   });
 });

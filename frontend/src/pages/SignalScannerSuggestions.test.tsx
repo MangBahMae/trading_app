@@ -2,6 +2,8 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { sideCounts } from "../test-fixtures/dailyPanel";
+import { indicator, queryIndicator } from "../test-fixtures/indicators";
 import SignalScanner from "./SignalScanner";
 import type { ChartSuggestion } from "../components/chart/TvChart";
 import type { ZoneSuggestion } from "../types";
@@ -31,7 +33,7 @@ const response = (weekly: boolean) => json({
 });
 
 beforeEach(() => {
-  localStorage.clear();
+  localStorage.setItem("ccx.showZoneSuggestions", "on");   // 처음에는 꺼져 있어서 켜 두고 검사한다
   served = [first, second];
   posts = [];
   answer = async () => json({ id: 9 });
@@ -48,47 +50,48 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 async function open() {
   const view = render(<SignalScanner nav={<span>테스트</span>} />);
-  await screen.findByText(/데이터 범위:/);
+  await screen.findByTitle(/데이터 범위:/);
   return view;
 }
 const shown = () => chart.zoneSuggestions.map(({ saving, ...zone }) => (saving ? { ...zone, saving } : zone));
-const toggle = (name: string) => screen.queryByRole("switch", { name });
 
-it("처음에는 켜져 있고, 끈 것은 새로고침해도 유지된다", async () => {
+it("처음에는 꺼져 있고, 켠 것은 새로고침해도 유지된다", async () => {
+  localStorage.clear();
   const user = userEvent.setup();
   const { unmount } = await open();
-  expect(shown()).toEqual([first, second]);
-  await user.click(toggle("제안 존 켜짐")!);
+  expect(indicator("제안 존")).not.toBeChecked();
   expect(shown()).toEqual([]);
-  expect(toggle("패턴 켜짐")).toBeChecked();   // 서로 따로 켜고 끈다
+  await user.click(indicator("제안 존"));
+  expect(shown()).toEqual([first, second]);
+  expect(indicator("패턴")).not.toBeChecked();   // 서로 따로 켜고 끈다
   unmount();
   await open();
-  expect(toggle("제안 존 꺼짐")).not.toBeChecked();
-  expect(shown()).toEqual([]);
-  await user.click(toggle("제안 존 꺼짐")!);
+  expect(indicator("제안 존")).toBeChecked();
   expect(shown()).toEqual([first, second]);
+  await user.click(indicator("제안 존"));
+  expect(shown()).toEqual([]);
 });
 
-it("1W에는 제안도 버튼도 없다", async () => {
+it("1W에는 제안도 항목도 없다", async () => {
   const user = userEvent.setup();
   await open();
   await user.click(screen.getByRole("radio", { name: "1W" }));
   await screen.findByText("BTCUSDT · 1W");
   expect(shown()).toEqual([]);
-  expect(screen.queryByRole("switch")).toBeNull();
+  expect(queryIndicator("제안 존")).toBeNull();
 });
 
-it("서버에서 끄면(null) 제안도 버튼도 없다", async () => {
+it("서버에서 끄면(null) 제안도 항목도 없다", async () => {
   served = null;
   await open();
   expect(shown()).toEqual([]);
-  expect(toggle("패턴 켜짐")).toBeInTheDocument();
-  expect(screen.queryByRole("switch", { name: /제안 존/ })).toBeNull();
+  expect(indicator("패턴")).toBeInTheDocument();
+  expect(queryIndicator("제안 존")).toBeNull();
 });
 
 it("제안은 롱/숏 개수와 그은 선 관리에 들어가지 않는다", async () => {
   await open();
-  expect(screen.getAllByRole("button", { name: /^(롱|숏)/ }).map((b) => b.textContent)).toEqual(["롱 0", "숏 0"]);
+  expect(sideCounts()).toEqual(["롱 신호 0개", "숏 신호 0개"]);
   expect(chart.lines).toEqual([]);
 });
 

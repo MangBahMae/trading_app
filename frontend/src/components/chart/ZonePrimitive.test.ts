@@ -33,8 +33,8 @@ describe("존 그리기", () => {
     expect(draw({ selected: true })).toMatchObject({ alpha: 1, dash: 0, border: [color, 3], rects: { length: 5 } });
   });
 
-  it("제안 존: 같은 색을 60%로 옅게, 점선", () => {
-    expect(draw({ suggested: true })).toEqual({ alpha: 0.6, dash: 1, border: [color, 1], rects: [[10, 100, 20, 20]], zOrder: "bottom" });
+  it("제안 존: 같은 색을 더 옅게, 점선", () => {
+    expect(draw({ suggested: true })).toEqual({ alpha: 1, dash: 1, border: [THEME.zone.above.suggestedBorder, 1], rects: [[10, 100, 20, 20]], zOrder: "bottom" });
   });
 
   it("고른 제안 존: 굵은 실선, 꼭지점 없음", () => {

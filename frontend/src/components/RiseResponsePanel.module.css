@@ -22,17 +22,17 @@
   align-items: baseline;
   margin: 6px 0;
   padding: 8px 10px;
-  border-left: 3px solid #f6c56f;
+  border-left: 3px solid var(--warning-border);
   border-radius: 4px;
-  color: #f6c56f;
-  background: #332d24;
+  color: var(--warning-text);
+  background: var(--warning-bg);
 }
 .caution strong { font-size: 1rem; }
 .caution span { font-size: 0.76rem; }
 .longExit, .shortWatch, .shortCandidate { font-weight: 700; font-size: 0.92rem; }
-.longExit { color: #f6c56f; }
-.shortWatch { color: #94c6ff; }
-.shortCandidate { color: #ff929b; }
+.longExit { color: var(--warning-text); }
+.shortWatch { color: var(--info-color); }
+.shortCandidate { color: var(--short-color); }
 .secondary { color: var(--muted-color); }
 .statuses { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
 

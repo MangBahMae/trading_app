@@ -22,12 +22,10 @@ import { chartLongRuns, type ChartLongRun } from "../components/chart/longRun";
 import { THEME } from "../components/chart/chartTheme";
 import AppTopBar from "../components/AppTopBar";
 import ChartArea from "../components/ChartArea";
-import type { LegendToggle } from "../components/ChartLegend";
-import { ExperimentControls } from "../components/ChartLegend";
+import type { LegendIndicator } from "../components/ChartLegend";
+import IndicatorMenu, { type IndicatorItem } from "../components/IndicatorMenu";
 import IntervalSwitch from "../components/IntervalSwitch";
 import LineManager from "../components/LineManager";
-import PatternSwitch from "../components/PatternSwitch";
-import PeriodBar from "../components/PeriodBar";
 import SignalPanel from "../components/SignalPanel";
 import DailySignalPanel from "../components/DailySignalPanel";
 import RapidDropPanel from "../components/RapidDropPanel";
@@ -41,20 +39,12 @@ import ToolRail from "../components/ToolRail";
 import type { DashboardResponse, DoublePatternLine, DrawMode, EmaCross, InvalidationLine, MarketStateBlock, MarketStateResponse, Timeframe, ZoneSuggestion } from "../types";
 import styles from "./SignalScanner.module.css";
 
-const WINDOW_OPTIONS: Record<string, number | null> = {
-  "최근 3개월": 90, "최근 6개월": 180, "최근 1년": 365, "전체": null,
-};
-const DEFAULT_WINDOW = "최근 6개월";   // 처음 열 때 보여주는 기간 (기간 바에서 바꾼다)
-
-const EMA_STYLE: Record<string, { label: string; color: string; dashed: boolean }> = {
-  ema9: { label: "EMA9", color: THEME.ema9, dashed: false },
-  ema20: { label: "EMA20", color: THEME.ema20, dashed: false },
-  ema50: { label: "EMA50", color: THEME.ema50, dashed: false },
-  ema200: { label: "EMA200", color: THEME.ema200, dashed: true },
-};
-
-// 기간 바의 짧은 글자 (접근성 이름은 WINDOW_OPTIONS의 키 그대로)
-const WINDOW_SHORT: Record<string, string> = { "최근 3개월": "3M", "최근 6개월": "6M", "최근 1년": "1Y", "전체": "전체" };
+const EMAS = [
+  { key: "ema9", label: "EMA9", color: THEME.ema9 },
+  { key: "ema20", label: "EMA20", color: THEME.ema20 },
+  { key: "ema50", label: "EMA50", color: THEME.ema50 },
+  { key: "ema200", label: "EMA200", color: THEME.ema200 },
+] as const;
 
 // 시장 상태(횡보/추세) 기본 파라미터 - 서버 market_state.py의 DEFAULT_N/K와 같은 임시값.
 // 입력칸에서 바꾸면 바로 서버에 다시 계산을 요청한다(음영/패널이 같이 갱신).
@@ -68,7 +58,7 @@ const NO_SUGGESTIONS: ChartSuggestion[] = [];
 const NO_RUNS: ChartLongRun[] = [];
 const NO_BLOCKS: MarketStateBlock[] = []; // 토글 OFF일 때 넘기는 빈 배열(참조 고정 - 불필요한 재렌더 방지)
 
-// 1W에서 기간 바 오른쪽에 보이는 안내
+// 1W에서 차트 아래쪽에 보이는 안내
 const WEEKLY_HINT = "주봉: 선/존은 1D에서 그린 것을 표시만 합니다 (그리기·편집·삭제는 1D에서).";
 
 const DIV_MARKER_COLOR: Record<string, string> = {
@@ -93,17 +83,22 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
   const dailyFailed = failure?.timeframe === "1D";
   const pendingDashboard = useRef<{ timeframe: Timeframe } | null>(null);
 
-  const [windowLabel, setWindowLabel] = useState(DEFAULT_WINDOW);
-  const [fitRequest, setFitRequest] = useState(0);   // 기간 버튼을 누를 때마다 늘려서 차트를 그 기간에 맞춘다
   const [drawMode, setDrawMode] = useState<DrawMode>("select");
-  const [showEma, setShowEma] = useState<Record<string, boolean>>({
-    ema9: false, ema20: false, ema50: false, ema200: false,
-  });
-  const [showRsi, setShowRsi] = useState(false);
-  const [showDivergence, setShowDivergence] = useState(false);
-  const [showPatterns, setShowPatterns] = useStoredSwitch("ccx.showPatterns", true);
-  const [showSuggestions, setShowSuggestions] = useStoredSwitch("ccx.showZoneSuggestions", true);
-  const [showLongRuns, setShowLongRuns] = useStoredSwitch("ccx.showLongRuns", true);
+  // 인디케이터 메뉴에서 켜고 끄는 것. 전부 브라우저에 저장하고, 두 번째 값은 저장한 적이 없을 때의 처음 상태다.
+  const [showEma9, setShowEma9] = useStoredSwitch("ccx.showEma9", false);
+  const [showEma20, setShowEma20] = useStoredSwitch("ccx.showEma20", false);
+  const [showEma50, setShowEma50] = useStoredSwitch("ccx.showEma50", true);
+  const [showEma200, setShowEma200] = useStoredSwitch("ccx.showEma200", true);
+  const [showRsi, setShowRsi] = useStoredSwitch("ccx.showRsi", false);
+  const [showDivergence, setShowDivergence] = useStoredSwitch("ccx.showDivergence", false);
+  const [showPatterns, setShowPatterns] = useStoredSwitch("ccx.showPatterns", false);
+  const [showSuggestions, setShowSuggestions] = useStoredSwitch("ccx.showZoneSuggestions", false);
+  const [showPastRuns, setShowPastRuns] = useStoredSwitch("ccx.showPastLongRuns", false);
+  const showEma = useMemo(
+    () => ({ ema9: showEma9, ema20: showEma20, ema50: showEma50, ema200: showEma200 }),
+    [showEma9, showEma20, showEma50, showEma200],
+  );
+  const setShowEma = { ema9: setShowEma9, ema20: setShowEma20, ema50: setShowEma50, ema200: setShowEma200 };
   // 저장/지우기를 눌렀지만 새 데이터가 아직 안 온 제안. 지운 것은 바로 감추고, 저장한 것은 새 존이 올 때까지 두되 다시 못 누르게 한다.
   const [answered, setAnswered] = useState<Record<string, "save" | "dismiss">>({});
   const [showRapidDrop, setShowRapidDrop] = useState(false);
@@ -138,7 +133,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
     || Boolean(triple.data?.enabled && triple.data.signals.some((signal) =>
       signal.pattern === "triple_top" && signal.kind === "candidate" && signal.publication !== "pending"));
   const rapidDrop = useRapidDrop(showRapidDrop, timeframe === "1D", selectedDate, dailyData);
-  // 서버에서 꺼 둔 실험 기능은 범례에서 켜도 패널에 아무것도 그리지 않는다(조회 오류는 보여준다).
+  // 서버에서 꺼 둔 실험 기능은 메뉴에서 켜도 패널에 아무것도 그리지 않는다(조회 오류는 보여준다).
   const riseOff = useServerOff(rise.data);
   const breakoutOff = useServerOff(breakout.data);
   const topOff = useServerOff(top.data);
@@ -244,54 +239,34 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
   );
   const marketStateBlocks = timeframe === "1D" && showMarketState && marketState ? marketState.blocks : NO_BLOCKS;
 
-  const plotCandles = useMemo(() => {
-    if (!data) return [];
-    const days = WINDOW_OPTIONS[windowLabel];
-    if (days === null) return data.candles;
-    const maxDate = new Date(data.date_range.max);
-    const cutoff = new Date(maxDate);
-    cutoff.setDate(cutoff.getDate() - days);
-    const cutoffStr = cutoff.toISOString().slice(0, 10);
-    return data.candles.filter((c) => c.date >= cutoffStr);
-  }, [data, windowLabel]);
-
-  const visibleDates = useMemo(() => new Set(plotCandles.map((c) => c.date)), [plotCandles]);
-
+  const candles = data?.candles;
   const bars = useMemo(
-    () => plotCandles.map((c) => ({ time: c.date, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume })),
-    [plotCandles],
+    () => (candles ?? []).map((c) => ({ time: c.date, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume })),
+    [candles],
   );
 
   const emaSeriesConfig = useMemo(() => {
     const config: Record<string, EmaSeriesConfig> = {};
-    for (const key of Object.keys(EMA_STYLE)) {
-      const style = EMA_STYLE[key];
-      config[style.label] = {
-        color: style.color,
-        dashed: style.dashed,
+    for (const { key, label, color } of EMAS) {
+      config[label] = {
+        color,
+        dashed: false,
         visible: showEma[key],
-        data: plotCandles
-          .filter((c) => c[key as keyof typeof c] !== null)
-          .map((c) => ({ time: c.date, value: c[key as keyof typeof c] as number })),
+        data: (candles ?? []).filter((c) => c[key] !== null).map((c) => ({ time: c.date, value: c[key] as number })),
       };
     }
     return config;
-  }, [plotCandles, showEma]);
+  }, [candles, showEma]);
 
   const rsiSeriesConfig = useMemo(
     () => ({
       visible: showRsi,
-      data: plotCandles.filter((c) => c.rsi !== null).map((c) => ({ time: c.date, value: c.rsi as number })),
+      data: (candles ?? []).filter((c) => c.rsi !== null).map((c) => ({ time: c.date, value: c.rsi as number })),
     }),
-    [plotCandles, showRsi],
+    [candles, showRsi],
   );
 
-  const visibleDivergenceMarkers = useMemo(() => {
-    if (!data || !showDivergence) return [];
-    return data.divergence_markers.filter(
-      (m) => visibleDates.has(m.prev_date) && visibleDates.has(m.structure_date) && visibleDates.has(m.confirmed_date),
-    );
-  }, [data, showDivergence, visibleDates]);
+  const visibleDivergenceMarkers = useMemo(() => (data && showDivergence ? data.divergence_markers : []), [data, showDivergence]);
 
   const suggestions = timeframe === "1D" ? data?.zone_suggestions : null;   // 서버에서 껐거나 주봉이면 없다
   const zoneSuggestions = useMemo(
@@ -303,10 +278,10 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
   );
 
   const runs = timeframe === "1D" ? data?.long_runs : null;   // 서버에서 껐거나 주봉이면 없다
-  const candles = data?.candles;
+  // 진행 중인 것은 항상, 끝난 것은 메뉴에서 켰을 때만
   const longRuns = useMemo(
-    () => (showLongRuns && runs && candles ? chartLongRuns(runs, candles) : NO_RUNS),
-    [runs, candles, showLongRuns],
+    () => (runs && candles ? chartLongRuns(runs.filter((run) => showPastRuns || run.status === "open"), candles) : NO_RUNS),
+    [runs, candles, showPastRuns],
   );
 
   const selectedCandle = useMemo(
@@ -372,7 +347,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
       onClick={() => loadDashboard(true, timeframe)}
       disabled={loading}
       aria-label="데이터 새로고침"
-      title={loading ? "새로고침 중..." : "데이터 새로고침"}
+      title={`${loading ? "새로고침 중..." : "데이터 새로고침"}${data ? `\n데이터 범위: ${data.date_range.min} ~ ${data.date_range.max} (마감된 캔들까지만)` : ""}`}
     >
       <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7"
         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={loading ? styles.spin : undefined}>
@@ -380,26 +355,22 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
       </svg>
     </button>
   );
-  const topBar = (
+  const topBar = (menu?: ReactNode) => (
     <AppTopBar
       nav={nav}
       actions={refreshButton}
       left={
         <>
-          <span className={styles.symbol}>BTCUSDT · {timeframe}</span>
+          <span className={styles.symbol}>BTC</span>
           <IntervalSwitch value={timeframe} onChange={switchTimeframe} />
-          {data && (
-            <span className={`${styles.caption} ${styles.dateRange}`} title="마지막으로 마감된 캔들까지만 반영">
-              데이터 범위: {data.date_range.min} ~ {data.date_range.max}
-            </span>
-          )}
+          {menu}
         </>
       }
     />
   );
 
-  if (loading && !data) return <div className={styles.page}>{topBar}<div className={styles.message}>불러오는 중...</div></div>;
-  if (error && !data) return <div className={styles.page}>{topBar}<div className={styles.message}>오류: {error}</div></div>;
+  if (loading && !data) return <div className={styles.page}>{topBar()}<div className={styles.message}>불러오는 중...</div></div>;
+  if (error && !data) return <div className={styles.page}>{topBar()}<div className={styles.message}>오류: {error}</div></div>;
   if (!data) return null;
 
   const emaCrosses = (selectedDate && data.ema_cross_by_date?.[selectedDate]) || NO_CROSSES;   // 주봉 응답에는 없다
@@ -414,36 +385,41 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
   const displayed = showStructures ? explicit ?? options.find((item) => item.active && item.representative)
     ?? options.find((item) => item.active) : undefined;
 
-  const experimentButtons = timeframe === "1D" && featureFlags.showExperimentButtons;
-  const legendToggles: LegendToggle[] = [
-    ...Object.keys(EMA_STYLE).map((key) => ({
-      key, label: EMA_STYLE[key].label, color: EMA_STYLE[key].color, active: showEma[key],
-      onToggle: () => setShowEma((prev) => ({ ...prev, [key]: !prev[key] })),
-    })),
-    { key: "rsi", label: "RSI", color: THEME.rsi, active: showRsi, onToggle: () => setShowRsi((v) => !v) },
+  const indicators: LegendIndicator[] = [
+    ...EMAS.filter(({ key }) => showEma[key]),
+    ...(showRsi ? [{ key: "rsi" as const, label: "RSI", color: THEME.rsi }] : []),
+  ];
+  const indicatorItems: IndicatorItem[] = [
+    ...EMAS.map(({ key, label, color }) => ({ key, label, color, active: showEma[key], onToggle: () => setShowEma[key](!showEma[key]) })),
+    { key: "rsi", label: "RSI", color: THEME.rsi, active: showRsi, onToggle: () => setShowRsi(!showRsi) },
     ...(data.divergence_markers.length > 0
-      ? [{ key: "div", label: "다이버전스", color: THEME.divergenceUp, active: showDivergence, onToggle: () => setShowDivergence((v) => !v) }]
+      ? [{ key: "div", label: "다이버전스", color: THEME.divergenceUp, active: showDivergence, onToggle: () => setShowDivergence(!showDivergence) }]
       : []),
-    ...(experimentButtons    // 횡보 음영은 일봉 전용 실험 기능
-      ? [{
-        key: "ms", label: "횡보 음영", color: "#5b8def", active: showMarketState, experimental: true,
-        onToggle: () => setShowMarketState((v) => !v),
-      }]
-      : []),
-    ...(experimentButtons
-      ? [{ key: "unified-signals", label: unifiedSignalsTitle, color: THEME.text, active: showUnified,
+  ];
+  // 일봉에만 그리는 것. 서버에서 꺼 둔 기능은 항목도 없다
+  const dailyItems: IndicatorItem[] = timeframe === "1D" ? [
+    { key: "patterns", label: "패턴", color: THEME.doublePattern.long, active: showPatterns, onToggle: () => setShowPatterns(!showPatterns) },
+    ...(suggestions ? [{ key: "suggestions", label: "제안 존", color: THEME.zone.below.suggestedBorder, active: showSuggestions,
+      onToggle: () => setShowSuggestions(!showSuggestions) }] : []),
+    ...(runs ? [{ key: "past-runs", label: "지난 롱 진행 기록", color: THEME.longRun.line, active: showPastRuns,
+      onToggle: () => setShowPastRuns(!showPastRuns) }] : []),
+  ] : [];
+  const experimentItems: IndicatorItem[] = [
+    ...(timeframe === "1D" && featureFlags.showExperimentButtons
+      ? [{ key: "ms", label: "횡보 음영", color: THEME.horizontalLine, active: showMarketState, onToggle: () => setShowMarketState((v) => !v) },
+        { key: "unified-signals", label: unifiedSignalsTitle, color: THEME.text, active: showUnified,
         onToggle: () => setShowUnified((value) => !value) },
-        { key: "rapid-drop", label: "급락 대응 · 실험", color: "#efad76", active: showRapidDrop, experimental: true,
+        { key: "rapid-drop", label: "급락 대응 · 실험", color: THEME.ema20, active: showRapidDrop,
           onToggle: () => setShowRapidDrop((value) => !value) },
-        { key: "rise-response", label: "상승·급등 대응 · 실험", color: THEME.up, active: showRiseResponse, experimental: true,
+        { key: "rise-response", label: "상승·급등 대응 · 실험", color: THEME.up, active: showRiseResponse,
           onToggle: () => setShowRiseResponse((value) => !value) },
-        { key: "breakout-retest", label: breakoutTitle, color: "#70d9b5", active: showBreakout, experimental: true,
+        { key: "breakout-retest", label: breakoutTitle, color: THEME.up, active: showBreakout,
           onToggle: () => setShowBreakout((value) => !value) },
-        { key: "chart-structure", label: chartStructureTitle, color: THEME.up, active: showChartStructure, experimental: true,
+        { key: "chart-structure", label: chartStructureTitle, color: THEME.up, active: showChartStructure,
           onToggle: () => setShowChartStructure((value) => !value) },
-        { key: "double-top", label: doubleTopTitle, color: THEME.down, active: showDoubleTop, experimental: true,
+        { key: "double-top", label: doubleTopTitle, color: THEME.down, active: showDoubleTop,
           onToggle: () => setShowDoubleTop((value) => !value) },
-        { key: "triple-structure", label: tripleStructureTitle, color: THEME.trendLine, active: showTriple, experimental: true,
+        { key: "triple-structure", label: tripleStructureTitle, color: THEME.trendLine, active: showTriple,
           onToggle: () => setShowTriple((value) => !value) }]
       : []),
     ...(overlayControls ? [{ key: "structures", label: "구조 보기", color: THEME.structureCurve, active: showStructures,
@@ -481,22 +457,22 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
 
   return (
     <div className={styles.page}>
-      {topBar}
+      {topBar(<IndicatorMenu groups={[indicatorItems, dailyItems, experimentItems]}>{marketStateControls}</IndicatorMenu>)}
       {failure && <div role="alert" className={styles.msError}>{failure.timeframe} 조회 실패 · 마지막으로 받은 {timeframe} 차트 표시 중 ({data.date_range.max}) · {failure.message}</div>}
       <div className={styles.body}>
-        <ToolRail mode={drawMode} onChange={setDrawMode} drawingEnabled={timeframe === "1D"} />
+        <ToolRail mode={drawMode} onChange={setDrawMode} drawingEnabled={timeframe === "1D"}>
+          <LineManager lines={data.manual_lines} onDelete={handleDeleteLine} readOnly={timeframe === "1W"} />
+        </ToolRail>
         <div className={styles.chartColumn}>
           <ChartArea
             dockLegend={overlayControls}
             candles={data.candles}
+            timeframe={timeframe}
             selectedDate={selectedDate}
-            toggles={overlayControls ? legendToggles.filter((toggle) => !toggle.experimental) : legendToggles}
-            legendExtra={overlayControls && experimentButtons
-              ? <ExperimentControls toggles={legendToggles.filter((toggle) => toggle.experimental)}>{marketStateControls}</ExperimentControls>
-              : marketStateControls}
+            indicators={indicators}
+            hint={timeframe === "1W" ? WEEKLY_HINT : drawHint}
             chartProps={{
               bars,
-              fitRequest,
               selectedDate,
               emaSeries: emaSeriesConfig,
               rsiSeries: rsiSeriesConfig,
@@ -527,28 +503,13 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
               onDismissSuggestion: handleDismissSuggestion,
             }}
           />
-          <PeriodBar
-            options={Object.keys(WINDOW_OPTIONS).map((value) => ({ value, short: WINDOW_SHORT[value] }))}
-            value={windowLabel}
-            onChange={(label) => {
-              setWindowLabel(label);
-              setFitRequest((n) => n + 1);
-            }}
-            hint={timeframe === "1W" ? WEEKLY_HINT : drawHint}
-            extra={timeframe === "1D" && (
-              <>
-                <PatternSwitch label="패턴" on={showPatterns} onChange={setShowPatterns} />
-                {suggestions && <PatternSwitch label="제안 존" on={showSuggestions} onChange={setShowSuggestions} />}
-                {runs && <PatternSwitch label="진행선" on={showLongRuns} onChange={setShowLongRuns} />}
-              </>
-            )}
-          />
         </div>
-        <aside className={styles.side}>
+        <aside className={timeframe === "1W" ? styles.weeklySide : styles.side}>
           {timeframe === "1W" ? <SignalPanel candle={selectedCandle} signals={selectedSignals} /> : (
             <DailySignalPanel
               candle={selectedCandle}
               signals={selectedSignals}
+              signalsByDate={data.signals}
               trend={selectedDate ? data.trend_by_date?.[selectedDate] : undefined}
               emaCrosses={emaCrosses}
               invalidated={selectedDate ? data.invalidated_by_date?.[selectedDate] : undefined}
@@ -583,7 +544,6 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
                 ? <RapidDropPanel data={rapidDrop.data} loading={rapidDrop.loading} error={rapidDrop.error} /> : null}
             </DailySignalPanel>
           )}
-          <LineManager lines={data.manual_lines} onDelete={handleDeleteLine} readOnly={timeframe === "1W"} />
         </aside>
       </div>
     </div>

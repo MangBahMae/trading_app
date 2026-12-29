@@ -1,85 +1,114 @@
-import { type ReactNode, useId, useState } from "react";
+import type { ReactNode } from "react";
 import type { Candle, Direction, EmaCross, MarketStateRow, RiskInfo, SignalItem, TrendName } from "../types";
+import { headerDate, isExcluded, isForbiddenException, lastSignalText, SIDE_LABEL, SIDES, signalText } from "./dailySignal";
 import { MarketStateBox } from "./SignalPanel";
 import base from "./SignalPanel.module.css";
 import styles from "./DailySignalPanel.module.css";
 
-// 일봉 신호 패널 (docs/signal-redesign-spec.md 2-8). 기본 화면은 추세 한 줄(골든/데드크로스나 무효된 신호, RSI2 눌림 종료가 있으면
-// 그 아래 한 줄씩)과 롱/숏 개수뿐이고, 누른 쪽의 근거만 펼친다.
-// 주봉은 SignalPanel을 그대로 쓴다.
+// 일봉 신호 패널 (docs/signal-redesign-spec.md 2-8). 위에서부터 날짜와 추세, 롱/숏 카드, 센 신호, 얇은 선 아래 회색 글씨.
+// 누르지 않아도 모두 보인다. 주봉은 SignalPanel을 그대로 쓴다.
 
 interface Props {
   candle: Candle | null;
   signals: SignalItem[];
+  signalsByDate?: Record<string, SignalItem[]>;   // 모든 날짜의 신호 - 센 신호가 없는 날의 "마지막 신호는 …"에만 쓴다
   trend?: TrendName;
   emaCrosses?: EmaCross[];   // 골든/데드크로스 발생과 예고 - 개수와 위험 단계에 안 들어간다
   invalidated?: string[];    // 이날 무효선이 깨진 신호의 문구 - 반대 방향 신호가 아니고, 개수와 위험 단계에 안 들어간다
-  rsi2End?: string;          // 이날 끝난 RSI2 눌림의 문구 - 신호가 아니고, 개수와 괄호 숫자, 위험 단계에 안 들어간다
+  rsi2End?: string;          // 이날 끝난 RSI2 눌림의 문구 - 신호가 아니고, 개수와 위험 단계에 안 들어간다
   risk?: Record<Direction, RiskInfo>;
-  doublePattern?: Partial<Record<Direction, string>>;   // 더블바텀(롱)/더블탑(숏) 문구 - 롱/숏 개수에 안 들어가고, 버튼 괄호의 숫자에 1로 들어간다
+  doublePattern?: Partial<Record<Direction, string>>;   // 더블바텀(롱)/더블탑(숏) 문구 - 롱/숏 개수에 안 들어간다
   marketState?: MarketStateRow | null;
   marketStateParams?: { n: number; k: number } | null;
-  children?: ReactNode;   // 켜 둔 실험 기능 패널 - 기본 화면 아래에 붙는다
+  children?: ReactNode;   // 켜 둔 실험 기능 패널 - 맨 아래에 붙는다
 }
 
-const SIDES: Direction[] = ["long", "short"];
-const SIDE_LABEL: Record<Direction, string> = { long: "롱", short: "숏" };
-// 위험 단계와 무관하게 빠진 신호는 risk가 없다 - 문구 앞머리로 방향을 안다
-// 급등락 구간이라 빠진 장악형, EMA50을 위로 넘은 첫날(ema50_breakout.py의 FIRST_DAY_PREFIX),
-// 급락 뒤 바닥의 도지·망치형·역망치형(floor_candle.py의 TEXT_PREFIX)
-const UNCOUNTED_PREFIXES: Record<Direction, string[]> = {
-  long: ["장악형 상승", "EMA50 위로 마감", "바닥 "],
-  short: ["장악형 하락"],
+const RISK_ALWAYS_LEVEL = 2;   // 위험(2)과 금지(3)는 그쪽에 아무것도 없어도 보여준다
+
+const RING_RADIUS = 31;
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+const ARROW_POINTS: Record<Direction, string> = {
+  long: "32,5 59,32 42,32 42,93 22,93 22,32 5,32",
+  short: "32,93 59,66 42,66 42,5 22,5 22,66 5,66",
 };
 
-// 펼친 근거의 "개수에서 뺀 신호": 위험·금지로 빠진 신호와 위 앞머리로 시작하는 참고
-const isExcluded = (s: SignalItem, side: Direction) =>
-  s.direction === "reference" && (s.risk ? s.risk.side === side : UNCOUNTED_PREFIXES[side].some((prefix) => s.text.startsWith(prefix)));
-
-// 금지 단계인데도 개수에 센 신호(투매 소진). 화면에만 덧붙이고 서버 문구는 그대로다.
-const isForbiddenException = (s: SignalItem) => s.risk?.stage === "금지" && s.direction === s.risk.side;
-
-// 버튼 숫자 뒤에 붙는 말: "(2)", "(금지 중)", "(금지 중 · 1)". 누르지 않아도 개수에 안 센 내용이 있다는 걸 알린다.
-// 숫자 = "개수에서 뺀 신호" 목록의 개수 + 더블 패턴 문구가 있으면 1. 붙일 게 없으면 빈 문자열.
-function countNote(signals: SignalItem[], side: Direction, pattern?: string): string {
-  const uncounted = signals.filter((s) => isExcluded(s, side)).length + (pattern ? 1 : 0);
-  const notes = [
-    signals.some((s) => s.direction === side && isForbiddenException(s)) && "금지 중",
-    uncounted,   // 0이면 아래에서 빠진다
-  ].filter(Boolean);
-  return notes.length > 0 ? `(${notes.join(" · ")})` : "";
+// 롱/숏 카드. 누르는 버튼이 아니다. 원은 그쪽 개수가 전체(롱 + 숏)에서 차지하는 만큼 칠한다.
+function SideCard({ side, count, total }: { side: Direction; count: number; total: number }) {
+  return (
+    <div role="group" aria-label={`${SIDE_LABEL[side]} 신호 ${count}개`} className={styles.card} data-side={side} data-empty={count === 0}>
+      <svg className={styles.bigArrow} width="64" height="98" viewBox="0 0 64 98" aria-hidden="true"><polygon points={ARROW_POINTS[side]} /></svg>
+      <div className={styles.ring}>
+        <svg width="68" height="68" viewBox="0 0 68 68" fill="none" aria-hidden="true">
+          <circle className={styles.track} cx="34" cy="34" r={RING_RADIUS} />
+          {count > 0 && (
+            <circle className={styles.fill} data-testid={`ring-${side}`} cx="34" cy="34" r={RING_RADIUS} transform="rotate(-90 34 34)"
+              strokeDasharray={`${(RING_LENGTH * count / total).toFixed(1)} ${RING_LENGTH.toFixed(1)}`} />
+          )}
+        </svg>
+        <span>{SIDE_LABEL[side]}</span>
+      </div>
+      <div className={styles.cardText}>
+        <div className={styles.cardTitle}>신호</div>
+        <div className={styles.cardCount}>{count}개</div>
+      </div>
+    </div>
+  );
 }
 
-function Evidence({ id, side, signals, risk, pattern }: {
-  id: string; side: Direction; signals: SignalItem[]; risk?: RiskInfo; pattern?: string;
-}) {
-  const counted = signals.filter((s) => s.direction === side);
-  const excluded = signals.filter((s) => isExcluded(s, side));
-  const hasRisk = risk !== undefined && risk.level >= 1;
-  const nothing = !hasRisk && !pattern && counted.length + excluded.length === 0;
-
+function SideArrow({ side }: { side: Direction }) {
   return (
-    <div id={id} role="region" aria-label={`${SIDE_LABEL[side]} 근거`} className={styles.evidence} data-side={side}>
-      {nothing && <p className={styles.empty}>신호 없음</p>}
-      {hasRisk && (
-        <p className={styles.risk} data-level={risk.level}>
-          {SIDE_LABEL[side]} {risk.stage} · {risk.conditions.join("·")}
-        </p>
-      )}
-      {counted.length > 0 && (
-        <ul aria-label="개수에 센 신호" className={styles.counted}>
-          {counted.map((s, i) => (
-            <li key={i}>
-              {s.text}{isForbiddenException(s) && ` (${SIDE_LABEL[side]} 금지 중에 뜬 신호)`}{s.near_zone === true && <span className={base.nearZoneBadge}>존 근처</span>}
-              {s.invalidation && <div className={styles.invalidation}>{s.invalidation}</div>}
-            </li>
-          ))}
-        </ul>
-      )}
-      {pattern && <p className={styles.pattern}>{pattern}</p>}
+    <svg className={styles.arrow} data-side={side} role="img" aria-label={SIDE_LABEL[side]} width="14" height="14" viewBox="0 0 14 14">
+      <path d={side === "long" ? "M7 13V2M2.5 6.5L7 2l4.5 4.5" : "M7 1v11M2.5 7.5L7 12l4.5-4.5"} />
+    </svg>
+  );
+}
+
+function CountedSignals({ signals }: { signals: SignalItem[] }) {
+  return (
+    <ul aria-label="센 신호" className={styles.counted}>
+      {SIDES.flatMap((side) => signals.filter((s) => s.direction === side).map((s, i) => (
+        <li key={`${side}${i}`} data-side={side}>
+          <SideArrow side={side} />
+          <div>
+            {signalText(s.text)}{isForbiddenException(s) && ` (${SIDE_LABEL[side]} 금지 중에 뜬 신호)`}
+            {s.near_zone === true && <span className={base.nearZoneBadge}>존 근처</span>}
+            {s.invalidation && <div className={styles.invalidation}>{s.invalidation}</div>}
+          </div>
+        </li>
+      )))}
+    </ul>
+  );
+}
+
+// 더블 패턴 문구는 첫 "·" 뒤를 다음 줄로 내린다
+function PatternText({ text }: { text: string }) {
+  const [name, ...rest] = text.split(" · ");
+  return <p data-kind="pattern">{name}{rest.length > 0 && <><br />{rest.join(" · ")}</>}</p>;
+}
+
+// 얇은 선 아래 작은 회색 글씨. 해당하는 것만 이 순서로 보이고, 하나도 없으면 선도 없다.
+function Notes({ signals, risk, doublePattern, emaCrosses = [], invalidated = [], rsi2End }: Pick<Props,
+  "signals" | "risk" | "doublePattern" | "emaCrosses" | "invalidated" | "rsi2End">) {
+  const excluded = SIDES.flatMap((side) => signals.filter((s) => isExcluded(s, side)));
+  const riskSides = SIDES.filter((side) => {
+    const level = risk?.[side].level ?? 0;
+    return level >= RISK_ALWAYS_LEVEL
+      || (level > 0 && (doublePattern?.[side] !== undefined || signals.some((s) => s.direction === side || isExcluded(s, side))));
+  });
+  const patterns = SIDES.flatMap((side) => doublePattern?.[side] ?? []);
+  if (excluded.length + riskSides.length + patterns.length + emaCrosses.length + invalidated.length === 0 && !rsi2End) return null;
+  return (
+    <div role="group" aria-label="참고" className={styles.notes}>
+      {riskSides.map((side) => (
+        <p key={side} data-kind="risk">{SIDE_LABEL[side]} {risk![side].stage} · {risk![side].conditions.join("·")}</p>
+      ))}
+      {patterns.map((text) => <PatternText key={text} text={text} />)}
+      {emaCrosses.map((cross) => <p key={cross.text} data-kind="cross">{cross.text}</p>)}
+      {invalidated.map((text) => <p key={text} data-kind="invalidated">{text}</p>)}
+      {rsi2End && <p data-kind="rsi2">{rsi2End}</p>}
       {excluded.length > 0 && (
-        <div className={styles.muted}>
-          <div className={styles.mutedTitle}>개수에서 뺀 신호</div>
+        <div data-kind="excluded">
+          <div className={styles.excludedTitle}>개수에서 뺀 신호</div>
           <ul aria-label="개수에서 뺀 신호">{excluded.map((s, i) => <li key={i}>{s.text}</li>)}</ul>
         </div>
       )}
@@ -87,66 +116,30 @@ function Evidence({ id, side, signals, risk, pattern }: {
   );
 }
 
-function SignalCounts({ signals, risk, doublePattern, open, setOpen }: Pick<Props, "signals" | "risk" | "doublePattern"> & {
-  open: Direction | null; setOpen: (side: Direction | null) => void;
-}) {
-  const evidenceId = useId();
-  return (
-    <>
-      <div className={styles.counts}>
-        {SIDES.map((side, i) => {
-          const note = countNote(signals, side, doublePattern?.[side]);
-          return (
-            <span key={side} className={styles.countCell}>
-              {i > 0 && <span className={styles.dot} aria-hidden="true">·</span>}
-              <button
-                type="button"
-                className={styles.count}
-                data-side={side}
-                aria-expanded={open === side}
-                aria-controls={open === side ? evidenceId : undefined}
-                onClick={() => setOpen(open === side ? null : side)}
-              >
-                <span className={styles.number}>{SIDE_LABEL[side]} {signals.filter((s) => s.direction === side).length}</span>
-                {note && <> <span className={styles.note}>{note}</span></>}
-              </button>
-            </span>
-          );
-        })}
-      </div>
-      {open && <Evidence id={evidenceId} side={open} signals={signals} risk={risk?.[open]} pattern={doublePattern?.[open]} />}
-    </>
-  );
-}
-
-export default function DailySignalPanel({ candle, signals, trend, emaCrosses = [], invalidated = [], rsi2End, risk, doublePattern, marketState = null, marketStateParams = null, children }: Props) {
-  // 펼친 쪽. 다른 날짜를 골라도 유지하고, 저장하지 않으므로 새로고침하면 접힌 상태로 시작한다.
-  const [open, setOpen] = useState<Direction | null>(null);
+export default function DailySignalPanel({ candle, signals, signalsByDate, trend, marketState = null, marketStateParams = null, children, ...notes }: Props) {
   if (!candle) {
-    return (
-      <div className={base.panel}>
-        <h2>신호</h2>
-        <p className={base.empty}>{"왼쪽 차트에서 캔들을 클릭하면\n그 날짜의 신호가 여기 표시됩니다."}</p>
-      </div>
-    );
+    return <p className={`${base.empty} ${styles.unselected}`}>{"왼쪽 차트에서 캔들을 클릭하면\n그 날짜의 신호가 여기 표시됩니다."}</p>;
   }
+  const counts = SIDES.map((side) => signals.filter((s) => s.direction === side).length);
+  const total = counts[0] + counts[1];
+  const last = total === 0 && signalsByDate ? lastSignalText(signalsByDate, candle.date) : null;
   return (
-    <div className={base.panel} data-testid="daily-signal-panel">
-      <h2>신호</h2>
-      <div><strong>{candle.date}</strong></div>
-      <div className={styles.trend}>현재 추세: <strong>{trend ?? "-"}</strong></div>
-      {emaCrosses.length > 0 && (
-        <ul aria-label="골든·데드크로스" className={styles.crosses}>
-          {emaCrosses.map((cross) => <li key={cross.text} data-kind={cross.kind}>{cross.text}</li>)}
-        </ul>
-      )}
-      {invalidated.length > 0 && (
-        <ul aria-label="무효된 신호" className={styles.invalidated}>{invalidated.map((text) => <li key={text}>{text}</li>)}</ul>
-      )}
-      {rsi2End && <p className={styles.rsi2End}>{rsi2End}</p>}
-      <SignalCounts signals={signals} risk={risk} doublePattern={doublePattern} open={open} setOpen={setOpen} />
-      {marketState && <div className={styles.extra}><MarketStateBox row={marketState} params={marketStateParams} /></div>}
-      {children}
+    <div data-testid="daily-signal-panel" data-date={candle.date}>
+      <div className={styles.header}>
+        <h2 title={candle.date}>{headerDate(candle.date)}</h2>
+        <span>{trend === "없음" ? "추세 없음" : trend}</span>
+      </div>
+      <div className={styles.body}>
+        <div className={styles.cards}>
+          {SIDES.map((side, i) => <SideCard key={side} side={side} count={counts[i]} total={total} />)}
+        </div>
+        {total > 0 ? <CountedSignals signals={signals} /> : (
+          <div className={styles.none}>신호 없음{last && <div className={styles.last}>{last}</div>}</div>
+        )}
+        <Notes signals={signals} {...notes} />
+        {marketState && <div className={styles.extra}><MarketStateBox row={marketState} params={marketStateParams} /></div>}
+        {children}
+      </div>
     </div>
   );
 }

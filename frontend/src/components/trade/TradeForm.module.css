@@ -103,5 +103,5 @@
 .primaryButton {
   background: var(--accent-color) !important;
   border-color: var(--accent-color) !important;
-  color: white !important;
+  color: var(--on-accent) !important;
 }

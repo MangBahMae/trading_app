@@ -33,25 +33,9 @@ export function formatDateWithWeekday(time: unknown): string {
   return `${WEEKDAYS_KR[d.getUTCDay()]} ${y}-${m}-${day}`;
 }
 
-export const DIM_UP = THEME.dimUp;
-export const DIM_DOWN = THEME.dimDown;
-export const VIVID_UP = THEME.up;
-export const VIVID_DOWN = THEME.down;
-export const VOL_DIM_UP = THEME.volDimUp;
-export const VOL_DIM_DOWN = THEME.volDimDown;
-export const VOL_VIVID_UP = THEME.volVividUp;
-export const VOL_VIVID_DOWN = THEME.volVividDown;
-
-export function buildCandleData(bars: Bar[], selectedDate: string | null) {
-  return bars.map((bar) => {
-    const isUp = bar.close >= bar.open;
-    const isSelected = selectedDate !== null && bar.time === selectedDate;
-    const color = isSelected ? (isUp ? VIVID_UP : VIVID_DOWN) : isUp ? DIM_UP : DIM_DOWN;
-    return {
-      time: bar.time, open: bar.open, high: bar.high, low: bar.low, close: bar.close,
-      color, wickColor: color, borderColor: color,
-    };
-  });
+// 캔들 색은 시리즈의 양봉/음봉 색을 그대로 쓴다. 고른 날짜가 있어도 다른 캔들을 흐리게 하지 않는다(고른 날은 SelectedDayPrimitive가 띠로 표시).
+export function buildCandleData(bars: Bar[]) {
+  return bars.map(({ time, open, high, low, close }) => ({ time, open, high, low, close }));
 }
 
 export function buildVolumeData(bars: Bar[], selectedDate: string | null) {
@@ -59,8 +43,8 @@ export function buildVolumeData(bars: Bar[], selectedDate: string | null) {
     const isUp = bar.close >= bar.open;
     const isSelected = selectedDate !== null && bar.time === selectedDate;
     const color = isSelected
-      ? isUp ? VOL_VIVID_UP : VOL_VIVID_DOWN
-      : isUp ? VOL_DIM_UP : VOL_DIM_DOWN;
+      ? isUp ? THEME.volumeSelectedUp : THEME.volumeSelectedDown
+      : isUp ? THEME.volumeUp : THEME.volumeDown;
     return { time: bar.time, value: bar.volume || 0, color };
   });
 }
@@ -80,7 +64,7 @@ export function zoneColorKind(top: number, bottom: number, lastClose: number | n
   return "inside";
 }
 
-export const ZONE_COLORS: Record<ZoneColorKind, { fill: string; border: string }> = THEME.zone;
+export const ZONE_COLORS: Record<ZoneColorKind, { fill: string; border: string; suggestedFill: string; suggestedBorder: string }> = THEME.zone;
 
 // 존의 가로 범위(x1~x2, 화면 좌표)를 구한다. dateToX는 timeAxis의 날짜 -> x 변환이라 마지막 캔들
 // 오른쪽(미래) 날짜도 정확한 좌표가 나온다.
