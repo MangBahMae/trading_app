@@ -2,7 +2,7 @@
 GET /api/dashboard 응답 + 수동 선 CRUD를 만드는 오케스트레이션 계층.
 
 scripts/*.py를 그대로 이식한(이 디렉토리의) pipeline.py, lines_store.py,
-manual_lines.py, candle_patterns.py를 app.py(Streamlit 신호 스캐너 화면)와
+manual_lines.py, panel_signals.py(패널 신호 모으기)를 app.py(Streamlit 신호 스캐너 화면)와
 정확히 같은 순서/방식으로 조합한다. 계산 로직 자체는 그 모듈들 안에 있고,
 여기서는 합치는 역할만 한다.
 
@@ -27,12 +27,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pipeline  # noqa: E402
 import lines_store  # noqa: E402
 import manual_lines  # noqa: E402
-import candle_patterns  # noqa: E402
-import zone_signals  # noqa: E402
-import bullish_engulfing  # noqa: E402
-import selling_climax  # noqa: E402
+import candle_patterns  # noqa: E402, F401 - 다른 서비스가 dashboard.candle_patterns로 쓴다
+import zone_signals  # noqa: E402, F401 - 다른 서비스가 dashboard.zone_signals로 쓴다
+import panel_signals  # noqa: E402
+import long_runs  # noqa: E402
 import crash_retest  # noqa: E402
-import floor_candle  # noqa: E402
 import high_retest  # noqa: E402
 import invalidation  # noqa: E402
 import trend_risk  # noqa: E402
@@ -77,28 +76,15 @@ def _get_base_data(force_refresh: bool = False):
 
 def get_dashboard_data(force_refresh: bool = False) -> dict:
     df, signals, divergence_markers = _get_base_data(force_refresh)
-    climax_signals = selling_climax.compute_selling_climax_signals(df)
-    signals = selling_climax.prefer_climax(pipeline.panel_signals_by_date(df, signals), climax_signals)
-    signals = trend_risk.drop_trend_signals(signals)   # 추세는 신호가 아니라 날짜별 값(trend_by_date)으로 내려준다
-    crash_retests = crash_retest.find_crash_retests(df)
-    high_retests = high_retest.find_high_retests(df)
-    bullish_engulfing_signals = bullish_engulfing.compute_bullish_engulfing_signals(df)
-
     lines = lines_store.list_lines(SYMBOL, INTERVAL, read_only=True)
     for line in lines:
         line["label"] = manual_lines.line_label(line)
 
-    line_signals = manual_lines.compute_line_side_signals(df, lines) if lines else {}
-    candle_pattern_signals = candle_patterns.compute_candle_streak_signals(df, zones=lines)
-    floor_candle_signals = (
-        floor_candle.compute_floor_candle_signals(df, candle_pattern_signals) if feature_flags.ENABLE_FLOOR_CANDLE else {}
-    )
-    # 존 신호는 수동선 신호처럼 요청마다 다시 계산(1시간 캐시 밖). 캔들패턴 등 다른 신호의
-    # 자리 판정에는 연결하지 않고, 기존 신호의 순서가 안 바뀌게 맨 뒤에 붙인다.
-    zone_signal_map = zone_signals.compute_zone_side_signals(df, lines) if lines else {}
+    # 수동 선/존은 요청마다 다시 계산한다(1시간 캐시 밖)
+    panel = panel_signals.PanelSignals(df, signals, lines)
+    days, risk = panel.days(lines)
 
     dates = df["open_time"].dt.strftime("%Y-%m-%d").tolist()
-    risk = trend_risk.compute_risk(df, lines)
 
     def retest_zones(retests: dict[int, int], side: str, zone_of) -> dict:
         """차트의 재방문 구간 띠 {신호 날짜: 구간}. 위험 단계로 막히지 않아 개수에 센 날만."""
@@ -107,27 +93,12 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
             for i, ref in retests.items() if not trend_risk.is_blocked(side, trend_risk.OTHER, risk[side][i].level)
         }
 
-    signal_groups = (
-        (signals, trend_risk.OTHER),
-        (climax_signals, trend_risk.CLIMAX),
-        (crash_retest.retest_signals(df, crash_retests), trend_risk.OTHER),
-        (high_retest.retest_signals(df, high_retests), trend_risk.OTHER),
-        (bullish_engulfing_signals, trend_risk.ENGULFING),
-        (line_signals, trend_risk.OTHER),
-        (candle_pattern_signals, trend_risk.CANDLE),
-        (floor_candle_signals, trend_risk.CANDLE),   # 방향이 reference라 위험 단계는 붙지 않는다
-        (zone_signal_map, trend_risk.OTHER),
-    )
     signals_by_date = {}
     risk_by_date = {}
     with_invalidation = []   # 개수에 센 신호 중 무효선이 있는 것
     for i, date in enumerate(dates):
-        day_risk = {side: risk[side][i] for side in risk}
-        risk_by_date[date] = {side: trend_risk.risk_to_dict(r) for side, r in day_risk.items()}
-        day_all = [
-            item for group, kind in signal_groups
-            for item in trend_risk.apply_risk(group.get(i, []), day_risk, kind)
-        ]
+        risk_by_date[date] = {side: trend_risk.risk_to_dict(risk[side][i]) for side in risk}
+        day_all = days[i]
         with_invalidation += [(i, s) for s, _side in day_all if invalidation.boundary(s) is not None]
         if day_all:
             signals_by_date[date] = [
@@ -166,14 +137,27 @@ def get_dashboard_data(force_refresh: bool = False) -> dict:
         "double_pattern_by_date": {dates[i]: texts for i, texts in sorted(double_pattern.pattern_texts(double_patterns).items())},
         "double_pattern_lines": double_pattern.chart_lines(double_patterns, df, dates),
         "ema_cross_by_date": {date: [ema_cross.cross_to_dict(c) for c in day] for date, day in zip(dates, ema_crosses, strict=True) if day},
-        "crash_low_by_date": retest_zones(crash_retests, "long", crash_retest.crash_zone),
-        "prior_high_by_date": retest_zones(high_retests, "short", high_retest.high_zone),
+        "crash_low_by_date": retest_zones(panel.crash_retests, "long", crash_retest.crash_zone),
+        "prior_high_by_date": retest_zones(panel.high_retests, "short", high_retest.high_zone),
         "invalidated_by_date": {dates[i]: texts for i, texts in sorted(invalidation.broken_texts(tracked, dates).items())},
         "invalidation_lines_by_date": invalidation.chart_lines(tracked, dates),
         "divergence_markers": divergence_markers,
         "manual_lines": lines,
         "zone_suggestions": _suggest_zones(df, lines),
+        "long_runs": _find_long_runs(df["close"].tolist(), dates, lines, panel),
     }
+
+
+def _find_long_runs(close: list[float], dates: list[str], lines: list[dict], panel: panel_signals.PanelSignals) -> list[dict] | None:
+    """차트의 롱 진행선. 표시 전용이라서, 계산이 실패해도 차트와 신호는 그대로 내려준다."""
+    if not feature_flags.ENABLE_LONG_RUNS:
+        return None
+    try:
+        longs, shorts = long_runs.counts_as_drawn(dates, lines, panel.counts)
+        return long_runs.to_response(long_runs.find_long_runs(close, longs, shorts), dates)
+    except Exception:
+        logger.exception("롱 진행선 계산 실패 - 진행선 없이 응답한다")
+        return []
 
 
 def _suggest_zones(df: pd.DataFrame, lines: list[dict]) -> list[dict] | None:

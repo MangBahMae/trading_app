@@ -6,7 +6,7 @@ interface Props {
   onChange: (on: boolean) => void;
 }
 
-// 차트에 겹쳐 그리는 것(더블바텀/더블탑 선, 제안 존)을 켜고 끄는 버튼. 지표 버튼과 섞이지 않게 기간 바에 따로 둔다.
+// 차트에 겹쳐 그리는 것(더블바텀/더블탑 선, 제안 존, 롱 진행선)을 켜고 끄는 버튼. 지표 버튼과 섞이지 않게 기간 바에 따로 둔다.
 // 패널의 근거 문구와는 무관하다. 폰에서는 켜짐/꺼짐 글자를 숨기고 스위치 모양만 남긴다.
 export default function PatternSwitch({ label, on, onChange }: Props) {
   const state = on ? "켜짐" : "꺼짐";

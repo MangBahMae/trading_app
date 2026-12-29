@@ -175,6 +175,14 @@ export interface ZoneSuggestion {
   price2: number;
 }
 
+// 롱 진행선 하나 (일봉만, 표시 전용): 롱 신호에 사서 숏 신호마다 1/3씩 판다고 볼 때의 시작과 끝
+export interface LongRun {
+  start: string;
+  sells: string[];   // 1/3씩 판 날
+  end: string;       // 끝난 날. 진행 중(open)이면 마지막 캔들
+  status: "done" | "stopped" | "open";
+}
+
 export interface DashboardResponse {
   candles: Candle[];
   date_range: DateRange;
@@ -191,6 +199,7 @@ export interface DashboardResponse {
   divergence_markers: DivergenceMarker[];
   manual_lines: ManualLine[];
   zone_suggestions?: ZoneSuggestion[] | null;                   // 일봉만: 서버에서 기능을 끄면 null
+  long_runs?: LongRun[] | null;                                 // 일봉만: 서버에서 기능을 끄면 null
 }
 
 export type DrawMode = "select" | "horizontal" | "trend" | "zone";

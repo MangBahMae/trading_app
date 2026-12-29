@@ -20,6 +20,8 @@ import { DoublePatternPrimitive } from "./DoublePatternPrimitive";
 import { CrossNoticePrimitive } from "./CrossNoticePrimitive";
 import { InvalidationPrimitive } from "./InvalidationPrimitive";
 import { RetestZonePrimitive } from "./RetestZonePrimitive";
+import { LongRunPrimitive } from "./LongRunPrimitive";
+import type { ChartLongRun } from "./longRun";
 import { StructurePrimitive } from "./StructurePrimitive";
 import { currentStructure, focusStructure, STRUCTURE_NAMES, STRUCTURE_STAGES, type StructureSnapshot } from "./structureOverlay";
 import structureStyles from "./StructureOverlay.module.css";
@@ -65,6 +67,7 @@ const TOOLBAR_HEIGHT_PX = 34;
 const SUGGESTION_BAR_WIDTH_PX = 132;
 const SUGGESTION_BUTTON_HEIGHT_PX = 40;
 const NO_SUGGESTIONS: ChartSuggestion[] = [];
+const NO_RUNS: ChartLongRun[] = [];
 
 // saving: 저장하는 중 - 새 존이 올 때까지 그대로 그려 두지만 다시 누를 수 없다(같은 존이 둘 생기지 않게).
 export type ChartSuggestion = ZoneSuggestion & { saving?: boolean };
@@ -142,6 +145,7 @@ interface TvChartProps {
   emaCrosses: EmaCross[];   // 고른 날짜(selectedDate)의 골든/데드크로스 - 예고만 필요 종가에 짧은 점선으로 그린다
   retestZones: RetestZone[];   // 고른 날짜의 재방문 신호가 가리키는 급락 저점/직전 고점 구간 - 회색 띠
   invalidationLines: InvalidationLine[];   // 고른 날짜의 신호에 붙은 무효선 - 노란 점선, 무효된 날에 ✕
+  longRuns?: ChartLongRun[];   // 롱 진행선 - 분홍 선. 빈 배열이면 아무것도 안 그린다(버튼 꺼짐, 주봉)
   structureOverlay?: StructureSnapshot | null;
   showStructureNeckline?: boolean;
   drawMode: DrawMode;
@@ -180,7 +184,7 @@ interface TvChartProps {
 export default function TvChart({
   bars, fitRequest = 0, selectedDate, height, emaSeries, rsiSeries, divergenceMarkers,
   structureOverlay, showStructureNeckline = true,
-  divMarkerColors, marketStateBlocks, doublePatternLines, emaCrosses, retestZones, invalidationLines, drawMode, readOnly = false, barStepDays = 1, lines, zoneSuggestions = NO_SUGGESTIONS, onSelectDate, onAddHorizontalLine, onAddTrendLine, onAddZone,
+  divMarkerColors, marketStateBlocks, doublePatternLines, emaCrosses, retestZones, invalidationLines, longRuns = NO_RUNS, drawMode, readOnly = false, barStepDays = 1, lines, zoneSuggestions = NO_SUGGESTIONS, onSelectDate, onAddHorizontalLine, onAddTrendLine, onAddZone,
   onFinishDrawing, onDeleteLine, onUpdateZone, onUpdateTrend, onSaveSuggestion, onDismissSuggestion, onCrosshairDate,
 }: TvChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -223,6 +227,7 @@ export default function TvChart({
   const crossNoticeRef = useRef<CrossNoticePrimitive | null>(null);
   const retestZoneRef = useRef<RetestZonePrimitive | null>(null);
   const invalidationRef = useRef<InvalidationPrimitive | null>(null);
+  const longRunRef = useRef<LongRunPrimitive | null>(null);
   const barIndexRef = useRef<BarIndex>(makeBarIndex([]));
   const readOnlyRef = useRef(readOnly);
   readOnlyRef.current = readOnly;
@@ -352,6 +357,11 @@ export default function TvChart({
     const marketState = new MarketStatePrimitive();
     candleSeries.attachPrimitive(marketState);
     marketStateRef.current = marketState;
+
+    // 롱 진행선 - 위와 같은 방식.
+    const longRun = new LongRunPrimitive();
+    candleSeries.attachPrimitive(longRun);
+    longRunRef.current = longRun;
 
     // 더블바텀/더블탑 선 - 위와 같은 방식.
     const doublePattern = new DoublePatternPrimitive();
@@ -845,6 +855,7 @@ export default function TvChart({
       crossNoticeRef.current = null;
       retestZoneRef.current = null;
       invalidationRef.current = null;
+      longRunRef.current = null;
       chart.remove();
       chartRef.current = null;
       // 지워진 차트에 속한 시리즈 참조가 남으면 StrictMode 재마운트 때 새 차트에
@@ -896,6 +907,7 @@ export default function TvChart({
     crossNoticeRef.current?.setData(selectedDate, emaCrosses, axis);
     retestZoneRef.current?.setData(selectedDate, retestZones, axis);
     invalidationRef.current?.setData(selectedDate, invalidationLines, axis);
+    longRunRef.current?.setData(longRuns, bars, axis);
 
     if (bars.length > 0) {
       firstBarTimeRef.current = bars[0].time;
@@ -1078,7 +1090,7 @@ export default function TvChart({
       fitPeriod(chart, bars.length);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bars, selectedDate, emaSeries, rsiSeries, divergenceMarkers, divMarkerColors, marketStateBlocks, doublePatternLines, emaCrosses, retestZones, invalidationLines, drawMode, readOnly, barStepDays, lines, selectedLineId, zoneSuggestions, selection?.suggestion]);
+  }, [bars, selectedDate, emaSeries, rsiSeries, divergenceMarkers, divMarkerColors, marketStateBlocks, doublePatternLines, emaCrosses, retestZones, invalidationLines, longRuns, drawMode, readOnly, barStepDays, lines, selectedLineId, zoneSuggestions, selection?.suggestion]);
 
   // 선택 사건/넥라인만 바꾸면 캔들·수동 도형은 그대로 두고 이 프리미티브만 교체한다.
   useEffect(() => {

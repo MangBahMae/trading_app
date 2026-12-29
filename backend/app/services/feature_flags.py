@@ -38,6 +38,9 @@ ENABLE_FLOOR_CANDLE = True
 # 일봉 차트: 앱이 미리 그려 보여주는 제안 존 (zone_suggestions.py). 신호가 아니다. False면 응답의 zone_suggestions가 null이다.
 ENABLE_ZONE_SUGGESTIONS = True
 
+# 일봉 차트: 롱 신호에 사서 숏 신호마다 1/3씩 판다고 볼 때의 진행선 (long_runs.py). 신호가 아니다. False면 응답의 long_runs가 null이다.
+ENABLE_LONG_RUNS = True
+
 # 기본 OFF인 독립 실험 API. 기존 신호에는 합산하지 않는다.
 import os
 ENABLE_RAPID_DROP_SIGNALS = os.environ.get('CCX_ENABLE_RAPID_DROP_SIGNALS', '0') == '1'

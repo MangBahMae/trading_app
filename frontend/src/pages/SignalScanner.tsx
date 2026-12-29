@@ -18,6 +18,7 @@ import { useStoredSwitch } from "../hooks/useStoredSwitch";
 import { featureFlags } from "../featureFlags";
 import NumberInput from "../components/NumberInput";
 import type { ChartSuggestion, EmaSeriesConfig } from "../components/chart/TvChart";
+import { chartLongRuns, type ChartLongRun } from "../components/chart/longRun";
 import { THEME } from "../components/chart/chartTheme";
 import AppTopBar from "../components/AppTopBar";
 import ChartArea from "../components/ChartArea";
@@ -64,6 +65,7 @@ const NO_PATTERNS: DoublePatternLine[] = [];
 const NO_CROSSES: EmaCross[] = [];
 const NO_INVALIDATION: InvalidationLine[] = [];
 const NO_SUGGESTIONS: ChartSuggestion[] = [];
+const NO_RUNS: ChartLongRun[] = [];
 const NO_BLOCKS: MarketStateBlock[] = []; // 토글 OFF일 때 넘기는 빈 배열(참조 고정 - 불필요한 재렌더 방지)
 
 // 1W에서 기간 바 오른쪽에 보이는 안내
@@ -101,6 +103,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
   const [showDivergence, setShowDivergence] = useState(false);
   const [showPatterns, setShowPatterns] = useStoredSwitch("ccx.showPatterns", true);
   const [showSuggestions, setShowSuggestions] = useStoredSwitch("ccx.showZoneSuggestions", true);
+  const [showLongRuns, setShowLongRuns] = useStoredSwitch("ccx.showLongRuns", true);
   // 저장/지우기를 눌렀지만 새 데이터가 아직 안 온 제안. 지운 것은 바로 감추고, 저장한 것은 새 존이 올 때까지 두되 다시 못 누르게 한다.
   const [answered, setAnswered] = useState<Record<string, "save" | "dismiss">>({});
   const [showRapidDrop, setShowRapidDrop] = useState(false);
@@ -297,6 +300,13 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
         .map((zone) => ({ ...zone, saving: answered[suggestionKey(zone)] === "save" }))
       : NO_SUGGESTIONS),
     [suggestions, showSuggestions, answered],
+  );
+
+  const runs = timeframe === "1D" ? data?.long_runs : null;   // 서버에서 껐거나 주봉이면 없다
+  const candles = data?.candles;
+  const longRuns = useMemo(
+    () => (showLongRuns && runs && candles ? chartLongRuns(runs, candles) : NO_RUNS),
+    [runs, candles, showLongRuns],
   );
 
   const selectedCandle = useMemo(
@@ -497,6 +507,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
               emaCrosses,
               retestZones,
               invalidationLines: (selectedDate && data.invalidation_lines_by_date?.[selectedDate]) || NO_INVALIDATION,   // 주봉 응답에는 없다
+              longRuns,
               structureOverlay: displayed && selectedDate ? { asOf: selectedDate, item: displayed } : null,
               showStructureNeckline: showNeckline,
               drawMode,
@@ -528,6 +539,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
               <>
                 <PatternSwitch label="패턴" on={showPatterns} onChange={setShowPatterns} />
                 {suggestions && <PatternSwitch label="제안 존" on={showSuggestions} onChange={setShowSuggestions} />}
+                {runs && <PatternSwitch label="진행선" on={showLongRuns} onChange={setShowLongRuns} />}
               </>
             )}
           />

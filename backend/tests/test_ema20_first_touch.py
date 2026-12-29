@@ -161,7 +161,7 @@ def test_two_switches_are_independent(monkeypatch, frozen_response, breakout_hol
     monkeypatch.setattr(feature_flags, "ENABLE_FLOOR_CANDLE", False)      # 바닥 도지(참고 4개)는 따로 센다(test_floor_candle.py)
     response = golden_support.daily_response()
     assert counts(response) == expected and bool(shown(response)) is first_touch
-    assert all(response[key] == frozen_response[key] for key in response if key != "signals")
+    assert all(response[key] == frozen_response[key] for key in response if key not in ("signals", "long_runs"))   # 롱 진행선은 신호 개수로 만든다
 
 
 # --- 미래 참조 없음
