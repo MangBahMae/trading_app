@@ -7,14 +7,14 @@ import { createTimeAxis, makeBarIndex } from "./timeAxis";
 const DAYS = Array.from({ length: 10 }, (_, i) => `2026-11-${String(i + 11).padStart(2, "0")}`);   // 11/11 ~ 11/20
 // 몸통 가운데 = 100 + i (y = 200 - 가격), 고가 120, 저가 80
 const BARS = DAYS.map((time, i) => ({ time, open: 95 + i, close: 105 + i, high: 120, low: 80, volume: 1 }));
-const run = (more: Partial<ChartLongRun>): ChartLongRun => ({ start: DAYS[1], sells: [], end: DAYS[4], status: "done", ...more });
+const run = (more: Partial<ChartLongRun>): ChartLongRun => ({ start: DAYS[1], sells: [], end: DAYS[4], status: "open", ...more });
 
 function draw(runs: ChartLongRun[], { spacing = 10, bars = BARS } = {}) {
   const strokes: { width: number; color: string; points: number[][] }[] = [];
   const dots: number[][] = [], texts: [string, number, number][] = [];
   let points: number[][] = [];
   const ctx = {
-    strokeStyle: "", fillStyle: "", lineWidth: 0, font: "", save: vi.fn(), restore: vi.fn(), fillRect: vi.fn(), fill: vi.fn(),
+    strokeStyle: "", fillStyle: "", lineWidth: 0, font: "", save: vi.fn(), restore: vi.fn(), fillRect: vi.fn(), strokeRect: vi.fn(), fill: vi.fn(),
     beginPath: () => { points = []; },
     moveTo: (x: number, y: number) => { points.push([x, y]); },
     lineTo: (x: number, y: number) => { points.push([x, y]); },
@@ -55,28 +55,29 @@ describe("롱 진행선", () => {
   });
 
   it("캔들 간격이 5px보다 좁으면 숫자만 숨긴다", () => {
-    const runs = [run({ sells: [DAYS[2]], status: "stopped" })];
+    const runs = [run({ sells: [DAYS[2]] })];
     expect(draw(runs, { spacing: 5 }).texts).toHaveLength(1);
     const dense = draw(runs, { spacing: 4.9 });
     expect(dense.texts).toEqual([]);
-    expect([dense.dots.length, dense.strokes.length]).toEqual([1, 3]);   // 선 둘과 ✕
+    expect([dense.dots.length, dense.strokes.length]).toEqual([1, 2]);
   });
 
-  it("손절로 끝난 날에만 ✕를 찍는다", () => {
-    expect(draw([run({ status: "stopped" })]).strokes.at(-1)).toEqual(
-      { width: 2, color: THEME.longRun.stop, points: [[35, 91], [45, 101], [35, 101], [45, 91]] });
-    expect(draw([run({})]).strokes).toHaveLength(1);
-  });
-
-  it("진행 중이면 마지막 캔들 오른쪽에 글자를 쓴다", () => {
-    const { texts } = draw([run({ start: DAYS[8], end: DAYS[9], status: "open", label: "롱 진행 중" })]);
+  it("마지막 캔들 오른쪽에 글자를 쓴다", () => {
+    const { texts, strokes } = draw([run({ start: DAYS[8], end: DAYS[9], label: "롱 진행 중" })]);
     expect(texts).toEqual([["롱 진행 중", 104, 91]]);
+    expect(strokes).toHaveLength(1);
+  });
+
+  it("글자를 안쪽으로 옮기면 마지막 캔들과 세로선으로 잇는다", () => {
+    const { strokes, texts } = draw([run({ start: DAYS[9], end: DAYS[9], label: "글".repeat(35) })]);
+    const top = texts[0][2] - 10;
+    expect(strokes).toEqual([{ width: 1, color: THEME.longRun.line, points: [[90, 91], [90, top > 91 ? top : top + 20]] }]);
   });
 
   it("글자를 안쪽으로 옮길 때 판 날의 숫자도 가리지 않는다", () => {
     const label = "글".repeat(35);   // 420px + 여백 - 오른쪽에 자리가 없다
     const lower = BARS.map((bar) => ({ ...bar, open: 85, close: 95, high: 95 }));
-    const [number, text] = draw([run({ start: DAYS[6], sells: [DAYS[8]], end: DAYS[9], status: "open", label })], { bars: lower }).texts;
+    const [number, text] = draw([run({ start: DAYS[6], sells: [DAYS[8]], end: DAYS[9], label })], { bars: lower }).texts;
     expect(number).toEqual(["1", 80, 96]);               // 위 끝이 y 90
     expect(text[2] + 10).toBe(82);                       // 글자 상자(높이 20)의 아래 끝. 숫자를 안 보면 97이라 겹친다
   });

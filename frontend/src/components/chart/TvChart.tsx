@@ -22,6 +22,7 @@ import { CrossNoticePrimitive } from "./CrossNoticePrimitive";
 import { InvalidationPrimitive } from "./InvalidationPrimitive";
 import { RetestZonePrimitive } from "./RetestZonePrimitive";
 import { LongRunPrimitive } from "./LongRunPrimitive";
+import { PastRunPrimitive } from "./PastRunPrimitive";
 import type { ChartLongRun } from "./longRun";
 import { StructurePrimitive } from "./StructurePrimitive";
 import { currentStructure, focusStructure, STRUCTURE_NAMES, STRUCTURE_STAGES, type StructureSnapshot } from "./structureOverlay";
@@ -37,7 +38,7 @@ import {
   zoneIsDegenerate, zoneRectPixels, type TrendHandle, type ZoneCorner, type ZoneGeom,
 } from "./chartLogic";
 import {
-  formatPrice, initialRange, INITIAL_VISIBLE_BARS, minBarSpacing, paneLayout, PRICE_MIN_MOVE, rightOffsetBars, RSI_MARGINS, showsInitialRange,
+  formatPrice, formatTimeTick, initialRange, INITIAL_VISIBLE_BARS, minBarSpacing, paneLayout, PRICE_MIN_MOVE, rightOffsetBars, RSI_MARGINS, showsInitialRange,
 } from "./chartView";
 import { createTimeAxis, makeBarIndex, type BarIndex, type TimeAxis } from "./timeAxis";
 
@@ -68,6 +69,8 @@ const TOOLBAR_WIDTH_PX = 40;
 const TOOLBAR_HEIGHT_PX = 34;
 const SUGGESTION_BAR_WIDTH_PX = 132;
 const SUGGESTION_BUTTON_HEIGHT_PX = 40;
+const WATERMARK_FONT_PX = 48;
+const CANVAS_FONT_WEIGHTS = [400, 600];
 const CANVAS_FONT_SAMPLE = "0123456789 BTC·년월일요 롱진행중남은거래량만봉";   // 차트 안에 쓰는 글자들
 const NO_SUGGESTIONS: ChartSuggestion[] = [];
 const NO_RUNS: ChartLongRun[] = [];
@@ -147,7 +150,7 @@ interface TvChartProps {
   emaCrosses: EmaCross[];   // 고른 날짜(selectedDate)의 골든/데드크로스 - 예고만 필요 종가에 짧은 점선으로 그린다
   retestZones: RetestZone[];   // 고른 날짜의 재방문 신호가 가리키는 급락 저점/직전 고점 구간 - 회색 띠
   invalidationLines: InvalidationLine[];   // 고른 날짜의 신호에 붙은 무효선 - 노란 점선, 무효된 날에 ✕
-  longRuns?: ChartLongRun[];   // 롱 진행선 - 분홍 선. 빈 배열이면 아무것도 안 그린다(버튼 꺼짐, 주봉)
+  longRuns?: ChartLongRun[];   // 롱 진행선 - 진행 중인 것은 캔들 위 분홍 선, 끝난 것은 거래량 위 띠. 빈 배열이면 아무것도 안 그린다
   structureOverlay?: StructureSnapshot | null;
   showStructureNeckline?: boolean;
   drawMode: DrawMode;
@@ -232,6 +235,7 @@ export default function TvChart({
   const retestZoneRef = useRef<RetestZonePrimitive | null>(null);
   const invalidationRef = useRef<InvalidationPrimitive | null>(null);
   const longRunRef = useRef<LongRunPrimitive | null>(null);
+  const pastRunRef = useRef<PastRunPrimitive | null>(null);
   const barIndexRef = useRef<BarIndex>(makeBarIndex([]));
   const readOnlyRef = useRef(readOnly);
   readOnlyRef.current = readOnly;
@@ -315,7 +319,7 @@ export default function TvChart({
       layout: { textColor: THEME.text, background: { color: THEME.background } },
       grid: { vertLines: { color: THEME.grid }, horzLines: { color: THEME.grid } },
       rightPriceScale: { borderColor: THEME.border },
-      timeScale: { borderColor: THEME.border, tickMarkFormatter: () => "" },
+      timeScale: { borderColor: THEME.border, tickMarkFormatter: formatTimeTick },
       localization: { timeFormatter: formatDateWithWeekday },
       crosshair: {
         mode: CrosshairMode.Normal,
@@ -328,8 +332,14 @@ export default function TvChart({
     chartRef.current = chart;
 
     // 캔버스 글자는 글꼴을 받은 뒤에 바꾼다 - 받기 전에 그리면 다른 글꼴로 잰 너비가 남는다.
-    void document.fonts?.load(`12px ${CHART_FONT}`, CANVAS_FONT_SAMPLE).then(() => {
-      if (chartRef.current === chart) chart.applyOptions({ layout: { fontFamily: CHART_FONT } });
+    void Promise.all(CANVAS_FONT_WEIGHTS.map((weight) => document.fonts?.load(`${weight} 12px ${CHART_FONT}`, CANVAS_FONT_SAMPLE))).then(() => {
+      if (chartRef.current !== chart) return;
+      chart.applyOptions({ layout: { fontFamily: CHART_FONT }, watermark: { fontFamily: CHART_FONT } });
+      // 글꼴이 바뀌면 가격축 너비도 바뀐다 - 다음 화면에서 처음 범위를 다시 맞춘다
+      requestAnimationFrame(() => {
+        const barCount = barIndexRef.current.dates.length;
+        if (chartRef.current === chart && showsInitialRange(chart.timeScale().getVisibleLogicalRange(), barCount)) showInitialRange(chart, barCount);
+      });
     }, () => {});
 
     const candleSeries = chart.addCandlestickSeries({
@@ -342,13 +352,13 @@ export default function TvChart({
 
     const volumeSeries = chart.addHistogramSeries({
       priceFormat: { type: "volume" },
-      priceScaleId: "volume",
+      priceScaleId: "volume", lastValueVisible: false, priceLineVisible: false,
     });
     volumeSeriesRef.current = volumeSeries;
 
     const rsiSeriesApi = chart.addLineSeries({
       color: THEME.rsi, lineWidth: 1, priceScaleId: "rsi", visible: false,
-      crosshairMarkerVisible: false, lastValueVisible: false, priceLineVisible: false, title: "RSI",
+      crosshairMarkerVisible: false, lastValueVisible: false, priceLineVisible: false,
     });
     rsiSeriesRef.current = rsiSeriesApi;
     chart.priceScale("rsi").applyOptions({ scaleMargins: RSI_MARGINS });
@@ -376,6 +386,9 @@ export default function TvChart({
     const longRun = new LongRunPrimitive();
     candleSeries.attachPrimitive(longRun);
     longRunRef.current = longRun;
+    const pastRun = new PastRunPrimitive();
+    candleSeries.attachPrimitive(pastRun);
+    pastRunRef.current = pastRun;
 
     // 더블바텀/더블탑 선 - 위와 같은 방식.
     const doublePattern = new DoublePatternPrimitive();
@@ -872,6 +885,7 @@ export default function TvChart({
       retestZoneRef.current = null;
       invalidationRef.current = null;
       longRunRef.current = null;
+      pastRunRef.current = null;
       chart.remove();
       chartRef.current = null;
       // 지워진 차트에 속한 시리즈 참조가 남으면 StrictMode 재마운트 때 새 차트에
@@ -925,7 +939,11 @@ export default function TvChart({
     crossNoticeRef.current?.setData(selectedDate, emaCrosses, axis);
     retestZoneRef.current?.setData(selectedDate, retestZones, axis);
     invalidationRef.current?.setData(selectedDate, invalidationLines, axis);
-    longRunRef.current?.setData(longRuns, bars, axis);
+    const pastRuns = longRuns.filter((run) => run.status !== "open");
+    pastRunRef.current?.setData(pastRuns, bars, axis, layout.band);
+    // 진행 중 글자는 거래량을 덮지 않게, 지난 기록 띠를 켰으면 띠도 덮지 않게 그 위에 둔다
+    longRunRef.current?.setData(longRuns.filter((run) => run.status === "open"), bars, axis,
+      pastRuns.length > 0 ? 1 - layout.price.bottom : layout.volume.top);
 
     if (bars.length > 0) {
       firstBarTimeRef.current = bars[0].time;
@@ -1019,8 +1037,7 @@ export default function TvChart({
         const cfg = emaSeries[key];
         emaSeriesMapRef.current[key] = chart.addLineSeries({
           color: cfg.color, lineWidth: 1, lineStyle: cfg.dashed ? LineStyle.Dashed : LineStyle.Solid,
-          visible: false, crosshairMarkerVisible: false, lastValueVisible: false, priceLineVisible: false,
-          title: key,
+          visible: false, crosshairMarkerVisible: false, lastValueVisible: false, priceLineVisible: false,   // 이름과 값은 범례에
         });
       }
     });
@@ -1110,7 +1127,7 @@ export default function TvChart({
       showInitialRange(chart, bars.length);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bars, selectedDate, emaSeries, rsiSeries, divergenceMarkers, divMarkerColors, marketStateBlocks, doublePatternLines, emaCrosses, retestZones, invalidationLines, longRuns, drawMode, readOnly, barStepDays, lines, selectedLineId, zoneSuggestions, selection?.suggestion]);
+  }, [bars, selectedDate, emaSeries, rsiSeries, divergenceMarkers, divMarkerColors, marketStateBlocks, doublePatternLines, emaCrosses, retestZones, invalidationLines, longRuns, layout, drawMode, readOnly, barStepDays, lines, selectedLineId, zoneSuggestions, selection?.suggestion]);
 
   // 선택 사건/넥라인만 바꾸면 캔들·수동 도형은 그대로 두고 이 프리미티브만 교체한다.
   useEffect(() => {
@@ -1120,6 +1137,13 @@ export default function TvChart({
     series.attachPrimitive(overlay);
     return () => { if (chartRef.current) series.detachPrimitive(overlay); };
   }, [item, selectedDate, firstBar, showStructureNeckline, bars, layout]);
+
+  // 가운데 뒤에 까는 흐린 글자
+  useEffect(() => {
+    chartRef.current?.applyOptions({ watermark: {
+      visible: true, text: `BTC · ${barStepDays === 7 ? "1W" : "1D"}`, color: THEME.watermark, fontSize: WATERMARK_FONT_PX, fontStyle: "600",
+    } });
+  }, [barStepDays]);
 
   // 캔들/거래량의 세로 자리 - RSI가 꺼져 있으면 RSI 자리까지 채운다.
   useEffect(() => {

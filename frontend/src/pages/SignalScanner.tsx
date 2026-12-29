@@ -460,7 +460,9 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
       {topBar(<IndicatorMenu groups={[indicatorItems, dailyItems, experimentItems]}>{marketStateControls}</IndicatorMenu>)}
       {failure && <div role="alert" className={styles.msError}>{failure.timeframe} 조회 실패 · 마지막으로 받은 {timeframe} 차트 표시 중 ({data.date_range.max}) · {failure.message}</div>}
       <div className={styles.body}>
-        <ToolRail mode={drawMode} onChange={setDrawMode} drawingEnabled={timeframe === "1D"} />
+        <ToolRail mode={drawMode} onChange={setDrawMode} drawingEnabled={timeframe === "1D"}>
+          <LineManager lines={data.manual_lines} onDelete={handleDeleteLine} readOnly={timeframe === "1W"} />
+        </ToolRail>
         <div className={styles.chartColumn}>
           <ChartArea
             dockLegend={overlayControls}
@@ -541,7 +543,6 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
                 ? <RapidDropPanel data={rapidDrop.data} loading={rapidDrop.loading} error={rapidDrop.error} /> : null}
             </DailySignalPanel>
           )}
-          <LineManager lines={data.manual_lines} onDelete={handleDeleteLine} readOnly={timeframe === "1W"} />
         </aside>
       </div>
     </div>

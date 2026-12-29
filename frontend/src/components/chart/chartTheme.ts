@@ -10,6 +10,7 @@ export const THEME = {
   text: INK,
   grid: "#e4dfd0",
   border: INK,
+  watermark: "#ebe6d8",
   crosshair: MUTED,
 
   up: UP,

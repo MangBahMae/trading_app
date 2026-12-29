@@ -309,7 +309,9 @@ describe("1D / 1W 전환 (주봉)", () => {
     expect(names()).toEqual(["EMA9", "EMA20", "EMA50", "EMA200", "RSI"]);
     expect(patterns()).toBe(0);
     expect(screen.getByText(/주봉: 선\/존은 1D에서 그린 것을 표시만/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "삭제" })).not.toBeInTheDocument();           // 그은 선 관리에 삭제 버튼 없음
+    await user.click(screen.getByRole("button", { name: "그은 선 관리" }));
+    expect(screen.getByRole("group", { name: "그은 선 목록" })).toHaveTextContent(/편집은 1D에서/);
+    expect(screen.queryByRole("button", { name: "삭제" })).not.toBeInTheDocument();           // 1W에서는 삭제할 수 없다
 
     await user.click(screen.getByRole("radio", { name: "1D" }));
     expect(screen.getByText("BTCUSDT · 1D")).toBeInTheDocument();

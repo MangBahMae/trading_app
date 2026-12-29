@@ -73,6 +73,12 @@ describe("ToolRail", () => {
     }
   });
 
+  it("캔들 선택 / 추세선, 수평선, 존 / 그은 선 관리 순서다", () => {
+    render(<ToolRail mode="select" onChange={() => {}}><button type="button">그은 선 관리</button></ToolRail>);
+    expect([...document.querySelectorAll("button")].map((el) => el.getAttribute("data-tip")?.split(" · ")[0] ?? el.textContent))
+      .toEqual(["캔들 선택", "추세선", "수평선", "존", "그은 선 관리"]);
+  });
+
   it("툴팁 문구에 이름과 클릭 횟수가 있다", () => {
     render(<ToolRail mode="select" onChange={() => {}} />);
     expect(screen.getByRole("radio", { name: /수평선/ })).toHaveAttribute("data-tip", "수평선 · 클릭 1번");
@@ -195,19 +201,37 @@ describe("ToolRail drawingEnabled=false (1W)", () => {
   });
 });
 
-describe("LineManager readOnly (1W)", () => {
+describe("LineManager (그은 선 관리)", () => {
   const lines: ManualLine[] = [
     { id: 1, symbol: "BTCUSDT", interval: "1d", line_type: "horizontal", time1: null, price1: 60000, time2: null, price2: null, created_at: "x", label: "수평선 60,000" },
   ];
-  it("읽기 전용이면 목록만 보이고 삭제 버튼이 없다, 아니면 삭제 버튼이 있다", async () => {
+  const list = () => screen.queryByRole("group", { name: "그은 선 목록" });
+
+  it("누르면 옆에 목록이 열리고, 삭제할 수 있고, 바깥을 누르거나 Esc면 닫힌다", async () => {
+    const user = userEvent.setup();
     const onDelete = vi.fn();
-    const { rerender } = render(<LineManager lines={lines} onDelete={onDelete} />);
-    expect(screen.getByText(/그은 선 관리 \(1개\)/)).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "삭제" }));
+    render(<><LineManager lines={lines} onDelete={onDelete} /><p>차트</p></>);
+    const button = screen.getByRole("button", { name: "그은 선 관리" });
+    expect(list()).toBeNull();
+    await user.click(button);
+    expect(list()).toHaveTextContent("그은 선 관리 (1개)");
+    await user.click(screen.getByRole("button", { name: "삭제" }));
     expect(onDelete).toHaveBeenCalledWith(1);
-    rerender(<LineManager lines={lines} onDelete={onDelete} readOnly />);
+    expect(list()).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(list()).toBeNull();
+    await user.click(button);
+    await user.click(screen.getByText("차트"));
+    expect(list()).toBeNull();
+  });
+
+  it("읽기 전용(1W)이면 목록만 보이고 삭제 버튼이 없다. 하나도 없으면 없다고 쓴다", async () => {
+    const { rerender } = render(<LineManager lines={lines} onDelete={vi.fn()} readOnly />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "그은 선 관리" }));
     expect(screen.getByText(/편집은 1D에서/)).toBeInTheDocument();
     expect(screen.getByText("수평선 60,000")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "삭제" })).not.toBeInTheDocument();
+    rerender(<LineManager lines={[]} onDelete={vi.fn()} />);
+    expect(screen.getByText("아직 그은 선이 없습니다.")).toBeInTheDocument();
   });
 });

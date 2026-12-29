@@ -1,36 +1,39 @@
 // 차트의 세로 배치(캔들/거래량/RSI 자리), 가격 눈금 글자, 처음 보이는 범위의 계산. 차트 객체 없이 테스트한다.
+import { TickMarkType, type BusinessDay } from "lightweight-charts";
 import { VOLUME_TOP_WITH_ANNOTATIONS } from "./StructurePrimitive";
 
 export interface ScaleMargins { top: number; bottom: number }
 
 // RSI가 켜져 있을 때: 위에서부터 캔들 / 거래량 / RSI
-const PRICE_WITH_RSI: ScaleMargins = { top: 0.05, bottom: 0.45 };
+const PRICE_WITH_RSI: ScaleMargins = { top: 0.05, bottom: 0.51 };
 const VOLUME_WITH_RSI: ScaleMargins = { top: 0.55, bottom: 0.25 };
 export const RSI_MARGINS: ScaleMargins = { top: 0.78, bottom: 0.02 };
 
 // RSI가 꺼져 있을 때: 캔들이 거래량 바로 위까지, 거래량은 맨 아래 20%
 const VOLUME_HEIGHT_RATIO = 0.2;
-const PRICE_VOLUME_GAP = 0.03;
+const PRICE_VOLUME_GAP = 0.06;   // 캔들과 거래량 사이. 가운데에 지난 롱 진행 기록 띠가 들어간다(꺼 두어도 자리는 그대로)
 const PRICE_TOP_WITHOUT_RSI = 0.08;   // PC에서 차트 위에 겹치는 범례 두 줄 자리
 
 // hasCurves: 구조 주석이 있으면 저가 밑에 곡선을 그릴 틈을 둔다(RSI가 꺼져 있으면 이미 틈이 있다)
-export function paneLayout(rsiVisible: boolean, hasCurves = false): { price: ScaleMargins; volume: ScaleMargins } {
-  if (!rsiVisible) {
-    return {
-      price: { top: PRICE_TOP_WITHOUT_RSI, bottom: VOLUME_HEIGHT_RATIO + PRICE_VOLUME_GAP },
-      volume: { top: 1 - VOLUME_HEIGHT_RATIO, bottom: 0 },
-    };
-  }
-  return {
-    price: PRICE_WITH_RSI,
-    volume: hasCurves ? { ...VOLUME_WITH_RSI, top: VOLUME_TOP_WITH_ANNOTATIONS } : VOLUME_WITH_RSI,
-  };
+// band: 지난 롱 진행 기록 띠의 가운데 높이(차트 높이에 대한 비율) - 거래량 바로 위
+export function paneLayout(rsiVisible: boolean, hasCurves = false): { price: ScaleMargins; volume: ScaleMargins; band: number } {
+  const price = rsiVisible ? PRICE_WITH_RSI : { top: PRICE_TOP_WITHOUT_RSI, bottom: VOLUME_HEIGHT_RATIO + PRICE_VOLUME_GAP };
+  const volume = !rsiVisible ? { top: 1 - VOLUME_HEIGHT_RATIO, bottom: 0 }
+    : hasCurves ? { ...VOLUME_WITH_RSI, top: VOLUME_TOP_WITH_ANNOTATIONS } : VOLUME_WITH_RSI;
+  return { price, volume, band: volume.top - PRICE_VOLUME_GAP / 2 };
 }
 
-// 가격은 0보다 작을 수 없으므로 캔들 아래 여백에 걸리는 음수 눈금은 비워 둔다.
-export const PRICE_MIN_MOVE = 0.01;
+// 소수점 없이 쉼표를 넣는다. 가격은 0보다 작을 수 없으므로 캔들 아래 여백에 걸리는 음수 눈금은 비워 둔다.
+export const PRICE_MIN_MOVE = 1;
 export function formatPrice(price: number): string {
-  return price <= -PRICE_MIN_MOVE / 2 ? "" : Math.max(price, 0).toFixed(2);
+  return price <= -PRICE_MIN_MOVE / 2 ? "" : Math.round(Math.max(price, 0)).toLocaleString("en-US");
+}
+
+// 시간축 글자: 달이 바뀌는 자리에 "11월", 해가 바뀌는 자리에 "2026년". 날짜(일) 눈금은 비워 둔다 - 날짜는 십자선이 알려준다.
+export function formatTimeTick(time: unknown, type: TickMarkType): string {
+  const [year, month] = typeof time === "string" ? time.split("-").map(Number)
+    : [(time as BusinessDay).year, (time as BusinessDay).month];
+  return type === TickMarkType.Year ? `${year}년` : type === TickMarkType.Month ? `${month}월` : "";
 }
 
 // 데이터는 항상 전부 넣고, 처음에는 마지막 이만큼만 보여준다. 끌거나 축소하면 더 앞이 보인다.
