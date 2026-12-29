@@ -37,7 +37,7 @@ beforeEach(() => localStorage.clear());
 it("패턴을 꺼도 버튼의 숫자와 근거는 남는다. 다른 날짜와 주봉에는 없다", async () => {
   const user = userEvent.setup();
   render(<SignalScanner nav={<span>테스트</span>} />);
-  await screen.findByText(/데이터 범위:/);
+  await screen.findByTitle(/데이터 범위:/);
   const labels = () => screen.getAllByRole("button", { name: /^(롱|숏)/ }).map((b) => b.textContent);
   const chart = () => screen.getByTestId("chart-patterns").textContent;
 

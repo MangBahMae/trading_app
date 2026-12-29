@@ -28,10 +28,10 @@ vi.mock("../components/chart/TvChart", () => ({
   ),
 }));
 
-// 데이터는 매일 늘어나므로 "최신 날짜"를 테스트에 박아두지 않고, 화면 캡션의 데이터 범위 끝 날짜를 읽는다.
+// 데이터는 매일 늘어나므로 "최신 날짜"를 테스트에 박아두지 않고, 새로고침 버튼 설명의 데이터 범위 끝 날짜를 읽는다.
 async function waitForLatestDate(): Promise<string> {
-  const caption = await screen.findByText(/데이터 범위:/, {}, { timeout: 10000 });
-  const last = /~\s*(\d{4}-\d{2}-\d{2})/.exec(caption.textContent ?? "")?.[1];
+  const caption = await screen.findByTitle(/데이터 범위:/, {}, { timeout: 10000 });
+  const last = /~\s*(\d{4}-\d{2}-\d{2})/.exec(caption.title)?.[1];
   expect(last).toBeTruthy();
   // 최신 날짜가 우측 패널(과 차트 범례)에 기본 선택돼 표시된다
   await screen.findAllByText(last as string, {}, { timeout: 10000 });
@@ -105,13 +105,13 @@ describe("신호 스캐너 화면", () => {
     expect(screen.queryByText(/시작점과 끝점, 두 번 클릭하세요/)).not.toBeInTheDocument();
   });
 
-  it("사이드 네비게이션으로 포지션 사이징 화면과 전환된다", async () => {
+  it("사이드 네비게이션으로 포지션 계산기 화면과 전환된다", async () => {
     const user = userEvent.setup();
     render(<App />);
     await waitForLatestDate();
 
-    await user.click(screen.getByRole("button", { name: "포지션 사이징" }));
-    expect(screen.getByText("포지션 사이징 계산기")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "포지션 계산기" }));
+    expect(screen.getByRole("heading", { name: "포지션 계산기" })).toBeInTheDocument();
 
     // 신호 스캐너로 되돌아오면 SignalScanner가 재마운트되며 /api/dashboard를
     // 다시 호출한다(현재 구현은 화면 상태를 유지하지 않음) - 로드가 끝날 때까지 대기.
@@ -281,7 +281,7 @@ describe("1D / 1W 전환 (주봉)", () => {
     await user.click(screen.getByRole("radio", { name: "1W" }));
     await waitFor(() => expect(screen.getByText("BTCUSDT · 1W")).toBeInTheDocument(), { timeout: 10000 });
     expect(screen.getByRole("radio", { name: "1W" })).toBeChecked();
-    expect(screen.getByText(/데이터 범위: 2022-01-03/)).toBeInTheDocument();         // 주봉은 2022-01-03(월요일)부터
+    expect(screen.getByTitle(/데이터 범위: 2022-01-03/)).toBeInTheDocument();         // 주봉은 2022-01-03(월요일)부터
     expect(chart()).toHaveAttribute("data-read-only", "true");                         // 선/존은 표시만
     expect(chart()).toHaveAttribute("data-step-days", "7");                            // 한 칸 = 7일
     expect(Number(chart().getAttribute("data-bars"))).toBeLessThan(dailyBars / 3);     // 같은 기간이라도 주봉은 캔들이 훨씬 적다
@@ -311,7 +311,7 @@ describe("1D / 1W 전환 (주봉)", () => {
     const dailyLast = await waitForLatestDate();
     await user.click(screen.getByRole("radio", { name: "1W" }));
     await waitFor(() => expect(screen.getByText("BTCUSDT · 1W")).toBeInTheDocument(), { timeout: 10000 });
-    const caption = screen.getByText(/데이터 범위:/).textContent ?? "";
+    const caption = screen.getByTitle(/데이터 범위:/).title;
     const weeklyLast = /~\s*(\d{4}-\d{2}-\d{2})/.exec(caption)?.[1] as string;
     expect(weeklyLast <= dailyLast).toBe(true);
     expect(screen.queryByTestId("daily-signal-panel")).not.toBeInTheDocument();       // 주봉은 옛 패널(통합/롱/숏 탭) 그대로

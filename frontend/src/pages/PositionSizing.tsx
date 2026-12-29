@@ -77,7 +77,7 @@ export default function PositionSizing() {
 
   return (
     <div className={styles.page}>
-      <h1>포지션 사이징 계산기</h1>
+      <h1>포지션 계산기</h1>
 
       <div className={styles.rateBar}>
         {rateSource === "loading" && <span>환율 조회 중...</span>}

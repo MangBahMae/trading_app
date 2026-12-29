@@ -33,7 +33,7 @@ beforeEach(() => {
 
 async function show() {
   const view = render(<SignalScanner nav={<span>테스트</span>} />);
-  await screen.findByText(/데이터 범위:/);
+  await screen.findByTitle(/데이터 범위:/);
   return view;
 }
 const toggle = (name: string) => screen.queryByRole("switch", { name });

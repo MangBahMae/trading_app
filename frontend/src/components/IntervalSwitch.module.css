@@ -1,28 +1,33 @@
 .group {
   display: inline-flex;
   gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
+  padding: 0 10px;
+  border-left: 1px solid var(--hairline-color);
 }
 
 .button,
 .buttonActive {
-  padding: 2px 9px;
-  font-size: 0.74rem;
+  height: 30px;
+  padding: 0 11px;
+  font-size: 0.9rem;
   border: none;
   border-radius: 4px;
   background: transparent;
-  color: var(--muted-color);
+  color: var(--text-color);
   cursor: pointer;
 }
 
 .button:hover {
-  color: var(--text-color);
+  background: var(--disabled-bg);
 }
 
 .buttonActive {
-  color: var(--text-color);
   background: var(--selected-bg);
   font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .group {
+    padding: 0 0 0 6px;
+  }
 }

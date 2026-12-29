@@ -11,20 +11,8 @@
 }
 
 .symbol {
-  font-size: 0.9rem;
+  font-size: 1rem;
   font-weight: 600;
-}
-
-.caption {
-  font-size: 0.72rem;
-  color: var(--muted-color);
-}
-
-/* 폰: 상단 바 글자가 겹치지 않게 데이터 범위를 숨긴다 */
-@media (max-width: 480px) {
-  .dateRange {
-    display: none;
-  }
 }
 
 .refresh {
@@ -34,16 +22,14 @@
   width: 28px;
   height: 28px;
   padding: 0;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border: none;
+  border-radius: 4px;
   background: transparent;
-  color: var(--muted-color);
   cursor: pointer;
 }
 
 .refresh:hover:not(:disabled) {
-  color: var(--text-color);
-  border-color: var(--accent-color);
+  background: var(--disabled-bg);
 }
 
 .spin {

@@ -7,7 +7,7 @@
 // (uvicorn app.main:app --port 8000).
 //
 // 2단계(신호 스캐너) 도입 후 App의 기본 화면이 "신호 스캐너"로 바뀌어서,
-// 포지션 사이징 화면을 보려면 먼저 네비게이션 클릭이 필요하다. 또한 기본
+// 포지션 계산기 화면을 보려면 먼저 네비게이션 클릭이 필요하다. 또한 기본
 // 화면인 SignalScanner가 실제 TvChart(lightweight-charts)를 마운트하면
 // jsdom엔 real canvas가 없어서 비동기 애니메이션 프레임에서 예외가 터지므로
 // (SignalScanner.test.tsx 상단 설명 참고) 여기서도 동일하게 mock 처리한다.
@@ -21,12 +21,12 @@ vi.mock("../components/chart/TvChart", () => ({
 }));
 
 async function goToPositionSizing(user: ReturnType<typeof userEvent.setup>) {
-  await waitFor(() => screen.getByRole("button", { name: "포지션 사이징" }), { timeout: 10000 });
-  await user.click(screen.getByRole("button", { name: "포지션 사이징" }));
-  await screen.findByText("포지션 사이징 계산기");
+  await waitFor(() => screen.getByRole("button", { name: "포지션 계산기" }), { timeout: 10000 });
+  await user.click(screen.getByRole("button", { name: "포지션 계산기" }));
+  await screen.findByRole("heading", { name: "포지션 계산기" });
 }
 
-describe("포지션 사이징 화면 - 실시간 반응성", () => {
+describe("포지션 계산기 화면 - 실시간 반응성", () => {
   it("잔고/진입가 입력 시 Enter 없이 즉시 원화 환산 캡션이 갱신된다 (클라이언트 사이드)", async () => {
     const user = userEvent.setup();
     render(<App />);

@@ -372,7 +372,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
       onClick={() => loadDashboard(true, timeframe)}
       disabled={loading}
       aria-label="데이터 새로고침"
-      title={loading ? "새로고침 중..." : "데이터 새로고침"}
+      title={`${loading ? "새로고침 중..." : "데이터 새로고침"}${data ? `\n데이터 범위: ${data.date_range.min} ~ ${data.date_range.max} (마감된 캔들까지만)` : ""}`}
     >
       <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7"
         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={loading ? styles.spin : undefined}>
@@ -386,13 +386,8 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
       actions={refreshButton}
       left={
         <>
-          <span className={styles.symbol}>BTCUSDT · {timeframe}</span>
+          <span className={styles.symbol}>BTC</span>
           <IntervalSwitch value={timeframe} onChange={switchTimeframe} />
-          {data && (
-            <span className={`${styles.caption} ${styles.dateRange}`} title="마지막으로 마감된 캔들까지만 반영">
-              데이터 범위: {data.date_range.min} ~ {data.date_range.max}
-            </span>
-          )}
         </>
       }
     />
@@ -489,6 +484,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
           <ChartArea
             dockLegend={overlayControls}
             candles={data.candles}
+            timeframe={timeframe}
             selectedDate={selectedDate}
             toggles={overlayControls ? legendToggles.filter((toggle) => !toggle.experimental) : legendToggles}
             legendExtra={overlayControls && experimentButtons

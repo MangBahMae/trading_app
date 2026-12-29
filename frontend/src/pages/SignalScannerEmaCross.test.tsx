@@ -34,7 +34,7 @@ vi.mock("../components/chart/TvChart", () => ({
 it("고른 날짜의 크로스만 패널과 차트에 나오고, 주봉에는 없다", async () => {
   const user = userEvent.setup();
   render(<SignalScanner nav={<span>테스트</span>} />);
-  await screen.findByText(/데이터 범위:/);
+  await screen.findByTitle(/데이터 범위:/);
   const chart = () => JSON.parse(screen.getByTestId("chart-crosses").textContent!);
   const texts = () => screen.queryAllByRole("listitem").map((n) => n.textContent).filter((t) => t?.includes("크로스"));
 

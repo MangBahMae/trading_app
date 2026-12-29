@@ -31,12 +31,12 @@ describe("pickLegendCandle", () => {
 
 describe("ChartLegend", () => {
   it("1줄에 시/고/저/종을 보여주고, 양봉/음봉으로 색 클래스가 갈린다", () => {
-    const { rerender } = render(<ChartLegend candle={candle("2026-03-10", 100, 120)} toggles={[]} />);
+    const { rerender } = render(<ChartLegend timeframe="1D" candle={candle("2026-03-10", 100, 120)} toggles={[]} />);
     const row = screen.getByTestId("chart-legend-ohlc");
     expect(row).toHaveTextContent("2026-03-10");
     expect(row).toHaveTextContent("시100고125저95종120");
     const closeUpClass = screen.getByText("120").className;   // 문자열로 먼저 잡아둔다(같은 DOM 노드가 재사용됨)
-    rerender(<ChartLegend candle={candle("2026-03-10", 120, 100)} toggles={[]} />);
+    rerender(<ChartLegend timeframe="1D" candle={candle("2026-03-10", 120, 100)} toggles={[]} />);
     expect(screen.getByText("100", { selector: "span[class*=down], span[class*=up]" }).className).not.toBe(closeUpClass);
   });
 
@@ -44,6 +44,7 @@ describe("ChartLegend", () => {
     const onToggle = vi.fn();
     render(
       <ChartLegend
+        timeframe="1D"
         candle={null}
         toggles={[
           { key: "a", label: "EMA9", color: "#fff", active: true, onToggle },
@@ -58,7 +59,7 @@ describe("ChartLegend", () => {
   });
 
   it("extra(횡보 음영 N/K 등)를 토글 줄 끝에 그린다", () => {
-    render(<ChartLegend candle={null} toggles={[]} extra={<span data-testid="extra">N K</span>} />);
+    render(<ChartLegend timeframe="1D" candle={null} toggles={[]} extra={<span data-testid="extra">N K</span>} />);
     expect(screen.getByTestId("extra")).toBeInTheDocument();
   });
 });
@@ -126,10 +127,22 @@ describe("AppTopBar / AppNav", () => {
     );
     expect(screen.getByText("BTCUSDT · 1D")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "데이터 새로고침" })).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "포지션 사이징" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "포지션 계산기" }));
     expect(onMenu).toHaveBeenCalledWith("position-sizing");
     await userEvent.setup().click(screen.getByRole("button", { name: "매매 기록" }));
     expect(onMenu).toHaveBeenCalledWith("trade-journal");
+    expect(screen.queryByRole("button", { name: "신호 스캐너" })).not.toBeInTheDocument();
+  });
+
+  it("다른 화면에서는 메뉴에 신호 스캐너도 있고, 로고를 누르면 신호 스캐너로 간다", async () => {
+    const onHome = vi.fn();
+    const onMenu = vi.fn();
+    render(<AppTopBar onHome={onHome} nav={<AppNav menu="trade-journal" onMenu={onMenu} />} />);
+    expect(screen.getByRole("button", { name: "매매 기록" })).toHaveAttribute("aria-current", "page");
+    await userEvent.setup().click(screen.getByRole("button", { name: "신호 스캐너" }));
+    expect(onMenu).toHaveBeenCalledWith("scanner");
+    await userEvent.setup().click(screen.getByRole("button", { name: "신호 스캐너로" }));
+    expect(onHome).toHaveBeenCalledTimes(1);
   });
 });
 

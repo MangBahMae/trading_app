@@ -48,7 +48,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 async function open() {
   const view = render(<SignalScanner nav={<span>테스트</span>} />);
-  await screen.findByText(/데이터 범위:/);
+  await screen.findByTitle(/데이터 범위:/);
   return view;
 }
 const shown = () => chart.zoneSuggestions.map(({ saving, ...zone }) => (saving ? { ...zone, saving } : zone));

@@ -43,7 +43,7 @@ describe("기존 신호 스캐너의 급락 대응 연결", () => {
 
   async function loaded() {
     render(<SignalScanner nav={<span>테스트</span>} />);
-    await screen.findByText(/데이터 범위:/);
+    await screen.findByTitle(/데이터 범위:/);
   }
 
   it("기본 OFF는 요청·실험 패널을 만들지 않고 켜면 선택일의 결과를 연결한다", async () => {
