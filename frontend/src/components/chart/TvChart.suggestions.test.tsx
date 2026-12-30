@@ -273,3 +273,11 @@ describe("손가락으로 끌기", () => {
     }
   });
 });
+
+it("차트 뒤 흐린 글자는 1D와 1W 모두 BTC만 쓴다", () => {
+  const { unmount } = mount({});
+  expect(fake.options.watermark).toMatchObject({ visible: true, text: "BTC" });
+  unmount();
+  mount({ barStepDays: 7 });
+  expect(fake.options.watermark).toMatchObject({ visible: true, text: "BTC" });
+});

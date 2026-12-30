@@ -69,6 +69,7 @@ const TOOLBAR_WIDTH_PX = 40;
 const TOOLBAR_HEIGHT_PX = 34;
 const SUGGESTION_BAR_WIDTH_PX = 132;
 const SUGGESTION_BUTTON_HEIGHT_PX = 40;
+const WATERMARK_TEXT = "BTC";   // 가운데 뒤에 까는 흐린 글자 (1D, 1W 같음)
 const WATERMARK_FONT_PX = 48;
 const CANVAS_FONT_WEIGHTS = [400, 600];
 const CANVAS_FONT_SAMPLE = "0123456789 BTC·년월일요 롱진행중남은거래량만봉";   // 차트 안에 쓰는 글자들
@@ -320,6 +321,7 @@ export default function TvChart({
       grid: { vertLines: { color: THEME.grid }, horzLines: { color: THEME.grid } },
       rightPriceScale: { borderColor: THEME.border },
       timeScale: { borderColor: THEME.border, tickMarkFormatter: formatTimeTick },
+      watermark: { visible: true, text: WATERMARK_TEXT, color: THEME.watermark, fontSize: WATERMARK_FONT_PX, fontStyle: "600" },
       localization: { timeFormatter: formatDateWithWeekday },
       crosshair: {
         mode: CrosshairMode.Normal,
@@ -1137,13 +1139,6 @@ export default function TvChart({
     series.attachPrimitive(overlay);
     return () => { if (chartRef.current) series.detachPrimitive(overlay); };
   }, [item, selectedDate, firstBar, showStructureNeckline, bars, layout]);
-
-  // 가운데 뒤에 까는 흐린 글자
-  useEffect(() => {
-    chartRef.current?.applyOptions({ watermark: {
-      visible: true, text: `BTC · ${barStepDays === 7 ? "1W" : "1D"}`, color: THEME.watermark, fontSize: WATERMARK_FONT_PX, fontStyle: "600",
-    } });
-  }, [barStepDays]);
 
   // 캔들/거래량의 세로 자리 - RSI가 꺼져 있으면 RSI 자리까지 채운다.
   useEffect(() => {
