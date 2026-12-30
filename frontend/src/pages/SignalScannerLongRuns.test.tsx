@@ -1,4 +1,4 @@
-// 롱 진행선: 진행 중인 것은 항상, 끝난 것은 "지난 롱 진행 기록"을 켰을 때만. 저장, 1W, 서버에서 끈 경우, 개수와 섞이지 않는 것을 합성 응답으로 검사한다.
+// 롱 진행선: 인디케이터 메뉴의 "롱 진행선"으로 지난 것과 진행 중인 것을 함께 켜고 끈다. 저장, 1W, 서버에서 끈 경우, 개수와 섞이지 않는 것을 합성 응답으로 검사한다.
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -38,23 +38,31 @@ async function show() {
   await screen.findByTitle(/데이터 범위:/);
   return view;
 }
-const PAST = "지난 롱 진행 기록";
+const NAME = "롱 진행선";
 
-it("처음에는 진행 중인 것만 보이고, 켠 것은 새로고침해도 유지된다. 진행 중인 것에만 글자가 붙고 개수는 그대로다", async () => {
-  const user = userEvent.setup();
-  const { unmount } = await show();
-  const label = "롱 진행 중 · 2일째 · +10.0% · 남은 2/3";
-  expect(runs.map((run) => run.label)).toEqual([label]);
+it("처음에는 켜져 있어 지난 것과 진행 중인 것이 모두 나온다. 글자는 진행 중인 것에만 붙고 롱/숏 개수는 그대로다", async () => {
+  await show();
+  expect(indicator(NAME)).toBeChecked();
+  expect(runs).toEqual([{ ...done, label: undefined }, { ...open, label: "롱 진행 중 · 2일째 · +10.0% · 남은 2/3" }]);
   expect(sideCounts()).toEqual(["롱 신호 0개", "숏 신호 0개"]);
-  expect(indicator(PAST)).not.toBeChecked();
-  await user.click(indicator(PAST));
-  expect(runs.map((run) => run.label)).toEqual([undefined, label]);
+});
+
+it("끄면 진행 중인 것까지 모두 사라지고, 켜고 끈 것은 새로고침해도 유지된다", async () => {
+  const user = userEvent.setup();
+  let { unmount } = await show();
+  await user.click(indicator(NAME));
+  expect(runs).toEqual([]);
+  expect(localStorage.getItem("ccx.showLongRuns")).toBe("off");
+  unmount();
+  ({ unmount } = await show());
+  expect(indicator(NAME)).not.toBeChecked();
+  expect(runs).toEqual([]);
+  await user.click(indicator(NAME));
+  expect(runs).toHaveLength(2);
   unmount();
   await show();
-  expect(indicator(PAST)).toBeChecked();
+  expect(indicator(NAME)).toBeChecked();
   expect(runs).toHaveLength(2);
-  await user.click(indicator(PAST));
-  expect(runs).toHaveLength(1);
 });
 
 it("1W와 서버에서 끈 경우(null)에는 선도 항목도 없다", async () => {
@@ -63,10 +71,10 @@ it("1W와 서버에서 끈 경우(null)에는 선도 항목도 없다", async ()
   await user.click(screen.getByRole("radio", { name: "1W" }));
   await screen.findByText("BTCUSDT · 1W");
   expect(runs).toEqual([]);
-  expect(queryIndicator(PAST)).toBeNull();
+  expect(queryIndicator(NAME)).toBeNull();
   unmount();
   served = null;
   await show();
   expect(runs).toEqual([]);
-  expect(queryIndicator(PAST)).toBeNull();
+  expect(queryIndicator(NAME)).toBeNull();
 });

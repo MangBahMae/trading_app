@@ -2,8 +2,8 @@
 import type { Candle, LongRun } from "../../types";
 
 export const SELL_PARTS = 3;                       // 서버(long_runs.SELL_PARTS)와 같다
-export const RUN_WIDTHS_PX = [4, 2.5, 1.5];        // 판 횟수(0, 1, 2)마다의 선 굵기 (진행 중, 캔들 위)
-export const PAST_RUN_WIDTHS_PX = [12, 8, 4];           // 끝난 것의 띠 굵기 (거래량 위)
+export const RUN_WIDTHS_PX = [4, 2.5, 1.5];        // 판 횟수(0, 1, 2)마다의 선 굵기
+export const PAST_RUN_ALPHA = 0.45;               // 끝난 것은 캔들이 가려지지 않게 연하게
 export const MIN_NUMBER_SPACING_PX = 5;            // 캔들 간격이 이보다 좁으면 숫자가 겹쳐서 숨긴다
 
 // 차트에 넘기는 진행선. label: 진행 중인 것에만 붙는 글자
@@ -28,9 +28,9 @@ export function chartLongRuns(runs: readonly LongRun[], candles: readonly Candle
 }
 
 // 이 캔들에서 다음 캔들로 가는 선의 굵기. 파는 날까지는 앞 굵기이고, 그다음부터 얇아진다.
-export function runWidth(run: LongRun, date: string, widths: readonly number[] = RUN_WIDTHS_PX): number {
+export function runWidth(run: LongRun, date: string): number {
   const sold = run.sells.filter((day) => day <= date).length;
-  return widths[Math.min(sold, widths.length - 1)];
+  return RUN_WIDTHS_PX[Math.min(sold, RUN_WIDTHS_PX.length - 1)];
 }
 
 export interface TextBox { x: number; y: number; width: number; height: number }   // 왼쪽 위 기준

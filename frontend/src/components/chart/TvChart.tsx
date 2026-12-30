@@ -22,7 +22,6 @@ import { CrossNoticePrimitive } from "./CrossNoticePrimitive";
 import { InvalidationPrimitive } from "./InvalidationPrimitive";
 import { RetestZonePrimitive } from "./RetestZonePrimitive";
 import { LongRunPrimitive } from "./LongRunPrimitive";
-import { PastRunPrimitive } from "./PastRunPrimitive";
 import type { ChartLongRun } from "./longRun";
 import { StructurePrimitive } from "./StructurePrimitive";
 import { currentStructure, focusStructure, STRUCTURE_NAMES, STRUCTURE_STAGES, type StructureSnapshot } from "./structureOverlay";
@@ -151,7 +150,7 @@ interface TvChartProps {
   emaCrosses: EmaCross[];   // 고른 날짜(selectedDate)의 골든/데드크로스 - 예고만 필요 종가에 짧은 점선으로 그린다
   retestZones: RetestZone[];   // 고른 날짜의 재방문 신호가 가리키는 급락 저점/직전 고점 구간 - 회색 띠
   invalidationLines: InvalidationLine[];   // 고른 날짜의 신호에 붙은 무효선 - 노란 점선, 무효된 날에 ✕
-  longRuns?: ChartLongRun[];   // 롱 진행선 - 진행 중인 것은 캔들 위 분홍 선, 끝난 것은 거래량 위 띠. 빈 배열이면 아무것도 안 그린다
+  longRuns?: ChartLongRun[];   // 롱 진행선 - 캔들 위 분홍 선(끝난 것은 연하게). 빈 배열이면 아무것도 안 그린다
   structureOverlay?: StructureSnapshot | null;
   showStructureNeckline?: boolean;
   drawMode: DrawMode;
@@ -236,7 +235,6 @@ export default function TvChart({
   const retestZoneRef = useRef<RetestZonePrimitive | null>(null);
   const invalidationRef = useRef<InvalidationPrimitive | null>(null);
   const longRunRef = useRef<LongRunPrimitive | null>(null);
-  const pastRunRef = useRef<PastRunPrimitive | null>(null);
   const barIndexRef = useRef<BarIndex>(makeBarIndex([]));
   const readOnlyRef = useRef(readOnly);
   readOnlyRef.current = readOnly;
@@ -388,9 +386,6 @@ export default function TvChart({
     const longRun = new LongRunPrimitive();
     candleSeries.attachPrimitive(longRun);
     longRunRef.current = longRun;
-    const pastRun = new PastRunPrimitive();
-    candleSeries.attachPrimitive(pastRun);
-    pastRunRef.current = pastRun;
 
     // 더블바텀/더블탑 선 - 위와 같은 방식.
     const doublePattern = new DoublePatternPrimitive();
@@ -887,7 +882,6 @@ export default function TvChart({
       retestZoneRef.current = null;
       invalidationRef.current = null;
       longRunRef.current = null;
-      pastRunRef.current = null;
       chart.remove();
       chartRef.current = null;
       // 지워진 차트에 속한 시리즈 참조가 남으면 StrictMode 재마운트 때 새 차트에
@@ -941,11 +935,7 @@ export default function TvChart({
     crossNoticeRef.current?.setData(selectedDate, emaCrosses, axis);
     retestZoneRef.current?.setData(selectedDate, retestZones, axis);
     invalidationRef.current?.setData(selectedDate, invalidationLines, axis);
-    const pastRuns = longRuns.filter((run) => run.status !== "open");
-    pastRunRef.current?.setData(pastRuns, bars, axis, layout.band);
-    // 진행 중 글자는 거래량을 덮지 않게, 지난 기록 띠를 켰으면 띠도 덮지 않게 그 위에 둔다
-    longRunRef.current?.setData(longRuns.filter((run) => run.status === "open"), bars, axis,
-      pastRuns.length > 0 ? 1 - layout.price.bottom : layout.volume.top);
+    longRunRef.current?.setData(longRuns, bars, axis, layout.volume.top);   // 진행 중 글자는 거래량을 덮지 않게 그 위에 둔다
 
     if (bars.length > 0) {
       firstBarTimeRef.current = bars[0].time;

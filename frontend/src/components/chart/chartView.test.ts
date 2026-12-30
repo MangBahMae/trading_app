@@ -7,23 +7,17 @@ describe("차트 세로 배치", () => {
     const { price, volume } = paneLayout(false);
     expect(volume).toEqual({ top: 0.8, bottom: 0 });
     expect(1 - price.bottom).toBeLessThan(volume.top);
-    expect(1 - price.bottom).toBeGreaterThan(0.7);
+    expect(1 - price.bottom).toBeGreaterThan(0.75);
   });
 
   it("RSI를 켜면 아래에 RSI 자리가 생긴다", () => {
     const { price, volume } = paneLayout(true);
-    expect(price).toEqual({ top: 0.05, bottom: 0.51 });
+    expect(price).toEqual({ top: 0.05, bottom: 0.45 });
     expect(volume).toEqual({ top: 0.55, bottom: 0.25 });
     expect(1 - volume.bottom).toBeLessThan(RSI_MARGINS.top);
     expect(paneLayout(true, true).volume).toEqual({ top: 0.58, bottom: 0.25 });
   });
 
-  it("지난 롱 진행 기록 띠는 캔들과 거래량 사이에 있다", () => {
-    for (const { price, volume, band } of [paneLayout(false), paneLayout(true), paneLayout(true, true)]) {
-      expect(band).toBeCloseTo(volume.top - 0.03);
-      expect(band - (1 - price.bottom)).toBeGreaterThan(0.02);
-    }
-  });
 });
 
 describe("가격 눈금", () => {

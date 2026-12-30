@@ -93,7 +93,7 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
   const [showDivergence, setShowDivergence] = useStoredSwitch("ccx.showDivergence", false);
   const [showPatterns, setShowPatterns] = useStoredSwitch("ccx.showPatterns", false);
   const [showSuggestions, setShowSuggestions] = useStoredSwitch("ccx.showZoneSuggestions", false);
-  const [showPastRuns, setShowPastRuns] = useStoredSwitch("ccx.showPastLongRuns", false);
+  const [showLongRuns, setShowLongRuns] = useStoredSwitch("ccx.showLongRuns", true);
   const showEma = useMemo(
     () => ({ ema9: showEma9, ema20: showEma20, ema50: showEma50, ema200: showEma200 }),
     [showEma9, showEma20, showEma50, showEma200],
@@ -280,8 +280,8 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
   const runs = timeframe === "1D" ? data?.long_runs : null;   // 서버에서 껐거나 주봉이면 없다
   // 진행 중인 것은 항상, 끝난 것은 메뉴에서 켰을 때만
   const longRuns = useMemo(
-    () => (runs && candles ? chartLongRuns(runs.filter((run) => showPastRuns || run.status === "open"), candles) : NO_RUNS),
-    [runs, candles, showPastRuns],
+    () => (showLongRuns && runs && candles ? chartLongRuns(runs, candles) : NO_RUNS),
+    [runs, candles, showLongRuns],
   );
 
   const selectedCandle = useMemo(
@@ -401,8 +401,8 @@ export default function SignalScanner({ nav }: { nav: ReactNode }) {
     { key: "patterns", label: "패턴", color: THEME.doublePattern.long, active: showPatterns, onToggle: () => setShowPatterns(!showPatterns) },
     ...(suggestions ? [{ key: "suggestions", label: "제안 존", color: THEME.zone.below.suggestedBorder, active: showSuggestions,
       onToggle: () => setShowSuggestions(!showSuggestions) }] : []),
-    ...(runs ? [{ key: "past-runs", label: "지난 롱 진행 기록", color: THEME.longRun.line, active: showPastRuns,
-      onToggle: () => setShowPastRuns(!showPastRuns) }] : []),
+    ...(runs ? [{ key: "long-runs", label: "롱 진행선", color: THEME.longRun.line, active: showLongRuns,
+      onToggle: () => setShowLongRuns(!showLongRuns) }] : []),
   ] : [];
   const experimentItems: IndicatorItem[] = [
     ...(timeframe === "1D" && featureFlags.showExperimentButtons
