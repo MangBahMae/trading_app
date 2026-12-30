@@ -66,7 +66,7 @@ describe("신호 스캐너 화면", () => {
       return Object.fromEntries(screen.getAllByRole("checkbox").map((el) => [el.getAttribute("aria-label"), el.getAttribute("aria-checked") === "true"]));
     };
     expect(states()).toEqual({
-      EMA9: false, EMA20: false, EMA50: true, EMA200: true, RSI: false, "패턴": false, "제안 존": false, "지난 롱 진행 기록": false,
+      EMA9: false, EMA20: false, EMA50: true, EMA200: true, RSI: false, "패턴": false, "제안 존": false, "롱 진행선": true,
     });
     const legend = () => screen.queryByTestId("chart-legend-indicators")?.textContent;
     expect(legend()).toMatch(/^EMA50 [\d,]+EMA200 [\d,]+$/);
@@ -280,7 +280,7 @@ describe("1D / 1W 전환 (주봉)", () => {
     expect(screen.getByRole("radio", { name: /추세선 그리기/ })).toBeEnabled();
     // 횡보 음영과 2층 실험 버튼은 숨겨 두었다(featureFlags.showExperimentButtons)
     const names = () => { openIndicators(); return screen.getAllByRole("checkbox").map((el) => el.getAttribute("aria-label")); };
-    expect(names()).toEqual(["EMA9", "EMA20", "EMA50", "EMA200", "RSI", "패턴", "제안 존", "지난 롱 진행 기록"]);
+    expect(names()).toEqual(["EMA9", "EMA20", "EMA50", "EMA200", "RSI", "패턴", "제안 존", "롱 진행선"]);
     // 더블 패턴 선을 켜도 주봉에는 항목도 선도 없다.
     const patterns = () => Number(chart().getAttribute("data-patterns"));
     await user.click(indicator("패턴"));

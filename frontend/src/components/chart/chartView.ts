@@ -5,22 +5,21 @@ import { VOLUME_TOP_WITH_ANNOTATIONS } from "./StructurePrimitive";
 export interface ScaleMargins { top: number; bottom: number }
 
 // RSI가 켜져 있을 때: 위에서부터 캔들 / 거래량 / RSI
-const PRICE_WITH_RSI: ScaleMargins = { top: 0.05, bottom: 0.51 };
+const PRICE_WITH_RSI: ScaleMargins = { top: 0.05, bottom: 0.45 };
 const VOLUME_WITH_RSI: ScaleMargins = { top: 0.55, bottom: 0.25 };
 export const RSI_MARGINS: ScaleMargins = { top: 0.78, bottom: 0.02 };
 
 // RSI가 꺼져 있을 때: 캔들이 거래량 바로 위까지, 거래량은 맨 아래 20%
 const VOLUME_HEIGHT_RATIO = 0.2;
-const PRICE_VOLUME_GAP = 0.06;   // 캔들과 거래량 사이. 가운데에 지난 롱 진행 기록 띠가 들어간다(꺼 두어도 자리는 그대로)
+const PRICE_VOLUME_GAP = 0.03;
 const PRICE_TOP_WITHOUT_RSI = 0.08;   // PC에서 차트 위에 겹치는 범례 두 줄 자리
 
 // hasCurves: 구조 주석이 있으면 저가 밑에 곡선을 그릴 틈을 둔다(RSI가 꺼져 있으면 이미 틈이 있다)
-// band: 지난 롱 진행 기록 띠의 가운데 높이(차트 높이에 대한 비율) - 거래량 바로 위
-export function paneLayout(rsiVisible: boolean, hasCurves = false): { price: ScaleMargins; volume: ScaleMargins; band: number } {
+export function paneLayout(rsiVisible: boolean, hasCurves = false): { price: ScaleMargins; volume: ScaleMargins } {
   const price = rsiVisible ? PRICE_WITH_RSI : { top: PRICE_TOP_WITHOUT_RSI, bottom: VOLUME_HEIGHT_RATIO + PRICE_VOLUME_GAP };
   const volume = !rsiVisible ? { top: 1 - VOLUME_HEIGHT_RATIO, bottom: 0 }
     : hasCurves ? { ...VOLUME_WITH_RSI, top: VOLUME_TOP_WITH_ANNOTATIONS } : VOLUME_WITH_RSI;
-  return { price, volume, band: volume.top - PRICE_VOLUME_GAP / 2 };
+  return { price, volume };
 }
 
 // 소수점 없이 쉼표를 넣는다. 가격은 0보다 작을 수 없으므로 캔들 아래 여백에 걸리는 음수 눈금은 비워 둔다.

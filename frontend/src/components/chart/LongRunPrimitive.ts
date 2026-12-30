@@ -3,12 +3,14 @@ import type {
 } from "lightweight-charts";
 import type { Bar } from "./chartLogic";
 import { CHART_FONT, THEME } from "./chartTheme";
-import { MIN_NUMBER_SPACING_PX, openLabelBox, raiseAbove, runWidth, type ChartLongRun, type TextBox } from "./longRun";
+import { MIN_NUMBER_SPACING_PX, openLabelBox, PAST_RUN_ALPHA, raiseAbove, runWidth, type ChartLongRun, type TextBox } from "./longRun";
 import type { TimeAxis } from "./timeAxis";
 
 type DrawTarget = Parameters<ISeriesPrimitivePaneRenderer["draw"]>[0];
 
 const DOT_RADIUS = 4;
+const CROSS_HALF_PX = 5;   // 손절 ✕ 크기의 절반
+const CROSS_WIDTH = 2;
 const NUMBER_FONT = `600 11px ${CHART_FONT}`;
 const NUMBER_HEIGHT_PX = 12;
 const NUMBER_GAP_PX = 3;   // 캔들 고가와 숫자 사이
@@ -18,9 +20,9 @@ const LABEL_HEIGHT_PX = 20;
 
 interface PlacedBar { time: string; x: number; mid: number; high: number; low: number }   // 화면 좌표
 
-// 진행 중인 롱 진행선 - 시작한 날부터 마지막 캔들까지 몸통의 가운데를 이은 분홍 선. 신호가 아니라 보기용이고 누를 수 없다.
-// 끝난 것은 여기 넘기지 않는다(PastRunPrimitive.ts). 좌표는 그릴 때마다 차트에서 구하므로 줌/스크롤을 따라간다.
-// setData([])면 아무것도 안 그린다(진행 중인 것 없음, 주봉).
+// 롱 진행선 - 시작한 날부터 끝난 날까지 캔들 몸통의 가운데를 이은 분홍 선. 신호가 아니라 보기용이고 누를 수 없다.
+// 끝난 것은 연하게, 진행 중인 것은 진하게 그린다. 좌표는 그릴 때마다 차트에서 구하므로 줌/스크롤을 따라간다.
+// setData([])면 아무것도 안 그린다(롱 진행선 꺼짐, 주봉).
 export class LongRunPrimitive implements ISeriesPrimitive<Time> {
   private attachment: SeriesAttachedParameter<Time> | null = null;
   private runs: readonly ChartLongRun[] = [];
@@ -82,6 +84,7 @@ export class LongRunPrimitive implements ISeriesPrimitive<Time> {
         const path = bars.filter((bar) => bar.time >= run.start && bar.time <= run.end);
         if (path.length === 0 || path[path.length - 1].x < 0 || path[0].x > mediaSize.width) continue;
         const last = path[path.length - 1];
+        ctx.globalAlpha = run.status === "open" ? 1 : PAST_RUN_ALPHA;
 
         // 굵기가 같은 구간끼리 이어 긋는다
         ctx.strokeStyle = THEME.longRun.line;
@@ -119,6 +122,17 @@ export class LongRunPrimitive implements ISeriesPrimitive<Time> {
             numbers.push(box);
             ctx.fillText(text, bar.x, box.y + NUMBER_HEIGHT_PX / 2);
           });
+        }
+
+        if (run.status === "stopped") {
+          ctx.strokeStyle = THEME.longRun.stop;
+          ctx.lineWidth = CROSS_WIDTH;
+          ctx.beginPath();
+          for (const slope of [1, -1]) {
+            ctx.moveTo(last.x - CROSS_HALF_PX, last.mid - CROSS_HALF_PX * slope);
+            ctx.lineTo(last.x + CROSS_HALF_PX, last.mid + CROSS_HALF_PX * slope);
+          }
+          ctx.stroke();
         }
 
         if (run.label && last.x <= mediaSize.width) {

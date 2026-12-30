@@ -22,7 +22,6 @@ import { CrossNoticePrimitive } from "./CrossNoticePrimitive";
 import { InvalidationPrimitive } from "./InvalidationPrimitive";
 import { RetestZonePrimitive } from "./RetestZonePrimitive";
 import { LongRunPrimitive } from "./LongRunPrimitive";
-import { PastRunPrimitive } from "./PastRunPrimitive";
 import type { ChartLongRun } from "./longRun";
 import { StructurePrimitive } from "./StructurePrimitive";
 import { currentStructure, focusStructure, STRUCTURE_NAMES, STRUCTURE_STAGES, type StructureSnapshot } from "./structureOverlay";
@@ -69,6 +68,7 @@ const TOOLBAR_WIDTH_PX = 40;
 const TOOLBAR_HEIGHT_PX = 34;
 const SUGGESTION_BAR_WIDTH_PX = 132;
 const SUGGESTION_BUTTON_HEIGHT_PX = 40;
+const WATERMARK_TEXT = "BTC";   // 가운데 뒤에 까는 흐린 글자 (1D, 1W 같음)
 const WATERMARK_FONT_PX = 48;
 const CANVAS_FONT_WEIGHTS = [400, 600];
 const CANVAS_FONT_SAMPLE = "0123456789 BTC·년월일요 롱진행중남은거래량만봉";   // 차트 안에 쓰는 글자들
@@ -150,7 +150,7 @@ interface TvChartProps {
   emaCrosses: EmaCross[];   // 고른 날짜(selectedDate)의 골든/데드크로스 - 예고만 필요 종가에 짧은 점선으로 그린다
   retestZones: RetestZone[];   // 고른 날짜의 재방문 신호가 가리키는 급락 저점/직전 고점 구간 - 회색 띠
   invalidationLines: InvalidationLine[];   // 고른 날짜의 신호에 붙은 무효선 - 노란 점선, 무효된 날에 ✕
-  longRuns?: ChartLongRun[];   // 롱 진행선 - 진행 중인 것은 캔들 위 분홍 선, 끝난 것은 거래량 위 띠. 빈 배열이면 아무것도 안 그린다
+  longRuns?: ChartLongRun[];   // 롱 진행선 - 캔들 위 분홍 선(끝난 것은 연하게). 빈 배열이면 아무것도 안 그린다
   structureOverlay?: StructureSnapshot | null;
   showStructureNeckline?: boolean;
   drawMode: DrawMode;
@@ -235,7 +235,6 @@ export default function TvChart({
   const retestZoneRef = useRef<RetestZonePrimitive | null>(null);
   const invalidationRef = useRef<InvalidationPrimitive | null>(null);
   const longRunRef = useRef<LongRunPrimitive | null>(null);
-  const pastRunRef = useRef<PastRunPrimitive | null>(null);
   const barIndexRef = useRef<BarIndex>(makeBarIndex([]));
   const readOnlyRef = useRef(readOnly);
   readOnlyRef.current = readOnly;
@@ -320,6 +319,7 @@ export default function TvChart({
       grid: { vertLines: { color: THEME.grid }, horzLines: { color: THEME.grid } },
       rightPriceScale: { borderColor: THEME.border },
       timeScale: { borderColor: THEME.border, tickMarkFormatter: formatTimeTick },
+      watermark: { visible: true, text: WATERMARK_TEXT, color: THEME.watermark, fontSize: WATERMARK_FONT_PX, fontStyle: "600" },
       localization: { timeFormatter: formatDateWithWeekday },
       crosshair: {
         mode: CrosshairMode.Normal,
@@ -386,9 +386,6 @@ export default function TvChart({
     const longRun = new LongRunPrimitive();
     candleSeries.attachPrimitive(longRun);
     longRunRef.current = longRun;
-    const pastRun = new PastRunPrimitive();
-    candleSeries.attachPrimitive(pastRun);
-    pastRunRef.current = pastRun;
 
     // 더블바텀/더블탑 선 - 위와 같은 방식.
     const doublePattern = new DoublePatternPrimitive();
@@ -885,7 +882,6 @@ export default function TvChart({
       retestZoneRef.current = null;
       invalidationRef.current = null;
       longRunRef.current = null;
-      pastRunRef.current = null;
       chart.remove();
       chartRef.current = null;
       // 지워진 차트에 속한 시리즈 참조가 남으면 StrictMode 재마운트 때 새 차트에
@@ -939,11 +935,7 @@ export default function TvChart({
     crossNoticeRef.current?.setData(selectedDate, emaCrosses, axis);
     retestZoneRef.current?.setData(selectedDate, retestZones, axis);
     invalidationRef.current?.setData(selectedDate, invalidationLines, axis);
-    const pastRuns = longRuns.filter((run) => run.status !== "open");
-    pastRunRef.current?.setData(pastRuns, bars, axis, layout.band);
-    // 진행 중 글자는 거래량을 덮지 않게, 지난 기록 띠를 켰으면 띠도 덮지 않게 그 위에 둔다
-    longRunRef.current?.setData(longRuns.filter((run) => run.status === "open"), bars, axis,
-      pastRuns.length > 0 ? 1 - layout.price.bottom : layout.volume.top);
+    longRunRef.current?.setData(longRuns, bars, axis, layout.volume.top);   // 진행 중 글자는 거래량을 덮지 않게 그 위에 둔다
 
     if (bars.length > 0) {
       firstBarTimeRef.current = bars[0].time;
@@ -1137,13 +1129,6 @@ export default function TvChart({
     series.attachPrimitive(overlay);
     return () => { if (chartRef.current) series.detachPrimitive(overlay); };
   }, [item, selectedDate, firstBar, showStructureNeckline, bars, layout]);
-
-  // 가운데 뒤에 까는 흐린 글자
-  useEffect(() => {
-    chartRef.current?.applyOptions({ watermark: {
-      visible: true, text: `BTC · ${barStepDays === 7 ? "1W" : "1D"}`, color: THEME.watermark, fontSize: WATERMARK_FONT_PX, fontStyle: "600",
-    } });
-  }, [barStepDays]);
 
   // 캔들/거래량의 세로 자리 - RSI가 꺼져 있으면 RSI 자리까지 채운다.
   useEffect(() => {
